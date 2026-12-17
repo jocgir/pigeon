@@ -1,0 +1,94 @@
+// What the API sends to the browser: one set of types for both sides. The server's handlers are typed with
+// these responses (server/), and the UI reads them (src/ui/). Request bodies are in server/types.ts.
+
+/** Draw rules of a group (groups.opts, JSON). A missing key takes the default shown. */
+export interface Opts {
+  noSpouse?: boolean;   // true : les conjoints ne se pigent pas
+  noMutual?: boolean;   // false : pas de réciprocité
+  noRepeat?: boolean;   // true : pas la même personne que l'an dernier
+  hideLists?: boolean;  // false : chacun ne voit que la liste de sa personne pigée
+  openJoin?: boolean;   // true : lien d'inscription ouvert
+  selfExcl?: boolean;   // true : exclusions personnelles permises
+}
+/** A group as every participant sees it. */
+export interface PublicGroup {
+  id: string;
+  name: string;
+  date: string | null;
+  budget: string | null;
+  message: string | null;
+  edition: number;
+  drawn: boolean;
+  opts: Opts;
+}
+/** A wish. `reserved` is only there for someone else's list: never for its owner. */
+export interface Wish {
+  id: string;
+  title: string;
+  url: string | null;
+  price: string | null;
+  note: string | null;
+  reserved?: 'me' | 'other' | null;
+}
+export interface Message {
+  from_giver: number;
+  body: string;
+  at: string;
+}
+
+// ---------- responses ----------
+export interface Ok {
+  ok: true;
+}
+export interface ErrorResponse {
+  error: string;
+}
+export interface CreateGroupResponse {
+  admin: string;
+  me: string;
+  id: string;
+  name: string;
+}
+export interface AdminPerson {
+  id: string;
+  name: string;
+  spouse: string | null;
+  excl: string | null;
+  active: boolean;
+  is_admin: boolean;
+  invite: string | null;
+  joined: string | null;
+  seen: string | null;
+  wishes: number;
+  token?: string;       // seulement celui de l'organisateur
+}
+export interface AdminView {
+  group: PublicGroup & { join_code: string; avoidCount: number };
+  people: AdminPerson[];
+  note?: string | null; // après un ajout ou un retrait pendant la pige
+}
+export interface TokenResponse {
+  token: string;
+}
+export interface JoinInfo {
+  name: string;
+  date: string | null;
+  budget: string | null;
+  drawn: boolean;
+  unclaimed: { id: string; name: string }[];
+}
+export interface MeView {
+  me: { id: string; name: string; is_admin: boolean; active: boolean; changed: boolean; avoid: string[]; maxAvoid: number };
+  group: PublicGroup & { count: number };
+  people: { id: string; name: string; joined: boolean }[];
+  mine: Wish[];
+  recipient: { id: string; name: string | undefined } | null;
+  lists: { id: string; name: string; wishes: Wish[] }[];
+  toRecipient: Message[];
+  fromSanta: Message[];
+  hasSanta: boolean;
+}
+export interface AvoidResponse {
+  ok: true;
+  avoid: string[];
+}

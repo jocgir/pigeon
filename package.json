@@ -1,13 +1,22 @@
 {
   "name": "pigeon",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "scripts": {
-    "db:local": "wrangler d1 execute pigeon --local --file schema.sql",
-    "dev": "wrangler pages dev public --port 8788",
-    "db:remote": "wrangler d1 execute pigeon --remote --file schema.sql",
-    "deploy": "wrangler pages deploy public --project-name pigeon --branch main --commit-dirty=true"
+    "db:local": "wrangler d1 execute DB --local --file schema.sql",
+    "db:remote": "wrangler d1 execute DB --remote --file schema.sql",
+    "dev": "npm run build:ui && wrangler pages dev public --port 8788",
+    "test": "node --test test/*.test.ts test/*.test.mjs",
+    "typecheck": "tsc -p . && tsc -p test && tsc -p src/ui",
+    "build": "node scripts/build.mjs",
+    "build:ui": "node scripts/build-ui.mjs",
+    "deploy": "npm run build && wrangler pages deploy dist --branch main --commit-dirty=true"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
     "wrangler": "^4.0.0"
   }
 }

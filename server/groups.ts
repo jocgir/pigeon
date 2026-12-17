@@ -1,0 +1,110 @@
+// The organizer's side: creating a group, its settings and its participants.
+import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
+import { now, rid, json, fail, clip, parseOpts } from './util.ts';
+import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
+import { insertIntoDraw, removeFromDraw } from './draw.ts';
+import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody } from './types.ts';
+
+export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
+  const people = await peopleOf(env, g.id);
+  const counts = await env.DB.prepare('SELECT person, COUNT(*) n FROM wishes WHERE person IN (SELECT id FROM people WHERE group_id=?) GROUP BY person').bind(g.id).all<{ person: string; n: number }>();
+  const wc = Object.fromEntries(counts.results.map(c => [c.person, c.n]));
+  // L'organisateur ne voit que le nombre d'exclusions personnelles, jamais qui exclut qui.
+  const av = await env.DB.prepare('SELECT COUNT(*) n FROM avoid a JOIN people p ON p.id=a.person JOIN people o ON o.id=a.other WHERE p.group_id=? AND p.active=1 AND o.active=1').bind(g.id).first<{ n: number }>();
+  return {
+    group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0 },
+    people: people.map(p => ({
+      id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
+      invite: p.invite, joined: p.joined, seen: p.seen, wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined
+    }))
+  };
+}
+/** The organizer's view read again after a change, with the note about the draw if there is one. */
+const refreshed = async (env: Env, req: Request, note: string | null): Promise<Response> =>
+  json({ ...(await adminView(env, await groupByAdmin(env, req))), note });
+
+export async function createGroup(env: Env, body: CreateGroupBody): Promise<Response> {
+  const name = clip(body.name, 80) || fail(400, 'Donnez un nom au groupe');
+  const org = clip(body.organizer, 60) || fail(400, 'Indiquez votre prénom');
+  const g = { id: rid(9), admin: rid(), join_code: rid(9) };
+  const opts: Opts = { noSpouse: true, noMutual: !!body.noMutual, noRepeat: true, hideLists: false, openJoin: true, selfExcl: true };
+  const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(g.id, g.admin, g.join_code, name, clip(body.date, 10), clip(body.budget, 30), clip(body.message, 500), JSON.stringify(opts), now())];
+  const meToken = rid();
+  const plays = body.plays !== false;
+  stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,token,is_admin,active,joined,pos) VALUES (?,?,?,?,1,?,?,0)')
+    .bind(rid(9), g.id, org, meToken, plays ? 1 : 0, now()));
+  const list = Array.isArray(body.people) ? body.people : [];
+  const names = [...new Set(list.map(x => clip(x, 60)).filter((x): x is string => !!x))].slice(0, 200);
+  names.forEach((n, i) => stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(rid(9), g.id, n, rid(12), i + 1)));
+  await env.DB.batch(stmts);
+  return json({ admin: g.admin, me: meToken, id: g.id, name } satisfies CreateGroupResponse);
+}
+export async function getAdmin(env: Env, req: Request): Promise<Response> {
+  return json(await adminView(env, await groupByAdmin(env, req)));
+}
+export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const opts = { ...parseOpts(g), ...(b.opts && typeof b.opts === 'object' ? b.opts : {}) };
+  await env.DB.prepare('UPDATE groups SET name=?, date=?, budget=?, message=?, opts=? WHERE id=?')
+    .bind(clip(b.name ?? g.name, 80) || g.name, b.date !== undefined ? clip(b.date, 10) : g.date, b.budget !== undefined ? clip(b.budget, 30) : g.budget,
+      b.message !== undefined ? clip(b.message, 500) : g.message, JSON.stringify(opts), g.id).run();
+  return json(await adminView(env, await groupByAdmin(env, req)));
+}
+export async function addPerson(env: Env, req: Request, b: PersonBody): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const name = clip(b.name, 60) || fail(400, 'Prénom manquant');
+  const id = rid(9);
+  await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
+  let note = null;
+  if (g.drawn) note = await insertIntoDraw(env, g, id);
+  return json({ ...(await adminView(env, g)), note });
+}
+export async function updatePerson(env: Env, req: Request, id: string, b: PersonBody): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const p = await personOf(env, g, id);
+  let note = null;
+  if (g.drawn && ('spouse' in b || 'excl' in b)) fail(409, 'Annulez la pige avant de changer les conjoints ou les exclusions : sinon la pige ne les respecterait plus.');
+  if ('spouse' in b) {
+    const s = b.spouse ? String(b.spouse) : null;
+    // lien réciproque
+    if (p.spouse) await env.DB.prepare('UPDATE people SET spouse=NULL WHERE id=? AND spouse=?').bind(p.spouse, p.id).run();
+    if (s) {
+      const other = await personOf(env, g, s, 'Conjoint introuvable');
+      if (other.spouse && other.spouse !== p.id) await env.DB.prepare('UPDATE people SET spouse=NULL WHERE id=?').bind(other.spouse).run();
+      await env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(p.id, s).run();
+    }
+    await env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(s, p.id).run();
+  }
+  if ('excl' in b) await env.DB.prepare('UPDATE people SET excl=? WHERE id=?').bind(clip(b.excl, 40), p.id).run();
+  if ('name' in b) await env.DB.prepare('UPDATE people SET name=? WHERE id=?').bind(clip(b.name, 60) || p.name, p.id).run();
+  if ('active' in b && !!b.active !== !!p.active) {
+    if (g.drawn) note = b.active ? null : await removeFromDraw(env, g, p.id);
+    await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
+    if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
+  }
+  return refreshed(env, req, note);
+}
+export async function removePerson(env: Env, req: Request, id: string): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const p = await personOf(env, g, id);
+  if (p.is_admin) fail(400, 'L\'organisateur ne peut pas être supprimé ; décochez plutôt « participe ».');
+  let note = null;
+  if (g.drawn && p.active) note = await removeFromDraw(env, g, p.id);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(p.id),
+    env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=?').bind(p.id),
+    env.DB.prepare('DELETE FROM wishes WHERE person=?').bind(p.id),
+    env.DB.prepare('DELETE FROM avoid WHERE person=? OR other=?').bind(p.id, p.id),
+    env.DB.prepare('DELETE FROM people WHERE id=?').bind(p.id)
+  ]);
+  return refreshed(env, req, note);
+}
+/** A new invite link for someone: the old link and their personal link stop working. */
+export async function reinvite(env: Env, req: Request, id: string): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const p = await personOf(env, g, id);
+  if (p.is_admin) fail(400, 'Votre propre lien est dans « Mon espace ».');
+  await env.DB.prepare('UPDATE people SET invite=?, token=NULL, joined=NULL WHERE id=?').bind(rid(12), p.id).run();
+  return json(await adminView(env, g));
+}

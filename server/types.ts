@@ -1,0 +1,112 @@
+// Types shared by the API modules: the environment, D1 row shapes (schema.sql) and request bodies.
+// SQLite has no booleans: flags are INTEGER 0/1. Timestamps are ISO strings.
+import type { Opts } from '../shared/api.ts';
+export type { Opts };
+
+/** Bindings of the Pages project (wrangler.toml). */
+export interface Env {
+  DB: D1Database;
+}
+
+// ---------- D1 rows (one interface per table) ----------
+export interface GroupRow {
+  id: string;
+  admin: string;
+  join_code: string;
+  name: string;
+  date: string | null;
+  budget: string | null;
+  message: string | null;
+  opts: string;
+  edition: number;
+  drawn: number;
+  created: string;
+}
+export interface PersonRow {
+  id: string;
+  group_id: string;
+  name: string;
+  invite: string | null;
+  token: string | null;
+  spouse: string | null;
+  excl: string | null;
+  active: number;
+  is_admin: number;
+  joined: string | null;
+  seen: string | null;
+  changed: string | null;
+  pos: number;
+}
+export interface WishRow {
+  id: string;
+  person: string;
+  title: string;
+  url: string | null;
+  price: string | null;
+  note: string | null;
+  pos: number;
+  reserved_by: string | null;
+  created: string;
+}
+export interface MessageRow {
+  id: string;
+  group_id: string;
+  edition: number;
+  giver: string;
+  receiver: string;
+  from_giver: number;
+  body: string;
+  at: string;
+}
+
+/** A participant with their group, from their personal token. */
+export interface MeCtx {
+  p: PersonRow;
+  g: GroupRow;
+}
+
+// ---------- request bodies (untrusted JSON: every field may be missing or of another type) ----------
+export interface CreateGroupBody {
+  name?: unknown;
+  organizer?: unknown;
+  plays?: unknown;
+  people?: unknown;
+  date?: unknown;
+  budget?: unknown;
+  message?: unknown;
+  noMutual?: unknown;
+}
+export interface GroupBody {
+  name?: unknown;
+  date?: unknown;
+  budget?: unknown;
+  message?: unknown;
+  opts?: unknown;
+}
+export interface PersonBody {
+  name?: unknown;
+  spouse?: unknown;
+  excl?: unknown;
+  active?: unknown;
+}
+export interface ClaimBody {
+  invite?: unknown;
+}
+export interface JoinBody {
+  claim?: unknown;
+  name?: unknown;
+}
+export interface WishBody {
+  title?: unknown;
+  url?: unknown;
+  price?: unknown;
+  note?: unknown;
+}
+export interface IdsBody {
+  ids?: unknown;
+}
+export interface MessageBody {
+  to?: unknown;
+  body?: unknown;
+}
+export type Body = Record<string, unknown>;
