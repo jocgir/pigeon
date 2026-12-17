@@ -1,0 +1,87 @@
+# Pigeon: the gift exchange draw
+
+*[Version française : LISEZMOI.md](LISEZMOI.md)*
+
+A Secret Santa organizer with no passwords and no ads. The app itself is in French.
+- one single-use invite link per person, or one sign-up link for the whole group;
+- draw rules: spouses, no reciprocity, not the same person as last year, exclusion groups;
+- personal exclusions: everyone may name people they would rather not give to, up to half of the other participants and at least 2 (one-way, hidden even from the organizer, who only sees how many there are; locked once the draw is made);
+- adding or removing someone after the draw without redoing it (only one person's name changes);
+- wish lists with links and prices; reserving an idea, hidden from its owner;
+- anonymous messages both ways between a person and their secret Santa;
+- successive editions of the same group.
+
+Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propose improvements. If you put a modified version online, the license asks you to publish its code.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `public/index.html` | The page (the frame only; the views are drawn by `app.js`) |
+| `public/style.css` | The styles |
+| `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js`, a generated file that is not in git |
+| `functions/api/[[path]].ts` | The API router (Cloudflare Pages Functions) |
+| `server/*.ts` | The API code, one module per area: access (`access`), organizer (`groups`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
+| `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`) |
+| `shared/api.ts` | The API response types, shared by the server (which produces them) and the UI (which reads them): tsc checks that both agree |
+| `schema.sql` | The D1 database tables |
+| `wrangler.example.toml` | Template of the Cloudflare configuration. Your `wrangler.toml` (with your database id) is not in git |
+
+## Try it locally
+
+No Cloudflare account needed.
+
+```bash
+npm install
+cp wrangler.example.toml wrangler.toml
+npm run db:local
+npm run dev
+```
+
+Then open http://localhost:8788.
+
+`npm run dev` bundles the UI once at startup. To rebundle it on every change in `src/ui/`, also run `npm run build:ui -- --watch` in another terminal, then reload the page.
+
+## Tests
+
+```bash
+npm test
+npm run typecheck
+```
+
+- `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year, personal exclusions.
+- `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
+- `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
+
+The tests also run on GitHub for every PR, including those from forks.
+
+## Run it on your own Cloudflare account (free)
+
+Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
+
+1. Create a free account at https://dash.cloudflare.com, then connect the tool to it; a browser page opens to authorize it:
+   ```bash
+   npx wrangler login
+   ```
+2. Copy the configuration template, and change the project name (`name`) if you like; it gives the address `<name>.pages.dev`:
+   ```bash
+   cp wrangler.example.toml wrangler.toml
+   ```
+3. Create the database, then copy the `database_id` it prints into `wrangler.toml`:
+   ```bash
+   npx wrangler d1 create pigeon
+   ```
+4. Create the tables in the online database:
+   ```bash
+   npm run db:remote
+   ```
+5. Publish the site. `npm run deploy` bundles the UI, builds `dist/` (a copy of `public/` where `index.html` loads `app.js` and `style.css` with a content hash, `?v=…`, so every update is seen right away), then puts it online. The first time, wrangler creates the project:
+   ```bash
+   npm run deploy
+   ```
+6. For an update, redo step 5 only.
+7. Custom domain: in the dashboard, **Workers & Pages → (your project) → Custom domains**.
+
+## Contributing
+
+Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data.

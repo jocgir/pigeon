@@ -1,5 +1,7 @@
 # Pigeon : la pige de cadeaux
 
+*[English version: README.md](README.md)*
+
 Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - un lien d'invitation à usage unique par personne, ou un lien d'inscription pour tout le groupe ;
 - règles de pige : conjoints, pas de réciprocité, pas la même personne que l'an dernier, groupes d'exclusion ;
