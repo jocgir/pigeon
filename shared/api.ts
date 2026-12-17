@@ -13,6 +13,7 @@ export interface Opts extends BudgetRule {
   selfExcl?: boolean;   // true : exclusions personnelles permises
   manualDraw?: boolean; // false : la pige a été faite ailleurs (ex. Pikkado) ; chacun indique qui il a pigé
   families?: string[];  // pige d'un groupe : les familles de Potluck dont les membres ne se pigent pas entre eux
+  reserveFrom?: string | null; // AAAA-MM-JJ : avant cette date, on ne réserve que dans la liste de sa personne pigée
 }
 /** A group as every participant sees it. */
 export interface PublicGroup {

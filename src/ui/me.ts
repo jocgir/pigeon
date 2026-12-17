@@ -1,5 +1,5 @@
 // A participant's space: who they drew, the lists, their own list, exclusions and anonymous messages.
-import { budgetLines, budgetShort } from '../../shared/budget.ts';
+import { budgetLines, budgetShort, othersLocked } from '../../shared/budget.ts';
 import type { MeView, Message, PublicGroup, AvoidResponse } from '../../shared/api.ts';
 import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, when } from './dom.ts';
 import { api, type Auth } from './api.ts';
@@ -44,6 +44,8 @@ function renderMe(welcome?: boolean): void {
   // Toutes les listes, la sienne comprise : qu'une liste manque trahirait la personne pigée.
   // « Chacun voit seulement la liste de sa personne pigée » : le serveur n'envoie que celle-là ; la montrer sous son nom la trahirait.
   const others = g.opts.hideLists ? [] : m.lists;
+  // Avant la date de l'organisateur, on ne réserve que dans la liste de sa personne pigée (plus haut, sous un titre neutre).
+  const locked = othersLocked(g.opts) ? new Date(g.opts.reserveFrom + 'T12:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : '';
   const saved = store.get().groups[g.id] || {};
   app.innerHTML = top(saved.admin ? `<a class="btn sm gold" href="#admin=${esc(saved.admin)}">Organiser</a>` : '') + `
   <main class="wrap narrow stack">
@@ -85,7 +87,7 @@ function renderMe(welcome?: boolean): void {
 
    ${avoidCard(m)}
 
-   ${others.length ? `<section class="card"><h2>Toutes les listes</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
+   ${others.length ? `<section class="card"><h2>Toutes les listes</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.${locked ? ` <b>Par respect pour chacun, on ne peut réserver ici qu'à partir du ${esc(locked)}</b> : d'ici là, les idées d'une liste vont d'abord à la personne qui l'a pigée.` : ''}</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name, locked)}</details>`).join('')}</section>` : ''}
 
    ${g.potluck ? '' : `<section class="card"><h2>Sur un autre appareil</h2><p class="hint">Ce lien ouvre votre espace personnel. Gardez-le pour vous : il donne accès à votre pige.</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="Votre lien personnel"><button class="btn ghost" id="cpMe">Copier</button></div></section>`}

@@ -79,6 +79,7 @@ export interface PigeBody {
   members?: unknown;        // ids des membres qui participent
   manualDraw?: unknown;     // la pige a été faite ailleurs
   noMutual?: unknown;       // pas de réciprocité
+  reserveFrom?: unknown;    // AAAA-MM-JJ : avant, on ne réserve que dans la liste de sa personne pigée
   families?: unknown;       // les familles du groupe dont les membres ne se pigent pas entre eux
   hideLists?: unknown;
   taxes?: unknown; taxRegion?: unknown; taxRate?: unknown;
@@ -95,7 +96,7 @@ export async function createPige(env: Env, req: Request, gid: string, b: PigeBod
   const chosen = view.members.filter(m => ids.has(m.id));
   if (chosen.length < 2) fail(400, 'Choisissez au moins deux participants.');
   const opts: Opts = { noSpouse: true, noMutual: !!b.noMutual, noRepeat: false, hideLists: !!b.hideLists, openJoin: false, selfExcl: true,
-    manualDraw: !!b.manualDraw, families: (Array.isArray(b.families) ? b.families.map(String) : []).filter(f => view.families.some(x => x.id === f)), ...cleanRule(b) };
+    manualDraw: !!b.manualDraw, reserveFrom: /^\d{4}-\d{2}-\d{2}$/.test(String(b.reserveFrom ?? '')) ? String(b.reserveFrom) : null, families: (Array.isArray(b.families) ? b.families.map(String) : []).filter(f => view.families.some(x => x.id === f)), ...cleanRule(b) };
   const g = { id: rid(9), admin: rid(), join_code: rid(9) };
   const pid = new Map(chosen.map(m => [m.id, rid(9)]));
   const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created,pl_group) VALUES (?,?,?,?,?,?,?,?,?,?)')

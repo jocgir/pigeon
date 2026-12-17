@@ -1,7 +1,8 @@
 // Wish lists: one's own list, and reserving an idea on someone else's (never shown to its owner).
 import { MAX_LINKS, type Wish, type WishLink } from '../shared/api.ts';
-import { now, rid, json, fail, clip, safeUrl } from './util.ts';
-import { meByToken } from './access.ts';
+import { now, rid, json, fail, clip, safeUrl, parseOpts } from './util.ts';
+import { othersLocked } from '../shared/budget.ts';
+import { meByToken, drawMap } from './access.ts';
 import type { Env, WishRow, WishBody, IdsBody } from './types.ts';
 
 export const MAX_WISHES = 60;
@@ -73,6 +74,11 @@ export async function reserve(env: Env, req: Request, id: string): Promise<Respo
   if (w.gid !== g.id) fail(404, 'Idée introuvable');
   if (w.person === p.id) fail(400, 'C\'est votre propre liste !');
   if (w.reserved_by && w.reserved_by !== p.id) fail(409, 'Quelqu\'un s\'en occupe déjà.');
+  // Avant la date choisie par l'organisateur, chacun ne réserve que dans la liste de sa personne pigée :
+  // personne ne prend les plus belles idées d'une liste avant celui qui l'a pigée. (Rendre une idée reste toujours possible.)
+  const o = parseOpts(g);
+  if (!w.reserved_by && othersLocked(o) && (await drawMap(env, g))[p.id] !== w.person)
+    fail(403, `Dans les listes des autres, on peut réserver à partir du ${new Date(o.reserveFrom + 'T12:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })}. D'ici là, chaque liste est réservée à la personne qui l'a pigée.`);
   await env.DB.prepare('UPDATE wishes SET reserved_by=? WHERE id=?').bind(w.reserved_by ? null : p.id, id).run();
   return json({ ok: true });
 }

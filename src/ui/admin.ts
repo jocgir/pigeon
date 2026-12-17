@@ -114,6 +114,8 @@ function renderAdmin(note?: string | null): void {
     </div>
     <div id="sRateRow" ${g.opts.taxRegion ? 'hidden' : ''}><label class="f" for="sRate">Taux de taxes (%)</label><input type="text" id="sRate" inputmode="decimal" maxlength="6" placeholder="Ex. 8,875" value="${g.opts.taxRegion || !g.opts.taxRate ? '' : esc(String(g.opts.taxRate).replace('.', ','))}"></div>
     <p class="hint" id="sBudgetHint"></p>
+    <label class="f" for="sReserve">Réserver dans les listes des autres à partir du</label><input type="date" id="sReserve" value="${esc(g.opts.reserveFrom || '')}">
+    <p class="hint">Avant cette date, chacun ne peut réserver que dans la liste de la personne qu'il a pigée : personne ne prend les plus belles idées d'une liste avant celui qui l'a pigée. Laissez vide pour permettre les réservations en tout temps.</p>
     <label class="f" for="sMsg">Mot de l'organisateur</label><textarea id="sMsg" maxlength="500" placeholder="On se retrouve chez grand-maman à 17 h. Cadeaux faits main bienvenus !">${esc(g.message || '')}</textarea>
     <div class="row mt"><button class="btn">Enregistrer</button></div>
    </form>
@@ -174,7 +176,7 @@ function renderAdmin(note?: string | null): void {
   });
   $('#fSet').addEventListener('submit', e => {
     e.preventDefault();
-    run(() => api('PATCH', '/admin', { name: val('#sName'), date: val('#sDate') || null, budget: val('#sBudget'), message: val('#sMsg'), opts: budgetRule() }, T)).then(() => toast('Enregistré'));
+    run(() => api('PATCH', '/admin', { name: val('#sName'), date: val('#sDate') || null, budget: val('#sBudget'), message: val('#sMsg'), opts: { ...budgetRule(), reserveFrom: val('#sReserve') || null } }, T)).then(() => toast('Enregistré'));
   });
   // Le budget tel que les participants le liront, à mesure qu'on le règle.
   // null plutôt que rien : « Sans précision » ou « Autre » doivent aussi effacer l'ancien réglage.

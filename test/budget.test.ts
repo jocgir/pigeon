@@ -1,7 +1,7 @@
 // The budget: amount, taxes included or not, and the other amount as a guide. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amountOf, budgetLines, cleanRule } from '../shared/budget.ts';
+import { amountOf, budgetLines, budgetShort, cleanRule } from '../shared/budget.ts';
 
 test('the amount is read from what the organizer wrote', () => {
   assert.equal(amountOf('70 $'), 70);
@@ -33,4 +33,10 @@ test('a rate typed by the organizer is kept; a region gives its rate; anything e
   assert.deepEqual(cleanRule({ taxes: 'incluses', taxRate: '8.875' }), { taxes: 'incluses', taxRate: 8.875 });
   assert.deepEqual(cleanRule({ taxes: 'oui', taxRegion: 'XX', taxRate: 99, autre: 1 }), {});
   assert.deepEqual(cleanRule(null), {});
+});
+
+test('the short form says both amounts, so the total is never in doubt', () => {
+  assert.equal(budgetShort('70 $', { taxes: 'avant', taxRegion: 'QC', taxRate: 14.975 }), '70 $ avant taxes (environ 80 $ taxes incluses)');
+  assert.equal(budgetShort('80 $', { taxes: 'incluses', taxRegion: 'QC', taxRate: 14.975 }), '80 $ taxes incluses (environ 70 $ avant taxes)');
+  assert.equal(budgetShort('70 $', { taxes: 'avant' }), '70 $ avant taxes');
 });

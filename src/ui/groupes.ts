@@ -69,6 +69,8 @@ function newPigeForm(v: GroupView): string {
     <div><label class="f" for="pTaxes">Le montant comprend</label><select id="pTaxes"><option value="">Choisir…</option><option value="avant">Avant taxes (le prix affiché)</option><option value="incluses">Taxes incluses (le total à la caisse)</option></select></div>
     <div><label class="f" for="pRegion">Taxes de la région</label><select id="pRegion"><option value="">Aucune ou autre</option>${REGIONS.map(r => `<option value="${r.code}" ${r.code === 'QC' ? 'selected' : ''}>${esc(r.name)} · ${String(r.rate).replace('.', ',')} %</option>`).join('')}</select></div></div>
    <p class="hint" id="pBudgetHint"></p>
+   <label class="f" for="pReserve">Réserver dans les listes des autres à partir du</label><input type="date" id="pReserve" value="">
+    <p class="hint">Avant cette date, chacun ne peut réserver que dans la liste de la personne qu'il a pigée : personne ne prend les plus belles idées d'une liste avant celui qui l'a pigée. Laissez vide pour permettre les réservations en tout temps.</p>
 
    <h3 class="mt">Qui participe ?</h3>
    <p class="hint">Les couples ne se pigent jamais entre eux.</p>
@@ -102,7 +104,7 @@ function bindNewPige(v: GroupView): void {
     const b = $<HTMLButtonElement>('#fPige button.btn:not(.ghost)'); b.disabled = true;
     try {
       const c = await api<{ id: string; admin: string; name: string }>('POST', `/groupes/${encodeURIComponent(v.id)}/piges`, {
-        name: val('#pName'), date: val('#pDate') || null, budget: val('#pBudget'), ...rule(), members,
+        name: val('#pName'), date: val('#pDate') || null, reserveFrom: val('#pReserve') || null, budget: val('#pBudget'), ...rule(), members,
         families: $$<HTMLInputElement>('[data-fam]').filter(x => x.checked).map(x => x.dataset.fam), noMutual: $<HTMLInputElement>('#pMutual').checked, manualDraw: $<HTMLInputElement>('#pManual').checked
       });
       store.put(c.id, { name: c.name, admin: c.admin });

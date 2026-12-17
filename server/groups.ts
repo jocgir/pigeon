@@ -71,6 +71,7 @@ export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise
   const before = parseOpts(g);
   const asked = (b.opts && typeof b.opts === 'object' ? b.opts : {}) as Record<string, unknown>;
   const opts: Opts = { ...before, ...asked };
+  if ('reserveFrom' in asked) opts.reserveFrom = /^\d{4}-\d{2}-\d{2}$/.test(String(asked.reserveFrom ?? '')) ? String(asked.reserveFrom) : null;
   if ('families' in asked) opts.families = Array.isArray(asked.families) ? [...new Set(asked.families.map(String))].slice(0, 50) : [];
   if (g.drawn && !before.manualDraw && 'families' in asked && JSON.stringify(opts.families) !== JSON.stringify(before.families || [])) fail(409, 'Annulez la pige avant de changer les familles qui comptent : sinon la pige ne les respecterait plus.');
   // Le budget : ses réglages sont vérifiés, et remplacés ensemble quand l'organisateur en change un.

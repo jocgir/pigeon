@@ -277,3 +277,27 @@ test('deleting an exchange: its name typed again, then everything is gone', asyn
   assert.equal((await ok('GET', '/admin', null, G.admin)).group.name.length > 0, true); // other exchanges untouched
 });
 
+
+test('before the organizer\'s date, one reserves only in the list of the person one drew', async () => {
+  const d = await ok('POST', '/groups', { name: 'Réserver plus tard', organizer: 'Ana', people: ['Ben', 'Cléo', 'Dan'] });
+  const A = { admin: d.admin }, v = await ok('GET', '/admin', null, A);
+  const me = { Ana: { me: d.me } };
+  for (const p of v.people.filter(p => p.invite)) me[p.name] = { me: (await ok('POST', '/claim', { invite: p.invite })).token };
+  for (const n of Object.keys(me)) await ok('POST', '/me/wishes', { title: 'Idée de ' + n }, me[n]);
+  await ok('POST', '/admin/draw', null, A);
+  await ok('PATCH', '/admin', { opts: { reserveFrom: '2999-12-01' } }, A);
+  const ben = await ok('GET', '/me', null, me.Ben);
+  assert.equal(ben.group.opts.reserveFrom, '2999-12-01');
+  const mine = ben.lists.find(l => l.id === ben.recipient.id).wishes[0];
+  const other = ben.lists.find(l => l.id !== ben.recipient.id).wishes[0];
+  assert.equal((await api('POST', `/wishes/${other.id}/reserve`, null, me.Ben)).status, 403);
+  await ok('POST', `/wishes/${mine.id}/reserve`, null, me.Ben);
+  // Once the date has come, every list is open.
+  await ok('PATCH', '/admin', { opts: { reserveFrom: '2000-01-01' } }, A);
+  await ok('POST', `/wishes/${other.id}/reserve`, null, me.Ben);
+  // Giving an idea back is always possible, and clearing the date opens everything.
+  await ok('PATCH', '/admin', { opts: { reserveFrom: '2999-12-01' } }, A);
+  await ok('POST', `/wishes/${other.id}/reserve`, null, me.Ben);
+  await ok('PATCH', '/admin', { opts: { reserveFrom: null } }, A);
+  assert.equal((await ok('GET', '/admin', null, A)).group.opts.reserveFrom, null);
+});

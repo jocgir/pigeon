@@ -15,12 +15,14 @@ const price = (w: Wish): string => w.price ? `<span class="price">${esc(w.price)
 /** Something on this wish was found by someone else and is not confirmed yet. */
 export const unconfirmed = (w: Wish): boolean => !!w.imageSuggested || w.links.some(l => l.suggested);
 
-/** Someone else's list. */
-export function wishList(ws: Wish[], name: string): string {
+/** Someone else's list. With `lockedUntil` (« Toutes les listes » before the organizer's date), nobody can reserve yet,
+ *  and what I reserved in my drawn person's list looks like any reservation: nothing points at whom I drew. */
+export function wishList(ws: Wish[], name: string, lockedUntil?: string): string {
+  if (lockedUntil) ws = ws.map(w => w.reserved === 'me' ? { ...w, reserved: 'other' } : w);
   if (!ws.length) return `<p class="empty mt">${esc(name)} n'a pas encore ajouté d'idées. Écrivez-lui pour lui en demander !</p>`;
   return `<ul class="wl">${ws.map(w => `<li class="${w.reserved === 'other' ? 'taken' : ''}">${pic(w)}${text(w)}
    ${price(w)}
-   ${w.reserved === 'other' ? '<span class="res" style="color:var(--soft)">Déjà réservé</span>' : `<button class="btn sm ghost" data-reserve="${esc(w.id)}" ${w.reserved === 'me' ? 'aria-pressed="true" title="Vous vous en occupez : touchez pour annuler"' : ''}>Je m'en occupe${w.reserved === 'me' ? ' ✓' : ''}</button>`}</li>`).join('')}</ul>`;
+   ${w.reserved === 'other' ? '<span class="res" style="color:var(--soft)">Déjà réservé</span>' : lockedUntil ? `<span class="res" style="color:var(--soft)">Réservable dès le ${esc(lockedUntil)}</span>` : `<button class="btn sm ghost" data-reserve="${esc(w.id)}" ${w.reserved === 'me' ? 'aria-pressed="true" title="Vous vous en occupez : touchez pour annuler"' : ''}>Je m'en occupe${w.reserved === 'me' ? ' ✓' : ''}</button>`}</li>`).join('')}</ul>`;
 }
 /** One's own list: never shows what was reserved. */
 export function mineList(mine: Wish[]): string {

@@ -48,8 +48,15 @@ export function budgetLines(budget: string | null | undefined, r: BudgetRule): {
     ? `Soit environ ${money(Math.round(other * 100) / 100)} avant taxes${where} (${pct} %).`
     : `Soit environ ${money(Math.round(other * 100) / 100)} taxes incluses${where} (${pct} %).` };
 }
-/** Short form for a tag: « 70 $ avant taxes ». */
-export const budgetShort = (budget: string | null | undefined, r: BudgetRule): string => budgetLines(budget, r)?.main || '';
+/** Short form for a tag, with the other amount so nobody wonders about the total:
+ *  « 70 $ avant taxes (environ 80 $ taxes incluses) ». */
+export function budgetShort(budget: string | null | undefined, r: BudgetRule): string {
+  const l = budgetLines(budget, r); if (!l) return '';
+  const n = amountOf(budget as string);
+  if (!r.taxes || !r.taxRate || n === null) return l.main;
+  const other = r.taxes === 'incluses' ? n / (1 + r.taxRate / 100) : n * (1 + r.taxRate / 100);
+  return `${l.main} (environ ${money(Math.round(other))} ${r.taxes === 'incluses' ? 'avant taxes' : 'taxes incluses'})`;
+}
 
 /** The budget settings sent by the organizer, checked: anything else is dropped. */
 export function cleanRule(raw: unknown): BudgetRule {
@@ -63,3 +70,8 @@ export function cleanRule(raw: unknown): BudgetRule {
   else if (region) out.taxRate = region.rate;
   return out;
 }
+
+/** Aujourd'hui (AAAA-MM-JJ), à l'heure de l'est du Canada : la date qu'affichent les calendriers de la famille. */
+export const today = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+/** Les réservations dans les listes des autres sont-elles encore fermées ? (Celle de sa personne pigée est toujours ouverte.) */
+export const othersLocked = (o: { reserveFrom?: string | null }): boolean => !!o.reserveFrom && today() < o.reserveFrom;
