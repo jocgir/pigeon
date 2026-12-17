@@ -1,4 +1,5 @@
 // The home page: what Pigeon is, creating a group, and the groups this device knows.
+import { REGIONS } from '../../shared/budget.ts';
 import type { CreateGroupResponse, SessionView } from '../../shared/api.ts';
 import { $, val, esc, app, store, toast } from './dom.ts';
 import { api } from './api.ts';
@@ -9,11 +10,17 @@ import { go } from './nav.ts';
 const loginUrl = (s: SessionView, silent = false): string =>
   `${s.login}/api/auth/partage?retour=${encodeURIComponent(location.origin + '/' + location.hash)}${silent ? '&silencieux=1' : ''}`;
 let session: SessionView | null = null;
+/** Potluck's cookie only reaches Pigeon on the same domain (e.g. both on descaps.ca): elsewhere (pages.dev, localhost) no login through it. */
+const sameDomain = (url: string): boolean => {
+  const tail = (h: string) => h.split('.').slice(-2).join('.');
+  try { return tail(new URL(url).hostname) === tail(location.hostname); } catch { return false; }
+};
 
 export async function viewHome(): Promise<void> {
   document.title = 'Pigeon · la pige de cadeaux';
   if (!session) {
     session = await api<SessionView>('GET', '/session').catch(() => null);
+    if (session && !(session.login && sameDomain(session.login))) session = { ...session, enabled: false };
     const back = new URLSearchParams(location.search);
     if (back.has('pl')) history.replaceState(null, '', location.pathname + location.hash); // retour de Potluck sans session
     // Une seule vérification silencieuse par visite : déjà connecté dans Potluck ? On revient connecté, sans rien voir.
@@ -49,6 +56,11 @@ export async function viewHome(): Promise<void> {
         <div><label class="f" for="gDate">Date de l'échange</label><input type="date" id="gDate"></div>
         <div><label class="f" for="gBudget">Budget</label><input type="text" id="gBudget" placeholder="40 $" maxlength="30"></div>
       </div>
+      <div class="cols" style="gap:12px">
+        <div><label class="f" for="gTaxes">Le montant comprend</label><select id="gTaxes"><option value="">Choisir…</option><option value="avant">Avant taxes (le prix affiché)</option><option value="incluses">Taxes incluses (le total à la caisse)</option></select></div>
+        <div><label class="f" for="gRegion">Taxes de la région</label><select id="gRegion"><option value="">Aucune ou autre</option>${REGIONS.map(r => `<option value="${r.code}">${esc(r.name)} · ${String(r.rate).replace('.', ',')} %</option>`).join('')}</select></div>
+      </div>
+      <p class="hint">Les taxes varient d'un endroit à l'autre : dites si le montant les comprend. Le taux de votre région sert à montrer l'autre montant, à titre indicatif.</p>
       <p class="err" id="eNew" role="alert"></p>
       <button class="btn big" style="width:100%">Créer le groupe</button>
     </form>
@@ -72,11 +84,13 @@ export async function viewHome(): Promise<void> {
   </main>${FOOTER}`;
   $('#fNew').addEventListener('submit', async e => {
     e.preventDefault();
+    if (val('#gBudget').trim() && !val('#gTaxes')) { $('#eNew').textContent = 'Le budget comprend-il les taxes ? Choisissez « Avant taxes » ou « Taxes incluses ».'; $<HTMLSelectElement>('#gTaxes').focus(); return; }
     const b = ((e as SubmitEvent).submitter || $('#fNew button')) as HTMLButtonElement; b.disabled = true; $('#eNew').textContent = '';
     try {
       const d = await api<CreateGroupResponse>('POST', '/groups', {
         name: val('#gName'), organizer: val('#gOrg'), plays: $<HTMLInputElement>('#gPlays').checked,
-        people: val('#gPeople').split(/\n|,/).map(s => s.trim()).filter(Boolean), date: val('#gDate') || null, budget: val('#gBudget')
+        people: val('#gPeople').split(/\n|,/).map(s => s.trim()).filter(Boolean), date: val('#gDate') || null, budget: val('#gBudget'),
+        taxes: val('#gTaxes') || undefined, taxRegion: val('#gRegion') || undefined
       });
       store.put(d.id, { name: d.name, admin: d.admin, me: d.me });
       go('admin=' + d.admin); toast('Groupe créé ! Envoyez maintenant les liens.');

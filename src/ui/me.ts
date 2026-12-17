@@ -1,4 +1,5 @@
 // A participant's space: who they drew, the lists, their own list, exclusions and anonymous messages.
+import { budgetLines, budgetShort } from '../../shared/budget.ts';
 import type { MeView, Message, PublicGroup, AvoidResponse } from '../../shared/api.ts';
 import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, when } from './dom.ts';
 import { api, type Auth } from './api.ts';
@@ -48,6 +49,7 @@ function renderMe(welcome?: boolean): void {
      ? `<div class="reveal"><small>Vous avez pigé</small><div class="who${manual ? '' : ' open'}">${esc(rec.name)}</div>${facts(g, d)}</div>${manual && !g.drawn ? `<p class="hint center">${g.declared} participants sur ${g.count} ont indiqué leur pige.</p>` : ''}`
      : `<button class="reveal closed" id="bReveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">Votre pigeon est arrivé !</div><small>Touchez pour découvrir qui vous avez pigé. Assurez-vous que personne ne regarde.</small></button>`)
     : drawn ? '' : `<div class="reveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">La pige n'est pas encore faite</div><small>Vous verrez votre nom ici dès que l'organisateur lance la pige. En attendant, remplissez votre liste !</small>${facts(g, d)}</div>`}
+   ${budgetNote(g)}
    ${g.message ? `<div class="note"><b>Mot de l'organisateur</b><br>${esc(g.message).replace(/\n/g, '<br>')}</div>` : ''}
 
    ${rec && seen ? `<section class="card"><h2>Les idées de ${esc(rec.name)}</h2>${wishList(recList?.wishes || [], rec.name || '')}</section>` : ''}
@@ -158,9 +160,14 @@ function renderAvoid(m: MeView): void {
   el.textContent = n > 2 ? `Vous avez exclu ${n} personnes sur ${boxes.length}. C'est beaucoup : plus il y a d'exclusions, plus la pige risque d'être impossible. Ne gardez que celles qui comptent vraiment.`
     : n ? `${n} exclusion${n > 1 ? 's' : ''}.${n >= m.me.maxAvoid ? ' C\'est le maximum.' : ''}` : `Aucune exclusion. Maximum ${m.me.maxAvoid}, mais le moins possible.`;
 }
+/** The budget, always in sight: what it includes, and the other amount as a guide. */
+function budgetNote(g: PublicGroup): string {
+  const b = budgetLines(g.budget, g.opts);
+  return b ? `<div class="note"><b>Budget : ${esc(b.main)}</b>${b.guide ? `<br>${esc(b.guide)}` : ''}</div>` : '';
+}
 /** Budget and countdown, under the name drawn. */
 function facts(g: PublicGroup, d: number | null): string {
-  const f: string[] = []; if (g.budget) f.push(`Budget ${esc(g.budget)}`);
+  const f: string[] = []; if (g.budget) f.push(`Budget ${esc(budgetShort(g.budget, g.opts))}`);
   if (g.date && d !== null) f.push(d > 1 ? `Dans ${d} jours · ${esc(fmtDate(g.date))}` : d === 1 ? 'C\'est demain !' : d === 0 ? 'C\'est aujourd\'hui !' : esc(fmtDate(g.date)));
   return f.length ? `<div class="facts">${f.map(x => `<span>${x}</span>`).join('')}</div>` : '';
 }

@@ -246,3 +246,21 @@ test('bad requests', async () => {
   const r = await fetch(BASE + '/api/groups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{oops' });
   assert.equal(r.status, 400);
 });
+
+test('budget: taxes included or not, and the rate of the region; « sans précision » clears it', async () => {
+  const c = await ok('POST', '/groups', { name: 'Taxes', organizer: 'Ana', people: ['Ben'], budget: '70 $', taxes: 'avant', taxRegion: 'QC' });
+  const A = { admin: c.admin };
+  let v = await ok('GET', '/admin', null, A);
+  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['avant', 'QC', 14.975]);
+  const join = await ok('GET', '/join/' + v.group.join_code);
+  assert.deepEqual(join.rule, { taxes: 'avant', taxRate: 14.975, taxRegion: 'QC' });
+  v = await ok('PATCH', '/admin', { opts: { taxes: 'incluses', taxRegion: null, taxRate: 8.875 } }, A);
+  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['incluses', undefined, 8.875]);
+  v = await ok('PATCH', '/admin', { opts: { taxes: 'peut-être', taxRegion: 'ZZ', taxRate: 500 } }, A);
+  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], [undefined, undefined, undefined]);
+  v = await ok('PATCH', '/admin', { opts: { hideLists: true } }, A); // other settings leave the budget alone
+  assert.equal(v.group.opts.hideLists, true);
+  const me = await ok('GET', '/me', null, { me: c.me });
+  assert.equal(me.group.budget, '70 $');
+});
+

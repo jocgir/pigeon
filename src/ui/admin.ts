@@ -1,4 +1,5 @@
 // The organizer's space: participants and their links, sign-up link, draw rules, details, next edition.
+import { REGIONS, budgetLines, cleanRule, type BudgetRule } from '../../shared/budget.ts';
 import type { AdminView, AdminPerson } from '../../shared/api.ts';
 import { $, $$, val, esc, app, store, toast, base, av, copy, share } from './dom.ts';
 import { api, type Auth } from './api.ts';
@@ -92,6 +93,15 @@ function renderAdmin(note?: string | null): void {
     <h2>Détails de l'échange</h2>
     <label class="f" for="sName">Nom du groupe</label><input type="text" id="sName" value="${esc(g.name)}" maxlength="80">
     <div class="cols" style="gap:12px"><div><label class="f" for="sDate">Date</label><input type="date" id="sDate" value="${esc(g.date || '')}"></div><div><label class="f" for="sBudget">Budget</label><input type="text" id="sBudget" value="${esc(g.budget || '')}" placeholder="40 $" maxlength="30"></div></div>
+    <div class="cols" style="gap:12px">
+     <div><label class="f" for="sTaxes">Le montant comprend</label><select id="sTaxes">
+      <option value="avant" ${g.opts.taxes === 'avant' ? 'selected' : ''}>Avant taxes (le prix affiché)</option>
+      <option value="incluses" ${g.opts.taxes === 'incluses' ? 'selected' : ''}>Taxes incluses (le total à la caisse)</option>
+      <option value="" ${g.opts.taxes ? '' : 'selected'}>Sans précision</option></select></div>
+     <div><label class="f" for="sRegion">Taxes de la région</label><select id="sRegion"><option value="">Autre (taux à entrer)</option>${REGIONS.map(r => `<option value="${r.code}" ${g.opts.taxRegion === r.code ? 'selected' : ''}>${esc(r.name)} · ${String(r.rate).replace('.', ',')} %</option>`).join('')}</select></div>
+    </div>
+    <div id="sRateRow" ${g.opts.taxRegion ? 'hidden' : ''}><label class="f" for="sRate">Taux de taxes (%)</label><input type="text" id="sRate" inputmode="decimal" maxlength="6" placeholder="Ex. 8,875" value="${g.opts.taxRegion || !g.opts.taxRate ? '' : esc(String(g.opts.taxRate).replace('.', ','))}"></div>
+    <p class="hint" id="sBudgetHint"></p>
     <label class="f" for="sMsg">Mot de l'organisateur</label><textarea id="sMsg" maxlength="500" placeholder="On se retrouve chez grand-maman à 17 h. Cadeaux faits main bienvenus !">${esc(g.message || '')}</textarea>
     <div class="row mt"><button class="btn">Enregistrer</button></div>
    </form>
@@ -138,8 +148,21 @@ function renderAdmin(note?: string | null): void {
   });
   $('#fSet').addEventListener('submit', e => {
     e.preventDefault();
-    run(() => api('PATCH', '/admin', { name: val('#sName'), date: val('#sDate') || null, budget: val('#sBudget'), message: val('#sMsg') }, T)).then(() => toast('Enregistré'));
+    run(() => api('PATCH', '/admin', { name: val('#sName'), date: val('#sDate') || null, budget: val('#sBudget'), message: val('#sMsg'), opts: budgetRule() }, T)).then(() => toast('Enregistré'));
   });
+  // Le budget tel que les participants le liront, à mesure qu'on le règle.
+  // null plutôt que rien : « Sans précision » ou « Autre » doivent aussi effacer l'ancien réglage.
+  const budgetRule = (): Record<keyof BudgetRule, string | number | null> => {
+    const region = REGIONS.find(r => r.code === val('#sRegion'));
+    return { taxes: val('#sTaxes') || null, taxRegion: region?.code ?? null, taxRate: region ? region.rate : Number(val('#sRate').replace(',', '.')) || null };
+  };
+  const preview = () => {
+    $('#sRateRow').hidden = !!val('#sRegion');
+    const b = budgetLines(val('#sBudget'), cleanRule(budgetRule()));
+    $('#sBudgetHint').textContent = b ? `Les participants liront : ${b.main}.${b.guide ? ' ' + b.guide : ''}` : '';
+  };
+  ['#sBudget', '#sTaxes', '#sRegion', '#sRate'].forEach(s => $(s).addEventListener('input', preview));
+  preview();
   const draw = (b: HTMLButtonElement) => {
     b.disabled = true;
     run(() => api('POST', '/admin/draw', null, T), $('#eDraw')).then(() => { if (A.group.drawn) toast('Pige faite ! Chacun peut maintenant découvrir son nom.', 3500); b.disabled = false; });

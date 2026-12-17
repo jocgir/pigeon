@@ -19,7 +19,8 @@ async function openGroup(env: Env, code: string): Promise<GroupRow> {
 export async function joinInfo(env: Env, code: string): Promise<Response> {
   const g = await openGroup(env, code);
   const ppl = await peopleOf(env, g.id);
-  return json({ name: g.name, date: g.date, budget: g.budget, drawn: !!g.drawn,
+  const { taxes, taxRate, taxRegion } = parseOpts(g);
+  return json({ name: g.name, date: g.date, budget: g.budget, rule: { taxes, taxRate, taxRegion }, drawn: !!g.drawn,
     unclaimed: ppl.filter(p => p.invite && p.active).map(p => ({ id: p.id, name: p.name })) } satisfies JoinInfo);
 }
 export async function join(env: Env, code: string, b: JoinBody): Promise<Response> {

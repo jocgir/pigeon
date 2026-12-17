@@ -9,6 +9,7 @@ A Secret Santa organizer with no passwords and no ads. The app itself is in Fren
 - adding or removing someone after the draw without redoing it (only one person's name changes);
 - wish lists: up to 5 links per idea (local bookshops and stores first, if you like), a picture always shown whole, never cropped, a price and details; reserving an idea, hidden from its owner;
 - anonymous messages both ways between a person and their secret Santa;
+- a clear budget: the organizer says whether the amount includes taxes, and picks their region. Everyone also sees the other amount, as a guide: « 70 $ avant taxes, soit environ 80,48 $ taxes incluses au Québec ». The rates are in `shared/budget.ts`;
 - successive editions of the same group;
 - **a draw made elsewhere** (Pikkado, a hat…): each person says whom they drew, once. Pigeon checks that nobody is drawn twice and says the draw is complete once everyone has answered; the organizer sees who answered, never who drew whom, and can clear an answer made by mistake. If someone drops out, whoever drew them takes the person they had drawn, so the chain stays complete.
 

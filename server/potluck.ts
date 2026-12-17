@@ -21,10 +21,14 @@ export interface PlAccount { id: string; email: string | null }
 /** The Potluck account of this browser, or null. */
 export async function plAccount(env: Env, req: Request): Promise<PlAccount | null> {
   if (!env.PL) return null;
+  // Potluck injoignable (ou base sans ses tables, en local) : personne n'est connecté, Pigeon fonctionne avec ses liens.
+  try { return await findAccount(env, env.PL, req); } catch (e) { console.log('Potluck :', (e as Error).message); return null; }
+}
+async function findAccount(env: Env, PL: D1Database, req: Request): Promise<PlAccount | null> {
   for (const t of sessionTokens(req)) {
-    const s = await env.PL.prepare('SELECT account_id, seen FROM sessions WHERE hash=?').bind(await sha256(t)).first<{ account_id: string; seen: string }>();
+    const s = await PL.prepare('SELECT account_id, seen FROM sessions WHERE hash=?').bind(await sha256(t)).first<{ account_id: string; seen: string }>();
     if (!s || Date.parse(s.seen) < Date.now() - SESSION_DAYS * 86400000) continue;
-    const a = await env.PL.prepare('SELECT id, email FROM accounts WHERE id=?').bind(s.account_id).first<PlAccount>();
+    const a = await PL.prepare('SELECT id, email FROM accounts WHERE id=?').bind(s.account_id).first<PlAccount>();
     if (a) return a;
   }
   return null;

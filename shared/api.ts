@@ -2,7 +2,9 @@
 // these responses (server/), and the UI reads them (src/ui/). Request bodies are in server/types.ts.
 
 /** Draw rules of a group (groups.opts, JSON). A missing key takes the default shown. */
-export interface Opts {
+import type { BudgetRule } from './budget.ts';
+/** The group's settings. The budget's (taxes, taxRate, taxRegion) are in shared/budget.ts. */
+export interface Opts extends BudgetRule {
   noSpouse?: boolean;   // true : les conjoints ne se pigent pas
   noMutual?: boolean;   // false : pas de réciprocité
   noRepeat?: boolean;   // true : pas la même personne que l'an dernier
@@ -84,6 +86,7 @@ export interface JoinInfo {
   name: string;
   date: string | null;
   budget: string | null;
+  rule: BudgetRule;       // taxes incluses ou non, et le taux de la région
   drawn: boolean;
   unclaimed: { id: string; name: string }[];
 }

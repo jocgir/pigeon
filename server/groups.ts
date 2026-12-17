@@ -1,4 +1,5 @@
 // The organizer's side: creating a group, its settings and its participants.
+import { cleanRule } from '../shared/budget.ts';
 import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
@@ -31,7 +32,7 @@ export async function createGroup(env: Env, body: CreateGroupBody): Promise<Resp
   const name = clip(body.name, 80) || fail(400, 'Donnez un nom au groupe');
   const org = clip(body.organizer, 60) || fail(400, 'Indiquez votre prénom');
   const g = { id: rid(9), admin: rid(), join_code: rid(9) };
-  const opts: Opts = { noSpouse: true, noMutual: !!body.noMutual, noRepeat: true, hideLists: false, openJoin: true, selfExcl: true };
+  const opts: Opts = { noSpouse: true, noMutual: !!body.noMutual, noRepeat: true, hideLists: false, openJoin: true, selfExcl: true, ...cleanRule(body) };
   const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(g.id, g.admin, g.join_code, name, clip(body.date, 10), clip(body.budget, 30), clip(body.message, 500), JSON.stringify(opts), now())];
   const meToken = rid();
@@ -50,7 +51,13 @@ export async function getAdmin(env: Env, req: Request): Promise<Response> {
 export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise<Response> {
   const g = await groupByAdmin(env, req);
   const before = parseOpts(g);
-  const opts: Opts = { ...before, ...(b.opts && typeof b.opts === 'object' ? b.opts : {}) };
+  const asked = (b.opts && typeof b.opts === 'object' ? b.opts : {}) as Record<string, unknown>;
+  const opts: Opts = { ...before, ...asked };
+  // Le budget : ses réglages sont vérifiés, et remplacés ensemble quand l'organisateur en change un.
+  if (['taxes', 'taxRate', 'taxRegion'].some(k => k in asked)) {
+    delete opts.taxes; delete opts.taxRate; delete opts.taxRegion;
+    Object.assign(opts, cleanRule(asked));
+  }
   const switching = !!opts.manualDraw !== !!before.manualDraw;
   if (switching && g.drawn) fail(409, 'La pige de cette édition est faite : annulez-la avant de changer la façon de piger.');
   // Passer de la pige manuelle à la pige par Pigeon efface les réponses déjà données.

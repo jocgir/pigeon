@@ -81,6 +81,9 @@ export interface CreateGroupBody {
   budget?: unknown;
   message?: unknown;
   noMutual?: unknown;
+  taxes?: unknown;        // budget : 'incluses' ou 'avant'
+  taxRegion?: unknown;
+  taxRate?: unknown;
 }
 export interface GroupBody {
   name?: unknown;

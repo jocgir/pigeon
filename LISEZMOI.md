@@ -9,6 +9,7 @@ Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - ajout ou retrait d'une personne après la pige sans tout refaire (une seule personne change de nom) ;
 - listes de souhaits : jusqu'à 5 liens par idée (les librairies et commerces d'ici d'abord, si on veut), une image toujours montrée en entier, jamais rognée, un prix et des précisions ; réservation d'une idée, invisible pour son auteur ;
 - messages anonymes dans les deux sens entre le pigé et son père Noël secret ;
+- un budget clair : l'organisateur dit si le montant comprend les taxes, et choisit sa région. Chacun voit aussi l'autre montant, à titre indicatif : « 70 $ avant taxes, soit environ 80,48 $ taxes incluses au Québec ». Les taux sont dans `shared/budget.ts` ;
 - éditions successives du même groupe ;
 - **pige faite ailleurs** (Pikkado, chapeau…) : chacun indique la personne qu'il a pigée, une seule fois. Pigeon vérifie que personne n'est pigé deux fois et annonce que la pige est complète quand tout le monde a répondu ; l'organisateur voit qui a répondu, jamais qui a pigé qui, et peut effacer une réponse en cas d'erreur. Si quelqu'un se retire, la personne qui l'avait pigé reprend la personne qu'il avait pigée, pour garder la gagîne complète.
 
