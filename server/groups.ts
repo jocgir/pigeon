@@ -4,7 +4,7 @@ import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete } from './draw.ts';
-import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody } from './types.ts';
+import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody, DeleteGroupBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   const people = await peopleOf(env, g.id);
@@ -125,6 +125,23 @@ export async function removePerson(env: Env, req: Request, id: string): Promise<
   ]);
   if (isManual(g)) await refreshComplete(env, g);
   return refreshed(env, req, note);
+}
+/** Deletes the whole exchange, for good: its people, lists, draws, messages and exclusions, every edition.
+ *  The organizer types its name again, so a slip cannot do it. */
+export async function deleteGroup(env: Env, req: Request, b: DeleteGroupBody): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const same = (s: unknown) => String(s ?? '').trim().toLocaleLowerCase('fr');
+  if (same(b.confirm) !== same(g.name)) fail(400, `Pour confirmer, tapez le nom exact de la pige : « ${g.name} ».`);
+  const people = 'SELECT id FROM people WHERE group_id=?1';
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM wishes WHERE person IN (${people})`).bind(g.id),
+    env.DB.prepare(`DELETE FROM avoid WHERE person IN (${people}) OR other IN (${people})`).bind(g.id),
+    env.DB.prepare('DELETE FROM messages WHERE group_id=?').bind(g.id),
+    env.DB.prepare('DELETE FROM draws WHERE group_id=?').bind(g.id),
+    env.DB.prepare('DELETE FROM people WHERE group_id=?').bind(g.id),
+    env.DB.prepare('DELETE FROM groups WHERE id=?').bind(g.id)
+  ]);
+  return json({ ok: true });
 }
 /** A new invite link for someone: the old link and their personal link stop working. */
 export async function reinvite(env: Env, req: Request, id: string): Promise<Response> {

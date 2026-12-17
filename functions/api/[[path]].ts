@@ -6,7 +6,7 @@
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
 
 import { json, fail, HttpError } from '../../server/util.ts';
-import { createGroup, getAdmin, updateGroup, addPerson, updatePerson, removePerson, reinvite } from '../../server/groups.ts';
+import { createGroup, getAdmin, updateGroup, addPerson, updatePerson, removePerson, reinvite, deleteGroup } from '../../server/groups.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
@@ -24,6 +24,7 @@ const on = (method: string, pattern: string, fn: Handler): void => {
 on('POST', '/groups', (env, req, b) => createGroup(env, b));
 on('GET', '/admin', (env, req) => getAdmin(env, req));
 on('PATCH', '/admin', (env, req, b) => updateGroup(env, req, b));
+on('POST', '/admin/supprimer', (env, req, b) => deleteGroup(env, req, b)); // POST : le nom retapé est dans le corps
 on('POST', '/admin/people', (env, req, b) => addPerson(env, req, b));
 on('PATCH', '/admin/people/:id', (env, req, b, { id }) => updatePerson(env, req, id, b));
 on('DELETE', '/admin/people/:id', (env, req, b, { id }) => removePerson(env, req, id));

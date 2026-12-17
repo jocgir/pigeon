@@ -126,3 +126,8 @@ footer{color:var(--soft);font-size:14px;text-align:center;padding:24px 18px 40px
 .wl .sg{font-size:11px;font-weight:800;border-radius:99px;padding:1px 7px;background:color-mix(in srgb,var(--gold) 25%,transparent);color:light-dark(#7a5200,#f6d27a);margin-left:-6px}
 .wl .sgn{font-size:13px;margin-top:6px;color:var(--soft)}
 @media(max-width:760px){.wl .pic{width:60px;height:60px}}
+/* Supprimer une pige : replié par défaut, bien distinct du reste */
+details.danger{border-color:color-mix(in srgb,#d33 45%,var(--line))}
+details.danger summary{cursor:pointer;list-style-position:outside}
+details.danger h2{font-size:18px}
+.btn.danger{background:#b3261e}

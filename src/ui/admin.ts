@@ -110,6 +110,14 @@ function renderAdmin(note?: string | null): void {
 
    <section class="card"><h2>Votre lien d'organisateur</h2><p class="hint">Gardez-le pour revenir ici depuis un autre appareil. Ne le partagez pas.</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#admin=' + A.token)}" aria-label="Lien d'organisateur"><button class="btn ghost" id="cpAdmin">Copier</button></div></section>
+
+   <details class="card danger"><summary><h2 style="display:inline">Supprimer cette pige</h2></summary>
+    <form id="fDelete" autocomplete="off">
+     <p class="hint">Tout disparaît, pour de bon : les participants, leurs listes de souhaits, la pige, les messages, et les éditions des années passées. Personne ne pourra plus l'ouvrir. On ne peut pas revenir en arrière.</p>
+     <label class="f" for="dName">Pour confirmer, tapez le nom de la pige : <b>${esc(g.name)}</b></label><input type="text" id="dName" maxlength="80">
+     <p class="err" id="eDelete" role="alert"></p>
+     <button class="btn danger mt">Supprimer définitivement</button>
+    </form></details>
   </main>${FOOTER}`;
 
   const T: Auth = { admin: A.token };
@@ -177,4 +185,13 @@ function renderAdmin(note?: string | null): void {
     if (sure(bEdition, 'Confirmer : nouvelle pige à faire')) run(() => api('POST', '/admin/edition', null, T)).then(() => toast('Nouvelle édition prête. Lancez la pige quand vous voulez.'));
   };
   if (!me?.token) $('#toMe').remove();
+  $('#fDelete').addEventListener('submit', async e => {
+    e.preventDefault();
+    const b = $<HTMLButtonElement>('#fDelete button'); b.disabled = true; $('#eDelete').textContent = '';
+    try {
+      await api('POST', '/admin/supprimer', { confirm: val('#dName') }, T);
+      const s = store.get(); delete s.groups[g.id]; store.set(s); // cet appareil oublie la pige
+      location.hash = ''; toast(`La pige « ${g.name} » est supprimée.`);
+    } catch (err) { $('#eDelete').textContent = (err as Error).message; b.disabled = false; }
+  });
 }

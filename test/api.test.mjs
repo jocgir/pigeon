@@ -264,3 +264,16 @@ test('budget: taxes included or not, and the rate of the region; « sans précis
   assert.equal(me.group.budget, '70 $');
 });
 
+test('deleting an exchange: its name typed again, then everything is gone', async () => {
+  const c = await ok('POST', '/groups', { name: 'À jeter', organizer: 'Ana', people: ['Ben', 'Cléo'] });
+  const A = { admin: c.admin };
+  await ok('POST', '/me/wishes', { title: 'Un livre' }, { me: c.me });
+  assert.equal((await api('POST', '/admin/supprimer', { confirm: 'autre chose' }, A)).status, 400);
+  assert.equal((await api('POST', '/admin/supprimer', {}, A)).status, 400);
+  assert.equal((await api('POST', '/admin/supprimer', { confirm: 'À jeter' }, { me: c.me })).status, 401); // a participant cannot
+  await ok('POST', '/admin/supprimer', { confirm: '  à JETER ' }, A); // case and spaces aside
+  assert.equal((await api('GET', '/admin', null, A)).status, 404);
+  assert.equal((await api('GET', '/me', null, { me: c.me })).status, 404);
+  assert.equal((await ok('GET', '/admin', null, G.admin)).group.name.length > 0, true); // other exchanges untouched
+});
+

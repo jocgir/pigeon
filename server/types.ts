@@ -92,6 +92,9 @@ export interface GroupBody {
   message?: unknown;
   opts?: unknown;
 }
+export interface DeleteGroupBody {
+  confirm?: unknown;       // le nom de la pige, retapé par l'organisateur
+}
 export interface PersonBody {
   name?: unknown;
   spouse?: unknown;
