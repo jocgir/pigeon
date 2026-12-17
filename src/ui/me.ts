@@ -28,9 +28,11 @@ export async function viewMe(token: string, fromLink?: boolean, welcome?: boolea
 // Discrétion : le nom de la personne pigée n'est jamais affiché d'office. On le demande, on confirme que personne
 // ne regarde, il s'affiche ; « Cacher », ou quitter la page, le cache de nouveau. Rien n'est retenu sur l'appareil.
 let reveal: 'hidden' | 'asking' | 'shown' = 'hidden';
-const hideName = (): void => { if (reveal !== 'hidden') { reveal = 'hidden'; if (M) renderMe(); } };
+// Les listes ouvertes, le temps de la visite : tout se replie quand on quitte la page ou l'onglet.
+const openLists = new Set<string>();
+const hideName = (): void => { if (reveal !== 'hidden' || openLists.size) { reveal = 'hidden'; openLists.clear(); if (M) renderMe(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden) hideName(); });
-addEventListener('hashchange', () => { reveal = 'hidden'; });
+addEventListener('hashchange', () => { reveal = 'hidden'; openLists.clear(); });
 
 function renderMe(welcome?: boolean): void {
   const m = M as MeView, g = m.group, rec = m.recipient, d = daysTo(g.date);
@@ -63,7 +65,7 @@ function renderMe(welcome?: boolean): void {
    ${budgetNote(g)}
    ${g.message ? `<div class="note"><b>Mot de l'organisateur</b><br>${esc(g.message).replace(/\n/g, '<br>')}</div>` : ''}
 
-   ${rec && seen ? `<section class="card"><h2>Les idées de votre personne pigée</h2>${wishList(recList?.wishes || [], 'Votre personne pigée')}</section>` : ''}
+   ${rec && seen ? `<section class="card"><details class="lst" data-lst="pige"><summary>Les idées de votre personne pigée<span class="tag">${recList?.wishes.length || 0} idée${(recList?.wishes.length || 0) > 1 ? 's' : ''}</span></summary>${wishList(recList?.wishes || [], 'Votre personne pigée')}</details></section>` : ''}
 
    ${drawn && rec && seen ? `<section class="card"><h2>Écrire à votre personne pigée</h2><p class="hint">Anonyme : elle ne saura pas que c'est vous, et peut vous répondre. Une taille, une couleur préférée, une allergie ?</p>${chat(m.toRecipient, true, 'Votre personne pigée')}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="Votre message" style="flex:1" aria-label="Message à votre personne pigée"><button class="btn">Envoyer</button></form></section>` : ''}
    ${drawn && m.hasSanta ? `<section class="card"><h2>Votre père Noël secret</h2><p class="hint">La personne qui vous a pigé peut vous écrire ici. Vous pouvez lui répondre, sans savoir qui c'est.</p>${chat(m.fromSanta, false)}<form class="row" data-to="santa"><input type="text" maxlength="1000" placeholder="Écrire à votre père Noël secret" style="flex:1" aria-label="Message à votre père Noël secret"><button class="btn">Envoyer</button></form></section>` : ''}
@@ -83,13 +85,18 @@ function renderMe(welcome?: boolean): void {
 
    ${avoidCard(m)}
 
-   ${others.length ? `<section class="card"><h2>Toutes les listes</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
+   ${others.length ? `<section class="card"><h2>Toutes les listes</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
 
    ${g.potluck ? '' : `<section class="card"><h2>Sur un autre appareil</h2><p class="hint">Ce lien ouvre votre espace personnel. Gardez-le pour vous : il donne accès à votre pige.</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="Votre lien personnel"><button class="btn ghost" id="cpMe">Copier</button></div></section>`}
   </main>${FOOTER}`;
 
   const T = auth();
+  // Les listes restent repliées ; celles qu'on a ouvertes le restent quand la page se redessine (après « Je m'en occupe »).
+  $$<HTMLDetailsElement>('details[data-lst]', app).forEach(d => {
+    d.open = openLists.has(d.dataset.lst as string);
+    d.ontoggle = () => { if (d.open) openLists.add(d.dataset.lst as string); else openLists.delete(d.dataset.lst as string); };
+  });
   ($('#bReveal') as HTMLElement | null)?.addEventListener('click', () => { reveal = 'asking'; renderMe(); });
   ($('#bShow') as HTMLElement | null)?.addEventListener('click', () => { reveal = 'shown'; renderMe(); });
   ($('#bHide') as HTMLElement | null)?.addEventListener('click', hideName);

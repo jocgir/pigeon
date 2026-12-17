@@ -146,3 +146,6 @@ details.danger h2{font-size:18px}
 .ties{display:block;font-weight:500;font-size:12px;color:var(--soft);margin-top:2px}
 fieldset.fams{border:0;padding:0;margin:12px 0 0}
 fieldset.fams legend{font-weight:700;margin-bottom:6px}
+/* La personne pigée : ses idées sous un titre neutre, repliées comme les autres listes */
+details.lst[data-lst="pige"]{border-top:0;padding:0}
+details.lst[data-lst="pige"] summary{font:600 22px Fredoka}

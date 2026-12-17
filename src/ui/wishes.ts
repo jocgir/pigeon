@@ -20,7 +20,7 @@ export function wishList(ws: Wish[], name: string): string {
   if (!ws.length) return `<p class="empty mt">${esc(name)} n'a pas encore ajouté d'idées. Écrivez-lui pour lui en demander !</p>`;
   return `<ul class="wl">${ws.map(w => `<li class="${w.reserved === 'other' ? 'taken' : ''}">${pic(w)}${text(w)}
    ${price(w)}
-   ${w.reserved === 'other' ? '<span class="res" style="color:var(--soft)">Déjà réservé</span>' : `<button class="btn sm ${w.reserved === 'me' ? '' : 'ghost'}" data-reserve="${esc(w.id)}">${w.reserved === 'me' ? 'Je m\'en occupe ✓' : 'Je m\'en occupe'}</button>`}</li>`).join('')}</ul>`;
+   ${w.reserved === 'other' ? '<span class="res" style="color:var(--soft)">Déjà réservé</span>' : `<button class="btn sm ghost" data-reserve="${esc(w.id)}" ${w.reserved === 'me' ? 'aria-pressed="true" title="Vous vous en occupez : touchez pour annuler"' : ''}>Je m'en occupe${w.reserved === 'me' ? ' ✓' : ''}</button>`}</li>`).join('')}</ul>`;
 }
 /** One's own list: never shows what was reserved. */
 export function mineList(mine: Wish[]): string {
