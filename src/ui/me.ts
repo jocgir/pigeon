@@ -22,8 +22,10 @@ const revealedKey = (m: MeView): string => `pigeon-seen-${m.group.id}-${m.group.
 
 function renderMe(welcome?: boolean): void {
   const m = M as MeView, g = m.group, rec = m.recipient, d = daysTo(g.date);
+  // Pige manuelle : la pige a été faite ailleurs ; chacun connaît déjà son nom, pas d'enveloppe à ouvrir.
+  const manual = !!g.opts.manualDraw, drawn = g.drawn || manual;
   document.title = g.name + ' · Pigeon';
-  let seen = false; try { seen = localStorage.getItem(revealedKey(m)) === '1'; } catch {}
+  let seen = manual; try { seen = seen || localStorage.getItem(revealedKey(m)) === '1'; } catch {}
   const recList = rec && m.lists.find(l => l.id === rec.id);
   const others = m.lists.filter(l => !rec || l.id !== rec.id);
   const saved = store.get().groups[g.id] || {};
@@ -36,16 +38,17 @@ function renderMe(welcome?: boolean): void {
     <h1 style="font-size:clamp(30px,5vw,44px);margin-top:4px">${esc(g.name)}</h1>
    </section>
    ${!m.me.active ? `<div class="note">Vous ne participez pas à la pige de cette édition, mais vous pouvez consulter les listes.</div>` : ''}
-   ${g.drawn && rec ? (seen
-     ? `<div class="reveal"><small>Vous avez pigé</small><div class="who open">${esc(rec.name)}</div>${facts(g, d)}</div>`
+   ${manual && !rec && m.me.active ? declareCard(m) : ''}
+   ${drawn && rec ? (seen
+     ? `<div class="reveal"><small>Vous avez pigé</small><div class="who${manual ? '' : ' open'}">${esc(rec.name)}</div>${facts(g, d)}</div>${manual && !g.drawn ? `<p class="hint center">${g.declared} participants sur ${g.count} ont indiqué leur pige.</p>` : ''}`
      : `<button class="reveal closed" id="bReveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">Votre pigeon est arrivé !</div><small>Touchez pour découvrir qui vous avez pigé. Assurez-vous que personne ne regarde.</small></button>`)
-    : g.drawn ? '' : `<div class="reveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">La pige n'est pas encore faite</div><small>Vous verrez votre nom ici dès que l'organisateur lance la pige. En attendant, remplissez votre liste !</small>${facts(g, d)}</div>`}
+    : drawn ? '' : `<div class="reveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">La pige n'est pas encore faite</div><small>Vous verrez votre nom ici dès que l'organisateur lance la pige. En attendant, remplissez votre liste !</small>${facts(g, d)}</div>`}
    ${g.message ? `<div class="note"><b>Mot de l'organisateur</b><br>${esc(g.message).replace(/\n/g, '<br>')}</div>` : ''}
 
    ${rec && seen ? `<section class="card"><h2>Les idées de ${esc(rec.name)}</h2>${wishList(recList?.wishes || [], rec.name || '')}</section>` : ''}
 
-   ${g.drawn && rec && seen ? `<section class="card"><h2>Écrire à ${esc(rec.name)}</h2><p class="hint">Anonyme : ${esc(rec.name)} ne saura pas que c'est vous, et peut vous répondre. Une taille, une couleur préférée, une allergie ?</p>${chat(m.toRecipient, true, rec.name)}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="Votre message" style="flex:1" aria-label="Message à ${esc(rec.name)}"><button class="btn">Envoyer</button></form></section>` : ''}
-   ${g.drawn && m.hasSanta ? `<section class="card"><h2>Votre père Noël secret</h2><p class="hint">La personne qui vous a pigé peut vous écrire ici. Vous pouvez lui répondre, sans savoir qui c'est.</p>${chat(m.fromSanta, false)}<form class="row" data-to="santa"><input type="text" maxlength="1000" placeholder="Écrire à votre père Noël secret" style="flex:1" aria-label="Message à votre père Noël secret"><button class="btn">Envoyer</button></form></section>` : ''}
+   ${drawn && rec && seen ? `<section class="card"><h2>Écrire à ${esc(rec.name)}</h2><p class="hint">Anonyme : ${esc(rec.name)} ne saura pas que c'est vous, et peut vous répondre. Une taille, une couleur préférée, une allergie ?</p>${chat(m.toRecipient, true, rec.name)}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="Votre message" style="flex:1" aria-label="Message à ${esc(rec.name)}"><button class="btn">Envoyer</button></form></section>` : ''}
+   ${drawn && m.hasSanta ? `<section class="card"><h2>Votre père Noël secret</h2><p class="hint">La personne qui vous a pigé peut vous écrire ici. Vous pouvez lui répondre, sans savoir qui c'est.</p>${chat(m.fromSanta, false)}<form class="row" data-to="santa"><input type="text" maxlength="1000" placeholder="Écrire à votre père Noël secret" style="flex:1" aria-label="Message à votre père Noël secret"><button class="btn">Envoyer</button></form></section>` : ''}
 
    <section class="card" id="mine"><h2>Ma liste de souhaits</h2><p class="hint">Vous ne verrez jamais si une idée a été réservée : la surprise reste entière.</p>
     ${mineList(m.mine)}
@@ -82,6 +85,17 @@ function renderMe(welcome?: boolean): void {
   });
   $$('.chat', app).forEach(c => c.scrollTop = c.scrollHeight);
   renderAvoid(m);
+  const fDeclare = $('#fDeclare') as HTMLFormElement | null;
+  fDeclare?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const sel = $<HTMLSelectElement>('select', fDeclare), b = $<HTMLButtonElement>('button', fDeclare), err = $('.err', fDeclare);
+    const who = sel.selectedOptions[0]?.textContent || '';
+    if (!sel.value) { err.textContent = 'Choisissez la personne que vous avez pigée.'; return; }
+    if (b.dataset.sure !== sel.value) { b.dataset.sure = sel.value; b.textContent = `Confirmer : j'ai pigé ${who}`; err.textContent = ''; return; }
+    b.disabled = true;
+    try { await api('PUT', '/me/draw', { receiver: sel.value }, T); await reload(); toast('C\'est noté !'); }
+    catch (x) { err.textContent = (x as Error).message; b.disabled = false; delete b.dataset.sure; b.textContent = 'C\'est ma pige'; }
+  });
   ($('#fAvoid') as HTMLElement | null)?.addEventListener('change', async e => {
     const boxes = $$<HTMLInputElement>('#fAvoid input[type=checkbox]', app);
     const ids = boxes.filter(c => c.checked).map(c => c.value);
@@ -92,9 +106,18 @@ function renderMe(welcome?: boolean): void {
     renderAvoid(m);
   });
 }
+/** Pige manuelle : « Qui avez-vous pigé ? », une seule fois. */
+function declareCard(m: MeView): string {
+  const cand = m.people.filter(p => p.id !== m.me.id);
+  return `<form class="card" id="fDeclare"><h2>Qui avez-vous pigé ?</h2>
+   <p class="hint">La pige a déjà été faite (par exemple dans Pikkado). Indiquez la personne que vous avez pigée : vous ne pourrez plus la changer ensuite. Personne d'autre ne verra votre réponse, pas même l'organisateur.</p>
+   <label class="f" for="dWho">J'ai pigé</label><select id="dWho"><option value="">Choisir…</option>${cand.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+   <p class="err" role="alert"></p>
+   <button class="btn mt">C'est ma pige</button></form>`;
+}
 function avoidCard(m: MeView): string {
   const g = m.group;
-  if (g.opts.selfExcl === false || !m.me.active) return '';
+  if (g.opts.selfExcl === false || g.opts.manualDraw || !m.me.active) return '';
   const cand = m.people.filter(p => p.id !== m.me.id);
   if (!cand.length) return '';
   return `<section class="card" id="avoid"><h2>À qui je préfère ne pas donner</h2>

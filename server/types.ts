@@ -105,6 +105,10 @@ export interface WishBody {
 export interface IdsBody {
   ids?: unknown;
 }
+/** « J'ai pigé… » (pige manuelle). */
+export interface ReceiverBody {
+  receiver?: unknown;
+}
 export interface MessageBody {
   to?: unknown;
   body?: unknown;

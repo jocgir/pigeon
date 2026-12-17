@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS groups (
   date TEXT,                           -- AAAA-MM-JJ
   budget TEXT,
   message TEXT,
-  opts TEXT NOT NULL DEFAULT '{}',     -- {noSpouse,noMutual,noRepeat,hideLists,openJoin}
+  opts TEXT NOT NULL DEFAULT '{}',     -- {noSpouse,noMutual,noRepeat,hideLists,openJoin,selfExcl,manualDraw} (shared/api.ts)
   edition INTEGER NOT NULL DEFAULT 1,
   drawn INTEGER NOT NULL DEFAULT 0,    -- 1 quand la pige est faite
   created TEXT NOT NULL
@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS draws (
   receiver TEXT NOT NULL,
   PRIMARY KEY (group_id, edition, giver)
 );
+-- Une personne n'est pigée qu'une fois par édition (vérifié aussi quand chacun indique sa pige manuelle).
+CREATE UNIQUE INDEX IF NOT EXISTS draws_receiver ON draws(group_id, edition, receiver);
 CREATE TABLE IF NOT EXISTS wishes (
   id TEXT PRIMARY KEY,
   person TEXT NOT NULL,

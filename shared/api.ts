@@ -9,6 +9,7 @@ export interface Opts {
   hideLists?: boolean;  // false : chacun ne voit que la liste de sa personne pigée
   openJoin?: boolean;   // true : lien d'inscription ouvert
   selfExcl?: boolean;   // true : exclusions personnelles permises
+  manualDraw?: boolean; // false : la pige a été faite ailleurs (ex. Pikkado) ; chacun indique qui il a pigé
 }
 /** A group as every participant sees it. */
 export interface PublicGroup {
@@ -61,9 +62,10 @@ export interface AdminPerson {
   seen: string | null;
   wishes: number;
   token?: string;       // seulement celui de l'organisateur
+  declared?: boolean;   // pige manuelle : a indiqué sa personne pigée (jamais laquelle)
 }
 export interface AdminView {
-  group: PublicGroup & { join_code: string; avoidCount: number };
+  group: PublicGroup & { join_code: string; avoidCount: number; declared: number };
   people: AdminPerson[];
   note?: string | null; // après un ajout ou un retrait pendant la pige
 }
@@ -79,7 +81,7 @@ export interface JoinInfo {
 }
 export interface MeView {
   me: { id: string; name: string; is_admin: boolean; active: boolean; changed: boolean; avoid: string[]; maxAvoid: number };
-  group: PublicGroup & { count: number };
+  group: PublicGroup & { count: number; declared: number };
   people: { id: string; name: string; joined: boolean }[];
   mine: Wish[];
   recipient: { id: string; name: string | undefined } | null;

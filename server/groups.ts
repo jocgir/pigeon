@@ -2,7 +2,7 @@
 import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
-import { insertIntoDraw, removeFromDraw } from './draw.ts';
+import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete } from './draw.ts';
 import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
@@ -11,11 +11,15 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   const wc = Object.fromEntries(counts.results.map(c => [c.person, c.n]));
   // L'organisateur ne voit que le nombre d'exclusions personnelles, jamais qui exclut qui.
   const av = await env.DB.prepare('SELECT COUNT(*) n FROM avoid a JOIN people p ON p.id=a.person JOIN people o ON o.id=a.other WHERE p.group_id=? AND p.active=1 AND o.active=1').bind(g.id).first<{ n: number }>();
+  // Pige manuelle : qui a indiqué sa pige, jamais qui il a pigé.
+  const manual = isManual(g);
+  const givers = manual ? new Set((await env.DB.prepare('SELECT giver FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).all<{ giver: string }>()).results.map(r => r.giver)) : null;
   return {
-    group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0 },
+    group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.map(p => ({
       id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
-      invite: p.invite, joined: p.joined, seen: p.seen, wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined
+      invite: p.invite, joined: p.joined, seen: p.seen, wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
+      ...(givers ? { declared: givers.has(p.id) } : {})
     }))
   };
 }
@@ -45,7 +49,12 @@ export async function getAdmin(env: Env, req: Request): Promise<Response> {
 }
 export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise<Response> {
   const g = await groupByAdmin(env, req);
-  const opts = { ...parseOpts(g), ...(b.opts && typeof b.opts === 'object' ? b.opts : {}) };
+  const before = parseOpts(g);
+  const opts: Opts = { ...before, ...(b.opts && typeof b.opts === 'object' ? b.opts : {}) };
+  const switching = !!opts.manualDraw !== !!before.manualDraw;
+  if (switching && g.drawn) fail(409, 'La pige de cette édition est faite : annulez-la avant de changer la façon de piger.');
+  // Passer de la pige manuelle à la pige par Pigeon efface les réponses déjà données.
+  if (switching && !opts.manualDraw) await env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).run();
   await env.DB.prepare('UPDATE groups SET name=?, date=?, budget=?, message=?, opts=? WHERE id=?')
     .bind(clip(b.name ?? g.name, 80) || g.name, b.date !== undefined ? clip(b.date, 10) : g.date, b.budget !== undefined ? clip(b.budget, 30) : g.budget,
       b.message !== undefined ? clip(b.message, 500) : g.message, JSON.stringify(opts), g.id).run();
@@ -79,9 +88,16 @@ export async function updatePerson(env: Env, req: Request, id: string, b: Person
   if ('excl' in b) await env.DB.prepare('UPDATE people SET excl=? WHERE id=?').bind(clip(b.excl, 40), p.id).run();
   if ('name' in b) await env.DB.prepare('UPDATE people SET name=? WHERE id=?').bind(clip(b.name, 60) || p.name, p.id).run();
   if ('active' in b && !!b.active !== !!p.active) {
-    if (g.drawn) note = b.active ? null : await removeFromDraw(env, g, p.id);
-    await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
-    if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
+    if (isManual(g)) {
+      if (!b.active) note = await leaveDeclared(env, g, p.id);
+      await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
+      if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
+      await refreshComplete(env, g);
+    } else {
+      if (g.drawn) note = b.active ? null : await removeFromDraw(env, g, p.id);
+      await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
+      if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
+    }
   }
   return refreshed(env, req, note);
 }
@@ -90,14 +106,17 @@ export async function removePerson(env: Env, req: Request, id: string): Promise<
   const p = await personOf(env, g, id);
   if (p.is_admin) fail(400, 'L\'organisateur ne peut pas être supprimé ; décochez plutôt « participe ».');
   let note = null;
-  if (g.drawn && p.active) note = await removeFromDraw(env, g, p.id);
+  if (isManual(g)) { if (p.active) note = await leaveDeclared(env, g, p.id); }
+  else if (g.drawn && p.active) note = await removeFromDraw(env, g, p.id);
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=? AND (giver=? OR receiver=?)').bind(g.id, g.edition, p.id, p.id),
     env.DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(p.id),
     env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=?').bind(p.id),
     env.DB.prepare('DELETE FROM wishes WHERE person=?').bind(p.id),
     env.DB.prepare('DELETE FROM avoid WHERE person=? OR other=?').bind(p.id, p.id),
     env.DB.prepare('DELETE FROM people WHERE id=?').bind(p.id)
   ]);
+  if (isManual(g)) await refreshComplete(env, g);
   return refreshed(env, req, note);
 }
 /** A new invite link for someone: the old link and their personal link stop working. */

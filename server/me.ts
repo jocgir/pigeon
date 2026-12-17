@@ -3,6 +3,7 @@ import type { MeView, Message, AvoidResponse } from '../shared/api.ts';
 import { maxAvoid } from '../shared/draw.ts';
 import { now, rid, json, fail, clip, parseOpts, marks } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup } from './access.ts';
+import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
 import type { Env, WishRow, IdsBody, MessageBody } from './types.ts';
 
@@ -13,7 +14,9 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const people = await peopleOf(env, g.id);
   const ids = people.map(x => x.id);
   const wishes = ids.length ? (await env.DB.prepare(`SELECT * FROM wishes WHERE person IN (${marks(ids)}) ORDER BY pos, created`).bind(...ids).all<WishRow>()).results : [];
-  const map = g.drawn ? await drawMap(env, g) : {};
+  // Pige manuelle : chacun voit sa personne dès qu'il l'a indiquée, sans attendre les autres.
+  const manual = isManual(g);
+  const map = g.drawn || manual ? await drawMap(env, g) : {};
   const rec = map[p.id] || null;
   const santa = Object.keys(map).find(k => map[k] === p.id) || null;
   const byId = Object.fromEntries(people.map(x => [x.id, x]));
@@ -25,7 +28,7 @@ export async function meView(env: Env, req: Request): Promise<Response> {
     : [];
   return json({
     me: { id: p.id, name: p.name, is_admin: !!p.is_admin, active: !!p.active, changed: !!p.changed, avoid, maxAvoid: maxAvoid(people.filter(x => x.active).length) },
-    group: { ...publicGroup(g), count: people.filter(x => x.active).length },
+    group: { ...publicGroup(g), count: people.filter(x => x.active).length, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.filter(x => x.active).map(x => ({ id: x.id, name: x.name, joined: !!x.joined })),
     mine: wishes.filter(w => w.person === p.id).map(w => wishOut(w, p.id, p.id)),
     recipient: rec ? { id: rec, name: byId[rec]?.name } : null,
@@ -64,7 +67,7 @@ export async function setAvoid(env: Env, req: Request, b: IdsBody): Promise<Resp
 /** An anonymous message, to the person one drew (to: 'recipient') or to one's secret Santa (to: 'santa'). */
 export async function sendMessage(env: Env, req: Request, b: MessageBody): Promise<Response> {
   const { p, g } = await meByToken(env, req);
-  if (!g.drawn) fail(400, 'La pige n\'est pas encore faite.');
+  if (!g.drawn && !isManual(g)) fail(400, 'La pige n\'est pas encore faite.');
   const body = clip(b.body, 1000) || fail(400, 'Message vide');
   const map = await drawMap(env, g);
   let giver: string | undefined, receiver: string | undefined, fromGiver: number;

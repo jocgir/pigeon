@@ -9,7 +9,8 @@ Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - ajout ou retrait d'une personne après la pige sans tout refaire (une seule personne change de nom) ;
 - listes de souhaits avec liens et prix, réservation d'une idée invisible pour son auteur ;
 - messages anonymes dans les deux sens entre le pigé et son père Noël secret ;
-- éditions successives du même groupe.
+- éditions successives du même groupe ;
+- **pige faite ailleurs** (Pikkado, chapeau…) : chacun indique la personne qu'il a pigée, une seule fois. Pigeon vérifie que personne n'est pigé deux fois et annonce que la pige est complète quand tout le monde a répondu ; l'organisateur voit qui a répondu, jamais qui a pigé qui, et peut effacer une réponse en cas d'erreur. Si quelqu'un se retire, la personne qui l'avait pigé reprend la personne qu'il avait pigée, pour garder la gagîne complète.
 
 Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'installer chez vous ou proposer des améliorations. Si vous mettez en ligne une version modifiée, la licence vous demande d'en publier le code.
 
@@ -22,7 +23,7 @@ Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'insta
 | `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js`, un fichier généré qui n'est pas dans git |
 | `functions/api/[[path]].ts` | Le routeur de l'API (Cloudflare Pages Functions) |
 | `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), organisateur (`groups`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
-| `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`) |
+| `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`). La pige faite ailleurs est décrite en tête de `server/draw.ts` |
 | `shared/api.ts` | Les types des réponses de l'API, partagés par le serveur (qui les produit) et l'interface (qui les lit) : tsc vérifie que les deux s'accordent |
 | `schema.sql` | Les tables de la base D1 |
 | `wrangler.example.toml` | Modèle de la configuration Cloudflare. Votre `wrangler.toml` (avec l'identifiant de votre base) n'est pas dans git |
@@ -50,6 +51,7 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier, exclusions personnelles.
+- `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
 - `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
 

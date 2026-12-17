@@ -7,7 +7,7 @@
 
 import { json, fail, HttpError } from '../../server/util.ts';
 import { createGroup, getAdmin, updateGroup, addPerson, updatePerson, removePerson, reinvite } from '../../server/groups.ts';
-import { runDraw, deleteDraw, newEdition } from '../../server/draw.ts';
+import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve } from '../../server/wishes.ts';
@@ -27,6 +27,7 @@ on('POST', '/admin/people', (env, req, b) => addPerson(env, req, b));
 on('PATCH', '/admin/people/:id', (env, req, b, { id }) => updatePerson(env, req, id, b));
 on('DELETE', '/admin/people/:id', (env, req, b, { id }) => removePerson(env, req, id));
 on('POST', '/admin/people/:id/invite', (env, req, b, { id }) => reinvite(env, req, id));
+on('POST', '/admin/people/:id/undeclare', (env, req, b, { id }) => clearDeclaration(env, req, id));
 on('POST', '/admin/draw', (env, req) => runDraw(env, req));
 on('DELETE', '/admin/draw', (env, req) => deleteDraw(env, req));
 on('POST', '/admin/edition', (env, req) => newEdition(env, req));
@@ -38,6 +39,7 @@ on('POST', '/join/:code', (env, req, b, { code }) => join(env, code, b));
 on('GET', '/me', (env, req) => meView(env, req));
 on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
+on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));
 on('POST', '/me/wishes', (env, req, b) => addWish(env, req, b));
 on('PATCH', '/me/wishes/:id', (env, req, b, { id }) => updateWish(env, req, id, b));
 on('DELETE', '/me/wishes/:id', (env, req, b, { id }) => deleteWish(env, req, id));

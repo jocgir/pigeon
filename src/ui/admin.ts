@@ -26,6 +26,7 @@ function renderAdmin(note?: string | null): void {
   const inviteMsg = (p: AdminPerson) => `Salut ${p.name} ! Voici ton lien pour la pige « ${g.name} » :`;
   const me = P.find(p => p.is_admin);
   const lock = g.drawn ? 'disabled' : '';
+  const manual = !!g.opts.manualDraw;
   app.innerHTML = top(`<a class="btn sm gold" href="#g=${esc(g.id)}" id="toMe">Mon espace</a>`) + `
   <main class="wrap narrow stack">
    <section>
@@ -40,6 +41,7 @@ function renderAdmin(note?: string | null): void {
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
       <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">hors pige</span>' : ''}</span>
        ${p.is_admin ? '' : p.joined ? `<span class="tag ok">a rejoint${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">lien pas encore ouvert</span>`}
+       ${manual && p.active ? (p.declared ? '<span class="tag ok">pige indiquée</span>' : '<span class="tag wait">pige pas encore indiquée</span>') : ''}
        ${!p.is_admin && p.invite ? `<button class="btn sm" data-act="share">Envoyer le lien</button>` : ''}
        <button class="ib" data-act="more" aria-label="Réglages de ${esc(p.name)}" aria-expanded="false">⋯</button>
       </div>
@@ -49,6 +51,7 @@ function renderAdmin(note?: string | null): void {
        <div class="row">
         <label class="chk" style="border:0;padding:0;align-items:center"><input type="checkbox" data-act="active" ${p.active ? 'checked' : ''}><span>Participe</span></label>
         ${!p.is_admin && p.invite ? `<button class="btn sm ghost" data-act="copy">Copier le lien</button>` : ''}
+        ${manual && p.declared ? `<button class="btn sm ghost" data-act="undeclare" title="En cas d'erreur : la personne indiquera de nouveau sa pige">Effacer sa pige</button>` : ''}
         ${!p.is_admin ? `<button class="btn sm ghost" data-act="reinvite" title="Le lien actuel cessera de fonctionner">Nouveau lien</button><button class="btn sm ghost" data-act="del">Retirer</button>` : ''}
        </div>
        ${g.drawn ? '<p class="hint" style="grid-column:1/-1">Conjoints et exclusions sont verrouillés pendant la pige.</p>' : ''}
@@ -67,13 +70,19 @@ function renderAdmin(note?: string | null): void {
 
    <section class="card">
     <h2>La pige</h2>
-    <label class="chk"><input type="checkbox" data-opt="noSpouse" ${g.opts.noSpouse !== false ? 'checked' : ''} ${lock}><span>Les conjoints ne se pigent pas<small>Définissez les couples dans les réglages ⋯ de chaque personne.</small></span></label>
+    <label class="chk"><input type="checkbox" data-opt="manualDraw" ${manual ? 'checked' : ''} ${lock}><span>La pige a déjà été faite ailleurs<small>Par exemple dans Pikkado, ou dans un chapeau. Chaque participant indique, dans son espace, la personne qu'il a pigée ; il ne peut plus la changer ensuite, mais vous pouvez effacer une réponse en cas d'erreur. Pigeon vérifie que chacun donne à une seule personne et que personne n'est pigé deux fois. Vous ne voyez jamais qui a pigé qui.</small></span></label>
+    ${manual ? '' : `<label class="chk"><input type="checkbox" data-opt="noSpouse" ${g.opts.noSpouse !== false ? 'checked' : ''} ${lock}><span>Les conjoints ne se pigent pas<small>Définissez les couples dans les réglages ⋯ de chaque personne.</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="noMutual" ${g.opts.noMutual ? 'checked' : ''} ${lock}><span>Pas de réciprocité<small>Si Marc pige Sophie, Sophie ne pige pas Marc.</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="noRepeat" ${g.opts.noRepeat !== false ? 'checked' : ''} ${lock}><span>Pas la même personne que l'an dernier<small>S'applique à partir de la deuxième édition du groupe.</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="selfExcl" ${g.opts.selfExcl !== false ? 'checked' : ''} ${lock}><span>Exclusions personnelles<small>Chacun peut nommer, dans son espace, des personnes à qui il préfère ne pas donner : jusqu'à la moitié des autres participants (au moins 2). Personne ne voit ces choix, pas même vous.${g.opts.selfExcl !== false ? ` ${g.avoidCount ? `${g.avoidCount} exclusion${g.avoidCount > 1 ? 's' : ''} personnelle${g.avoidCount > 1 ? 's' : ''} pour l'instant.` : 'Aucune pour l\'instant.'}` : ''}</small></span></label>
+`}
     <label class="chk"><input type="checkbox" data-opt="hideLists" ${g.opts.hideLists ? 'checked' : ''}><span>Chacun voit seulement la liste de la personne pigée<small>Sinon, toutes les listes sont visibles (pratique pour les cadeaux hors pige).</small></span></label>
     <p class="hint">Personne ne voit ces réglages, ni les exclusions.</p>
-    <div class="row mt">${g.drawn
+    <div class="row mt">${manual
+      ? (g.drawn
+        ? `<span class="tag ok" style="font-size:14px;padding:6px 12px">Pige complète ✓</span><span class="hint">Chacun donne à une personne et reçoit d'une personne.</span><button class="btn ghost" id="bCancel">Effacer toutes les réponses</button>`
+        : `<span class="tag ${g.declared ? 'ok' : 'wait'}" style="font-size:14px;padding:6px 12px">${g.declared} sur ${act.length} ont indiqué leur pige</span>${g.declared ? '<button class="btn ghost" id="bCancel">Effacer toutes les réponses</button>' : ''}`)
+      : g.drawn
       ? `<span class="tag ok" style="font-size:14px;padding:6px 12px">Pige faite ✓</span><button class="btn ghost" id="bRedo">Refaire la pige</button><button class="btn ghost" id="bCancel">Annuler la pige</button>`
       : `<button class="btn big gold" id="bDraw" ${act.length < 3 ? 'disabled' : ''}>Lancer la pige</button>${act.length < 3 ? '<span class="hint">Il faut au moins trois participants.</span>' : joined < act.length ? `<span class="hint">${act.length - joined} personne${act.length - joined > 1 ? 's n\'ont' : ' n\'a'} pas encore ouvert son lien ; vous pouvez piger quand même.</span>` : ''}`}</div>
     <p class="err" id="eDraw" role="alert"></p>
@@ -109,6 +118,7 @@ function renderAdmin(note?: string | null): void {
     if (b.dataset.act === 'copy') copy(link);
     if (b.dataset.act === 'reinvite') run(() => api('POST', `/admin/people/${p.id}/invite`, null, T)).then(() => toast(`Nouveau lien pour ${p.name}. L'ancien ne fonctionne plus.`));
     if (b.dataset.act === 'del' && sure(b, 'Confirmer ?')) run(() => api('DELETE', `/admin/people/${p.id}`, null, T));
+    if (b.dataset.act === 'undeclare' && sure(b, 'Confirmer : effacer sa pige ?')) run(() => api('POST', `/admin/people/${p.id}/undeclare`, null, T)).then(() => toast(`${p.name} pourra indiquer de nouveau sa pige.`));
   });
   ppl.addEventListener('change', e => {
     const el = e.target as HTMLInputElement, li = el.closest('li'); if (!li) return; const id = li.dataset.id as string;
@@ -121,7 +131,11 @@ function renderAdmin(note?: string | null): void {
   $('#cpJoin').onclick = () => copy(base() + '#join=' + g.join_code);
   $('#cpAdmin').onclick = () => copy(base() + '#admin=' + A.token);
   $<HTMLInputElement>('#oJoin').onchange = e => run(() => api('PATCH', '/admin', { opts: { openJoin: (e.target as HTMLInputElement).checked } }, T));
-  $$<HTMLInputElement>('[data-opt]', app).forEach(c => c.onchange = () => run(() => api('PATCH', '/admin', { opts: { [c.dataset.opt as string]: c.checked } }, T)));
+  $$<HTMLInputElement>('[data-opt]', app).forEach(c => c.onchange = () => {
+    // Revenir à une pige faite par Pigeon efface les réponses déjà données.
+    if (c.dataset.opt === 'manualDraw' && !c.checked && g.declared && !confirm(`Les ${g.declared} réponses déjà données seront effacées. Continuer ?`)) { c.checked = true; return; }
+    run(() => api('PATCH', '/admin', { opts: { [c.dataset.opt as string]: c.checked } }, T));
+  });
   $('#fSet').addEventListener('submit', e => {
     e.preventDefault();
     run(() => api('PATCH', '/admin', { name: val('#sName'), date: val('#sDate') || null, budget: val('#sBudget'), message: val('#sMsg') }, T)).then(() => toast('Enregistré'));
@@ -133,7 +147,9 @@ function renderAdmin(note?: string | null): void {
   const btn = (s: string) => $<HTMLButtonElement>(s) as HTMLButtonElement | null;
   const bDraw = btn('#bDraw'); if (bDraw) bDraw.onclick = () => draw(bDraw);
   const bRedo = btn('#bRedo'); if (bRedo) bRedo.onclick = () => { if (sure(bRedo, 'Tout le monde changera de nom. Confirmer ?')) draw(bRedo); };
-  const bCancel = btn('#bCancel'); if (bCancel) bCancel.onclick = () => { if (sure(bCancel, 'Confirmer l\'annulation ?')) run(() => api('DELETE', '/admin/draw', null, T)); };
+  const bCancel = btn('#bCancel'); if (bCancel) bCancel.onclick = () => {
+    if (sure(bCancel, manual ? 'Tout le monde devra indiquer sa pige de nouveau. Confirmer ?' : 'Confirmer l\'annulation ?')) run(() => api('DELETE', '/admin/draw', null, T));
+  };
   const bEdition = btn('#bEdition'); if (bEdition) bEdition.onclick = () => {
     if (sure(bEdition, 'Confirmer : nouvelle pige à faire')) run(() => api('POST', '/admin/edition', null, T)).then(() => toast('Nouvelle édition prête. Lancez la pige quand vous voulez.'));
   };

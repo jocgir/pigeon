@@ -9,7 +9,8 @@ A Secret Santa organizer with no passwords and no ads. The app itself is in Fren
 - adding or removing someone after the draw without redoing it (only one person's name changes);
 - wish lists with links and prices; reserving an idea, hidden from its owner;
 - anonymous messages both ways between a person and their secret Santa;
-- successive editions of the same group.
+- successive editions of the same group;
+- **a draw made elsewhere** (Pikkado, a hat…): each person says whom they drew, once. Pigeon checks that nobody is drawn twice and says the draw is complete once everyone has answered; the organizer sees who answered, never who drew whom, and can clear an answer made by mistake. If someone drops out, whoever drew them takes the person they had drawn, so the chain stays complete.
 
 Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propose improvements. If you put a modified version online, the license asks you to publish its code.
 
@@ -22,7 +23,7 @@ Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propos
 | `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js`, a generated file that is not in git |
 | `functions/api/[[path]].ts` | The API router (Cloudflare Pages Functions) |
 | `server/*.ts` | The API code, one module per area: access (`access`), organizer (`groups`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
-| `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`) |
+| `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`). The draw made elsewhere is described at the top of `server/draw.ts` |
 | `shared/api.ts` | The API response types, shared by the server (which produces them) and the UI (which reads them): tsc checks that both agree |
 | `schema.sql` | The D1 database tables |
 | `wrangler.example.toml` | Template of the Cloudflare configuration. Your `wrangler.toml` (with your database id) is not in git |
@@ -50,6 +51,7 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year, personal exclusions.
+- `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 
