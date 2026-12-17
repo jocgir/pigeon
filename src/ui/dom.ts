@@ -48,6 +48,12 @@ export const daysTo = (d: string | null): number | null => {
   const [y, m, j] = d.split('-').map(Number); const t = new Date();
   return Math.round((new Date(y, m - 1, j).getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 864e5);
 };
+/** Date et heure exactes d'une connexion : « mer. 17 déc. à 14 h 32 », avec l'année si ce n'est pas celle-ci. */
+export const lastSeen = (iso: string): string => {
+  const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear();
+  const day = d.toLocaleDateString('fr-CA', { weekday: 'short', day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
+  return `${day} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+};
 export const when = (iso: string): string => new Date(iso).toLocaleString('fr-CA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export async function copy(text: string, msg = 'Lien copié'): Promise<void> {
   try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt?.('Copiez ce lien :', text); }

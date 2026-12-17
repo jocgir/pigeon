@@ -60,16 +60,16 @@ async function readGroup(env: Env, acc: PlAccount, gid: string): Promise<GroupVi
   const me = await memberOf(env, acc, gid);
   const PL = env.PL as D1Database;
   const g = await PL.prepare('SELECT id, name FROM groups WHERE id=?').bind(gid).first<{ id: string; name: string }>() || fail(404, 'Ce groupe n\'existe plus');
-  const members = (await PL.prepare(`SELECT m.id, m.name, (m.email IS NOT NULL OR m.account_id IS NOT NULL) account,
+  const members = (await PL.prepare(`SELECT m.id, m.name, m.last_seen, (m.email IS NOT NULL OR m.account_id IS NOT NULL) account,
       (SELECT partner_id FROM partners WHERE member_id=m.id) partner, EXISTS(SELECT 1 FROM guardians WHERE child_id=m.id) child,
       (SELECT group_concat(family_id) FROM member_families WHERE member_id=m.id) fams
     FROM members m WHERE m.group_id=? AND m.active=1 AND m.in_memory=0 ORDER BY m.name`).bind(gid)
-    .all<{ id: string; name: string; account: number; partner: string | null; child: number; fams: string | null }>()).results;
+    .all<{ id: string; name: string; last_seen: string | null; account: number; partner: string | null; child: number; fams: string | null }>()).results;
   const families = (await PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(gid).all<{ id: string; name: string }>()).results;
   const all = await plMembers(env, acc);
   return {
     id: g.id, name: g.name, admin: !!me.is_admin, me: me.id, families,
-    members: members.map((m): GroupMember => ({ id: m.id, name: m.name, partner: m.partner, families: m.fams ? m.fams.split(',') : [], child: !!m.child, account: !!m.account })),
+    members: members.map((m): GroupMember => ({ id: m.id, name: m.name, partner: m.partner, families: m.fams ? m.fams.split(',') : [], child: !!m.child, account: !!m.account, ...(me.is_admin ? { lastSeen: m.last_seen } : {}) })),
     piges: (await pigesOf(env, [gid], all)).get(gid) || []
   };
 }

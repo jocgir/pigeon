@@ -41,6 +41,23 @@ export async function plMembers(env: Env, a: PlAccount): Promise<{ id: string; g
     .bind(a.id, a.email).all<{ id: string; group_id: string; is_admin: number }>()).results;
 }
 const marks = (n: number): string => Array(n).fill('?').join(',');
+/** La dernière connexion, commune aux deux apps : Potluck la garde sur le membre (members.last_seen), à la minute près. */
+export async function touchMembers(env: Env, ids: (string | null)[]): Promise<void> {
+  const list = ids.filter((x): x is string => !!x);
+  if (!env.PL || !list.length) return;
+  const t = new Date(), before = new Date(t.getTime() - 60000).toISOString();
+  try { await env.PL.prepare(`UPDATE members SET last_seen=? WHERE id IN (${marks(list.length)}) AND (last_seen IS NULL OR last_seen < ?)`).bind(t.toISOString(), ...list, before).run(); }
+  catch (e) { console.log('Potluck :', (e as Error).message); }
+}
+/** La dernière connexion de chaque membre, par id. */
+export async function lastSeenOf(env: Env, ids: (string | null)[]): Promise<Record<string, string>> {
+  const list = ids.filter((x): x is string => !!x);
+  if (!env.PL || !list.length) return {};
+  try {
+    const r = await env.PL.prepare(`SELECT id, last_seen FROM members WHERE id IN (${marks(list.length)}) AND last_seen IS NOT NULL`).bind(...list).all<{ id: string; last_seen: string }>();
+    return Object.fromEntries(r.results.map(m => [m.id, m.last_seen]));
+  } catch { return {}; }
+}
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
   const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, email: null, exchanges: [], groups: [] };
@@ -48,6 +65,7 @@ export async function sessionView(env: Env, req: Request): Promise<Response> {
   if (!acc) return json(out);
   out.email = acc.email;
   const members = await plMembers(env, acc);
+  await touchMembers(env, members.map(m => m.id));
   const ids = members.map(m => m.id), managed = [...new Set(members.filter(m => m.is_admin).map(m => m.group_id))];
   const ex = new Map<string, SessionExchange>();
   const mine = ids.length ? (await env.DB.prepare(`SELECT p.*, g.name gname, g.date gdate, g.admin gadmin FROM people p JOIN groups g ON g.id=p.group_id WHERE p.member_id IN (${marks(ids.length)})`)

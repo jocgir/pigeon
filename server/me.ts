@@ -5,11 +5,13 @@ import { now, rid, json, fail, clip, parseOpts, marks } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
+import { touchMembers } from './potluck.ts';
 import type { Env, WishRow, IdsBody, MessageBody } from './types.ts';
 
 export async function meView(env: Env, req: Request): Promise<Response> {
   const { p, g } = await meByToken(env, req);
   await env.DB.prepare('UPDATE people SET seen=? WHERE id=?').bind(now(), p.id).run();
+  await touchMembers(env, [p.member_id]);
   const opts = parseOpts(g);
   const people = await peopleOf(env, g.id);
   const ids = people.map(x => x.id);

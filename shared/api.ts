@@ -151,6 +151,7 @@ export interface GroupMember {
   families: string[];       // ids des familles
   child: boolean;           // a un parent responsable (ne se connecte pas lui-même)
   account: boolean;         // peut se connecter (courriel ou lien personnel)
+  lastSeen?: string | null; // dernière connexion, à Pigeon ou à Potluck (gestionnaires seulement)
 }
 export interface GroupView {
   id: string;

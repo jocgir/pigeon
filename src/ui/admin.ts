@@ -1,7 +1,7 @@
 // The organizer's space: participants and their links, sign-up link, draw rules, details, next edition.
 import { REGIONS, budgetLines, cleanRule, type BudgetRule } from '../../shared/budget.ts';
 import type { AdminView, AdminPerson } from '../../shared/api.ts';
-import { $, $$, val, esc, app, store, toast, base, av, copy, share } from './dom.ts';
+import { $, $$, val, esc, app, store, toast, base, av, copy, share, lastSeen } from './dom.ts';
 import { api, type Auth } from './api.ts';
 import { top, FOOTER, fatal } from './layout.ts';
 
@@ -43,7 +43,7 @@ function renderAdmin(note?: string | null): void {
     <p class="hint">${grp ? 'Chacun voit cette pige en se connectant avec son compte : rien à envoyer. Vous ne voyez jamais qui a pigé qui.' : 'Envoyez à chacun <b>son</b> lien. Il ne sert qu\'une fois : ensuite, seule cette personne a accès à son espace. Vous ne pouvez donc pas voir qui elle a pigé.'}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
       <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">ne participe pas</span>' : ''}</span>
-       ${p.is_admin || !p.active ? '' : p.joined ? `<span class="tag ok">${grp ? 's\'est connecté·e' : 'a rejoint'}${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">${grp ? 'jamais connecté·e' : 'lien pas encore ouvert'}</span>`}
+       ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="Dernière connexion : ${esc(lastSeen(p.seen))}"` : ''}>${p.seen ? `vu ${esc(lastSeen(p.seen))}` : grp ? 's\'est connecté·e' : 'a rejoint'}${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">${grp ? 'jamais connecté·e' : 'lien pas encore ouvert'}</span>`}
        ${manual && p.active ? (p.declared ? '<span class="tag ok">a indiqué qui il a pigé</span>' : '<span class="tag wait">n\'a pas encore indiqué qui il a pigé</span>') : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">Envoyer le lien</button>` : ''}
        <button class="ib" data-act="more" aria-label="Réglages de ${esc(p.name)}" aria-expanded="false">⋯</button>

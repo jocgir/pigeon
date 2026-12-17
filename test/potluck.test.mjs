@@ -36,7 +36,8 @@ before(async () => {
     INSERT INTO partners VALUES ('m-jules','m-kim'), ('m-kim','m-jules');
     INSERT INTO guardians VALUES ('m-kid','m-fan');
     INSERT INTO families VALUES ('f-tre','PG','Tremblay',0), ('f-gag','PG','Gagnon',1);
-    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');`);
+    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');
+    ALTER TABLE members ADD COLUMN last_seen TEXT;`);
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
     '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
@@ -161,4 +162,19 @@ test('a pige of a group has no links: adding someone means choosing a member of 
   assert.deepEqual(v.candidates.map(m => m.name), ['Luc']);
   // Kim has no account in this test; Fanny sees the pige by logging in, nothing else.
   assert.ok((await session('pl_session=jeton-fan')).groups[0].piges.some(p => p.name === 'Sans liens' && p.me));
+});
+
+test('last login: shared with Potluck, to the minute, shown to managers only', async () => {
+  await session('pl_session=jeton-fan');
+  const t = Date.now();
+  const jules = (await get('/groupes/PG', { cookie: 'pl_session=jeton-jules' })).body;
+  const fan = jules.members.find(m => m.name === 'Fanny');
+  assert.ok(fan.lastSeen && Math.abs(Date.parse(fan.lastSeen) - t) < 60000);
+  // Fanny is not a manager: she doesn't see when the others came.
+  const seenByFlo = (await get('/groupes/PG', { cookie: 'pl_session=jeton-fan' })).body;
+  assert.ok(seenByFlo.members.every(m => !('lastSeen' in m)));
+  // The organizer of a pige sees it too, next to each participant.
+  const c = (await post('/groupes/PG/piges', { name: 'Vu quand', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
+  const v = (await get('/admin', { 'x-admin': c.admin })).body;
+  assert.equal(v.people.find(p => p.name === 'Fanny').seen, fan.lastSeen);
 });

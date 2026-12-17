@@ -4,6 +4,7 @@ import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete } from './draw.ts';
+import { lastSeenOf } from './potluck.ts';
 import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody, DeleteGroupBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
@@ -19,12 +20,15 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   const inPige = new Set(people.map(p => p.member_id).filter(Boolean));
   const candidates = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM members WHERE group_id=? AND active=1 AND in_memory=0 ORDER BY name')
     .bind(g.pl_group).all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results.filter(m => !inPige.has(m.id)) : undefined;
+  // Dernière connexion : la plus récente entre Pigeon et Potluck (les deux apps la notent sur le membre).
+  const pl = g.pl_group ? await lastSeenOf(env, people.map(p => p.member_id)) : {};
+  const latest = (a: string | null, b?: string) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
   return {
     ...(candidates ? { candidates } : {}),
     group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.map(p => ({
       id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
-      invite: p.invite, joined: p.joined, seen: p.seen, wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
+      invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
       ...(givers ? { declared: givers.has(p.id) } : {})
     }))
   };

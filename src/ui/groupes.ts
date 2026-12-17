@@ -2,7 +2,7 @@
 // members, and « Nouvelle pige » for its managers, ticking who takes part.
 import type { SessionView, MyGroup, GroupPige, GroupView, GroupMember } from '../../shared/api.ts';
 import { REGIONS, budgetShort } from '../../shared/budget.ts';
-import { $, $$, val, esc, app, store, toast, av, fmtDate } from './dom.ts';
+import { $, $$, val, esc, app, store, toast, av, fmtDate, lastSeen } from './dom.ts';
 import { api } from './api.ts';
 import { top, FOOTER, fatal } from './layout.ts';
 import { go } from './nav.ts';
@@ -38,6 +38,8 @@ const tags = (m: GroupMember, v: GroupView): string => {
   for (const f of m.families) { const fam = v.families.find(x => x.id === f); if (fam) t.push(esc(fam.name)); }
   if (m.child) t.push('enfant');
   if (!m.account) t.push('ne se connecte pas');
+  else if (v.admin && m.lastSeen === null) t.push('jamais connecté·e');
+  if (m.lastSeen) t.push(`vu ${esc(lastSeen(m.lastSeen))}`);
   return t.map(x => `<span class="tag">${x}</span>`).join('');
 };
 
