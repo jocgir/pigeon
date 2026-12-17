@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+dist/
+.DS_Store
+.dev.vars
+public/app.js
+# Votre configuration de déploiement : partez de wrangler.example.toml
+wrangler.toml
+# Données réelles (extraction Pikkado, images) : jamais dans git
+export/

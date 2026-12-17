@@ -1,0 +1,8 @@
+name = "pigeon"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pigeon"
+database_id = "remplacez-par-l-identifiant-de-votre-base"  # npx wrangler d1 create pigeon

@@ -1,0 +1,13 @@
+{
+  "name": "pigeon",
+  "private": true,
+  "scripts": {
+    "db:local": "wrangler d1 execute pigeon --local --file schema.sql",
+    "dev": "wrangler pages dev public --port 8788",
+    "db:remote": "wrangler d1 execute pigeon --remote --file schema.sql",
+    "deploy": "wrangler pages deploy public --project-name pigeon --branch main --commit-dirty=true"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
