@@ -20,12 +20,23 @@ before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
   sql('PL', `CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, created TEXT NOT NULL);
     CREATE TABLE sessions (hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL, seen TEXT NOT NULL, agent TEXT);
-    CREATE TABLE members (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, email TEXT, account_id TEXT, is_admin INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE members (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, email TEXT, account_id TEXT, is_admin INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, in_memory INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE partners (member_id TEXT PRIMARY KEY, partner_id TEXT NOT NULL);
+    CREATE TABLE guardians (child_id TEXT NOT NULL, parent_id TEXT NOT NULL);
+    CREATE TABLE families (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE member_families (member_id TEXT NOT NULL, family_id TEXT NOT NULL);
+    INSERT INTO groups VALUES ('PG','Famille'), ('AUTRE','Bureau');
     INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test','${recent}'), ('acc-fan','fan@exemple.test','${recent}'), ('acc-kid',NULL,'${recent}');
     INSERT INTO sessions VALUES ('${hash('jeton-jules')}','acc-jules','${recent}','${recent}',NULL), ('${hash('jeton-fan')}','acc-fan','${recent}','${recent}',NULL),
       ('${hash('jeton-kid')}','acc-kid','${recent}','${recent}',NULL), ('${hash('jeton-vieux')}','acc-fan','${old}','${old}',NULL);
-    INSERT INTO members VALUES ('m-jules','PG','Jules','jules@exemple.test',NULL,1,1), ('m-fan','PG','Fanny','fan@exemple.test',NULL,0,1),
-      ('m-kid','PG','Luc',NULL,'acc-kid',0,1), ('m-ailleurs','AUTRE','Jules','jules@exemple.test',NULL,1,1);`);
+    INSERT INTO members VALUES ('m-jules','PG','Jules','jules@exemple.test',NULL,1,1,0), ('m-fan','PG','Fanny','fan@exemple.test',NULL,0,1,0),
+      ('m-kid','PG','Luc',NULL,'acc-kid',0,1,0), ('m-ailleurs','AUTRE','Jules','jules@exemple.test',NULL,1,1,0),
+      ('m-kim','PG','Kim',NULL,NULL,0,1,0), ('m-guy','PG','Guy',NULL,NULL,0,1,0), ('m-mamie','PG','Mamie',NULL,NULL,0,1,1), ('m-parti','PG','Parti',NULL,NULL,0,0,0);
+    INSERT INTO partners VALUES ('m-jules','m-kim'), ('m-kim','m-jules');
+    INSERT INTO guardians VALUES ('m-kid','m-fan');
+    INSERT INTO families VALUES ('f-tre','PG','Tremblay',0), ('f-gag','PG','Gagnon',1);
+    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');`);
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
     '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
@@ -54,7 +65,7 @@ test('setting up: an exchange of the Potluck group, its people linked to members
 });
 
 test('nobody logged in: Pigeon says where to log in', async () => {
-  assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', email: null, exchanges: [] });
+  assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', email: null, exchanges: [], groups: [] });
   assert.equal((await session('pl_session=inconnu')).email, null);
   assert.equal((await session('pl_session=jeton-vieux')).email, null); // session de plus de 180 jours
 });
@@ -87,3 +98,50 @@ test("a manager of the Potluck group manages its exchanges, without taking part;
   assert.equal((await session('pl_session=jeton-jules')).exchanges.length, 1);
   assert.equal((await session('pl_session=jeton-fan')).exchanges.length, 1);
 });
+
+const post = async (path, body, cookie) => { const r = await fetch(BASE + '/api' + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+
+test('my groups: each Potluck group I am in, with its piges', async () => {
+  const jules = await session('pl_session=jeton-jules');
+  assert.deepEqual(jules.groups.map(g => [g.id, g.name, g.admin]), [['AUTRE', 'Bureau', true], ['PG', 'Famille', true]]);
+  assert.deepEqual(jules.groups.find(g => g.id === 'PG').piges.map(p => [p.name, !!p.admin, !!p.me]), [['Noël', true, false]]);
+  const fan = await session('pl_session=jeton-fan');
+  assert.deepEqual(fan.groups.map(g => [g.id, g.admin]), [['PG', false]]);
+  assert.ok(fan.groups[0].piges[0].me && !fan.groups[0].piges[0].admin);
+});
+
+test("a group's page: its members (not the departed nor those who left), couples, families, children", async () => {
+  assert.equal((await get('/groupes/PG')).status, 401);
+  assert.equal((await get('/groupes/AUTRE', { cookie: 'pl_session=jeton-fan' })).status, 403);
+  const v = (await get('/groupes/PG', { cookie: 'pl_session=jeton-jules' })).body;
+  assert.equal(v.admin, true); assert.equal(v.me, 'm-jules');
+  assert.deepEqual(v.members.map(m => m.name), ['Fanny', 'Guy', 'Jules', 'Kim', 'Luc']);
+  const jules = v.members.find(m => m.id === 'm-jules');
+  assert.equal(jules.partner, 'm-kim'); assert.deepEqual(jules.families, ['f-tre']);
+  assert.equal(v.members.find(m => m.id === 'm-kid').child, true);
+  assert.deepEqual(v.families.map(f => f.name), ['Tremblay', 'Gagnon']);
+});
+
+test('a manager creates a pige by ticking members: couples never draw each other, nor families when asked', async () => {
+  assert.equal((await post('/groupes/PG/piges', { name: 'Pige à 20 $', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-fan')).status, 403);
+  assert.equal((await post('/groupes/PG/piges', { name: 'Trop petite', members: ['m-jules'] }, 'pl_session=jeton-jules')).status, 400);
+  const c = (await post('/groupes/PG/piges', { name: 'Pige à 20 $', budget: '20 $', taxes: 'incluses', familyExcl: true,
+    members: ['m-jules', 'm-kim', 'm-fan', 'm-guy', 'm-ailleurs', 'm-mamie'] }, 'pl_session=jeton-jules')).body;
+  const v = (await get('/admin', { 'x-admin': c.admin })).body;
+  assert.equal(v.group.opts.taxes, 'incluses'); assert.equal(v.group.opts.noSpouse, true);
+  const by = n => v.people.find(p => p.name === n);
+  assert.deepEqual(v.people.map(p => p.name).sort(), ['Fanny', 'Guy', 'Jules', 'Kim']); // not another group's member, not the departed
+  assert.equal(by('Jules').spouse, by('Kim').id); assert.equal(by('Kim').spouse, by('Jules').id);
+  assert.equal(by('Fanny').excl, 'Gagnon'); assert.equal(by('Jules').is_admin, true);
+  // Fanny sees it right away, without an invitation; both piges are in the group.
+  const fan = await session('pl_session=jeton-fan');
+  const piges = fan.groups[0].piges;
+  assert.equal(piges.length, 2);
+  assert.equal((await get('/me', { 'x-me': piges.find(p => p.name === 'Pige à 20 $').me })).body.me.name, 'Fanny');
+  // A manager who does not take part is its organizer anyway.
+  const d = (await post('/groupes/PG/piges', { name: 'Les jeunes', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-jules')).body;
+  const w = (await get('/admin', { 'x-admin': d.admin })).body;
+  assert.deepEqual(w.people.filter(p => p.active).map(p => p.name).sort(), ['Fanny', 'Guy']);
+  assert.equal(w.people.find(p => !p.active).name, 'Jules');
+});
+

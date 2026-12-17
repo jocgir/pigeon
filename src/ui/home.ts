@@ -1,4 +1,5 @@
 // The home page: what Pigeon is, creating a group, and the groups this device knows.
+import { renderGroups, remember } from './groupes.ts';
 import { REGIONS } from '../../shared/budget.ts';
 import type { CreateGroupResponse, SessionView } from '../../shared/api.ts';
 import { $, val, esc, app, store, toast } from './dom.ts';
@@ -29,11 +30,14 @@ export async function viewHome(): Promise<void> {
     }
     // Les échanges du compte : retenus sur cet appareil, comme un lien ouvert.
     for (const e of session?.exchanges || []) store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
+    for (const g of session?.groups || []) remember(g.piges);
     // Une adresse #g=… qui n'était pas connue ici l'est peut-être maintenant : on l'ouvre.
     const gid = new URLSearchParams(location.hash.slice(1)).get('g');
     if (gid && store.get().groups[gid]) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
   }
   const s = session;
+  // Connecté : on part de ses groupes.
+  if (s?.email) { renderGroups(s); return; }
   const gs = Object.entries(store.get().groups);
   const account = s?.enabled && s.login ? (s.email
     ? `<p class="hint">Connecté avec votre compte Potluck (${esc(s.email)}).</p>`

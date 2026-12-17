@@ -4,6 +4,7 @@
 // Potluck group (members.is_admin) manage its exchanges (groups.pl_group).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid } from './util.ts';
+import { myGroups } from './groupes.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
 
 const COOKIE = 'pl_session', SESSION_DAYS = 180;
@@ -42,7 +43,7 @@ export async function plMembers(env: Env, a: PlAccount): Promise<{ id: string; g
 const marks = (n: number): string => Array(n).fill('?').join(',');
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
-  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, email: null, exchanges: [] };
+  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, email: null, exchanges: [], groups: [] };
   const acc = await plAccount(env, req);
   if (!acc) return json(out);
   out.email = acc.email;
@@ -61,6 +62,7 @@ export async function sessionView(env: Env, req: Request): Promise<Response> {
     const gs = (await env.DB.prepare(`SELECT * FROM groups WHERE pl_group IN (${marks(managed.length)})`).bind(...managed).all<GroupRow>()).results;
     for (const g of gs) ex.set(g.id, { ...(ex.get(g.id) || { id: g.id, name: g.name, date: g.date }), admin: g.admin });
   }
+  out.groups = await myGroups(env, acc);
   out.exchanges = [...ex.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return json(out);
 }

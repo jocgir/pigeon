@@ -131,3 +131,11 @@ details.danger{border-color:color-mix(in srgb,#d33 45%,var(--line))}
 details.danger summary{cursor:pointer;list-style-position:outside}
 details.danger h2{font-size:18px}
 .btn.danger{background:#b3261e}
+/* Mes groupes : les piges d'un groupe, et les membres à cocher */
+.piges{display:grid;gap:8px}
+.pige{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.pige small{display:block;color:var(--soft);font-size:13px}
+.people{list-style:none;padding:0;display:grid;gap:8px}
+.people li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 12px}
+.checks .tag{font-size:11px;margin-left:4px}

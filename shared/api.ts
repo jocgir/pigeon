@@ -120,4 +120,42 @@ export interface SessionView {
   login: string | null;     // où se connecter (Potluck)
   email: string | null;     // null : personne n'est connecté
   exchanges: SessionExchange[];
+  groups: MyGroup[];        // mes groupes Potluck et leurs piges
+}
+
+// ---------- Groupes de Potluck ----------
+/** A pige of a Potluck group, as one of its members sees it. me / admin: tokens, when they take part / manage it. */
+export interface GroupPige {
+  id: string;
+  name: string;
+  date: string | null;
+  budget: string | null;
+  edition: number;
+  me?: string;
+  admin?: string;
+}
+/** One of my Potluck groups, with its piges. admin: I manage the group (I can create and delete its piges). */
+export interface MyGroup {
+  id: string;
+  name: string;
+  admin: boolean;
+  piges: GroupPige[];
+}
+/** A member of a Potluck group, for choosing who takes part in a pige. */
+export interface GroupMember {
+  id: string;
+  name: string;
+  partner: string | null;   // id du conjoint
+  families: string[];       // ids des familles
+  child: boolean;           // a un parent responsable (ne se connecte pas lui-même)
+  account: boolean;         // peut se connecter (courriel ou lien personnel)
+}
+export interface GroupView {
+  id: string;
+  name: string;
+  admin: boolean;
+  me: string;               // mon id de membre
+  members: GroupMember[];
+  families: { id: string; name: string }[];
+  piges: GroupPige[];
 }

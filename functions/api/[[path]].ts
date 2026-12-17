@@ -12,6 +12,7 @@ import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
 import { sessionView } from '../../server/potluck.ts';
+import { groupView, createPige } from '../../server/groupes.ts';
 import type { Env, Body } from '../../server/types.ts';
 
 type Handler = (env: Env, req: Request, body: Body, params: Record<string, string>) => Promise<Response>;
@@ -40,6 +41,8 @@ on('GET', '/join/:code', (env, req, b, { code }) => joinInfo(env, code));
 on('POST', '/join/:code', (env, req, b, { code }) => join(env, code, b));
 on('GET', '/me', (env, req) => meView(env, req));
 on('GET', '/session', (env, req) => sessionView(env, req));
+on('GET', '/groupes/:gid', (env, req, b, { gid }) => groupView(env, req, gid));
+on('POST', '/groupes/:gid/piges', (env, req, b, { gid }) => createPige(env, req, gid, b));
 on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
 on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));
