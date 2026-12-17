@@ -40,7 +40,8 @@ function renderMe(welcome?: boolean): void {
   const seen = !!rec; // ses idées et les messages restent sous un titre neutre : seul l'encadré peut montrer le nom
   const recList = rec && m.lists.find(l => l.id === rec.id);
   // Toutes les listes, la sienne comprise : qu'une liste manque trahirait la personne pigée.
-  const others = m.lists;
+  // « Chacun voit seulement la liste de sa personne pigée » : le serveur n'envoie que celle-là ; la montrer sous son nom la trahirait.
+  const others = g.opts.hideLists ? [] : m.lists;
   const saved = store.get().groups[g.id] || {};
   app.innerHTML = top(saved.admin ? `<a class="btn sm gold" href="#admin=${esc(saved.admin)}">Organiser</a>` : '') + `
   <main class="wrap narrow stack">
