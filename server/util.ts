@@ -17,12 +17,13 @@ export class HttpError extends Error {
 export function fail(status: number, msg: string): never { throw new HttpError(status, msg); }
 export const clip = (s: unknown, n: number): string | null => (s == null ? null : String(s).trim().slice(0, n)) || null;
 export const parseOpts = (g: Pick<GroupRow, 'opts'>): Opts => { try { return JSON.parse(g.opts || '{}'); } catch { return {}; } };
-/** A link: « exemple.com/x » becomes https://exemple.com/x ; anything that is not an address is dropped. */
+/** A web address: « exemple.com/x » becomes https://exemple.com/x ; anything else (javascript:, data:…) is dropped. */
 export const safeUrl = (raw: unknown): string | null => {
   let u = clip(raw, 600);
   if (!u) return null;
-  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-  try { return new URL(u).href; } catch { return null; }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u) && !/^https?:/i.test(u)) return null;
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
+  try { const x = new URL(u); return x.hostname.includes('.') ? x.href : null; } catch { return null; }
 };
 /** `?,?,?` for an IN (…) list. */
 export const marks = (a: unknown[]): string => a.map(() => '?').join(',');

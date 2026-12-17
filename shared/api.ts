@@ -22,11 +22,19 @@ export interface PublicGroup {
   drawn: boolean;
   opts: Opts;
 }
+/** A link of a wish. suggested: found by someone else (an import), not yet confirmed by the list's owner. */
+export interface WishLink {
+  url: string;
+  suggested?: boolean;
+}
+export const MAX_LINKS = 5;
 /** A wish. `reserved` is only there for someone else's list: never for its owner. */
 export interface Wish {
   id: string;
   title: string;
-  url: string | null;
+  links: WishLink[];      // dans l'ordre : les commerces locaux d'abord
+  image: string | null;   // https://… ou une petite image importée (data:image/…)
+  imageSuggested?: boolean;
   price: string | null;
   note: string | null;
   reserved?: 'me' | 'other' | null;

@@ -1,4 +1,4 @@
--- Pigeon : schéma de la base D1 (SQLite)
+-- Pigeon : schéma initial de la base D1 (SQLite). Les migrations suivantes le font évoluer.
 CREATE TABLE IF NOT EXISTS groups (
   id TEXT PRIMARY KEY,
   admin TEXT NOT NULL UNIQUE,          -- jeton secret de l'organisateur

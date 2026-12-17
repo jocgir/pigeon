@@ -6,3 +6,7 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "pigeon"
 database_id = "remplacez-par-l-identifiant-de-votre-base"  # npx wrangler d1 create pigeon
+# Les tables de Pigeon évoluent par les fichiers de migrations/ ; leur suivi a son propre nom,
+# pour pouvoir partager la base avec une autre app.
+migrations_dir = "migrations"
+migrations_table = "pigeon_migrations"

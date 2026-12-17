@@ -7,7 +7,7 @@ Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - règles de pige : conjoints, pas de réciprocité, pas la même personne que l'an dernier, groupes d'exclusion ;
 - exclusions personnelles : chacun peut nommer des personnes à qui il préfère ne pas donner, jusqu'à la moitié des autres participants et au moins 2 (à sens unique, invisible même pour l'organisateur, qui n'en voit que le nombre ; verrouillées après la pige) ;
 - ajout ou retrait d'une personne après la pige sans tout refaire (une seule personne change de nom) ;
-- listes de souhaits avec liens et prix, réservation d'une idée invisible pour son auteur ;
+- listes de souhaits : jusqu'à 5 liens par idée (les librairies et commerces d'ici d'abord, si on veut), une image toujours montrée en entier, jamais rognée, un prix et des précisions ; réservation d'une idée, invisible pour son auteur ;
 - messages anonymes dans les deux sens entre le pigé et son père Noël secret ;
 - éditions successives du même groupe ;
 - **pige faite ailleurs** (Pikkado, chapeau…) : chacun indique la personne qu'il a pigée, une seule fois. Pigeon vérifie que personne n'est pigé deux fois et annonce que la pige est complète quand tout le monde a répondu ; l'organisateur voit qui a répondu, jamais qui a pigé qui, et peut effacer une réponse en cas d'erreur. Si quelqu'un se retire, la personne qui l'avait pigé reprend la personne qu'il avait pigée, pour garder la gagîne complète.
@@ -25,7 +25,8 @@ Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'insta
 | `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), organisateur (`groups`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
 | `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`). La pige faite ailleurs est décrite en tête de `server/draw.ts` |
 | `shared/api.ts` | Les types des réponses de l'API, partagés par le serveur (qui les produit) et l'interface (qui les lit) : tsc vérifie que les deux s'accordent |
-| `schema.sql` | Les tables de la base D1 |
+| `migrations/*.sql` | Les tables de la base D1, une migration par changement, dans l'ordre. Leur suivi est dans la table `pigeon_migrations`, pour pouvoir partager la base avec une autre app |
+| `scripts/import-json.mjs` | Importe un groupe fait ailleurs (par exemple extrait de Pikkado) : participants, listes, liens et images. Voir l'en-tête du fichier |
 | `wrangler.example.toml` | Modèle de la configuration Cloudflare. Votre `wrangler.toml` (avec l'identifiant de votre base) n'est pas dans git |
 
 ## Essayer en local
@@ -73,7 +74,7 @@ Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour u
    ```bash
    npx wrangler d1 create pigeon
    ```
-4. Créez les tables dans la base en ligne :
+4. Créez les tables dans la base en ligne (la commande n'applique que les migrations pas encore faites) :
    ```bash
    npm run db:remote
    ```
@@ -81,7 +82,7 @@ Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour u
    ```bash
    npm run deploy
    ```
-6. Pour une mise à jour, refaites seulement l'étape 5.
+6. Pour une mise à jour, refaites les étapes 4 et 5.
 7. Domaine personnel : dans le tableau de bord, **Workers & Pages → (votre projet) → Custom domains**.
 
 ## Contribuer

@@ -1,4 +1,4 @@
-// API tests: start the app with wrangler on a throwaway local database (schema.sql),
+// API tests: start the app with wrangler on a throwaway local database (migrations/),
 // then use it the way the browser does. Run: npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const DIR = mkdtempSync(join(tmpdir(), 'pigeon-test-'));
 let server;
 
 before(async () => {
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', DIR, '--file', 'schema.sql'], { stdio: 'pipe' });
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
     '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
@@ -84,7 +84,7 @@ test('wishes: the owner never sees who reserved', async () => {
   await ok('POST', '/me/wishes', { title: 'Des bas' }, G.bob);
   const mine = (await ok('GET', '/me', null, G.bob)).mine;
   assert.deepEqual(mine.map(w => w.title), ['Un livre', 'Des bas']);
-  assert.equal(mine[0].url, 'https://exemple.com/livre');
+  assert.deepEqual(mine[0].links, [{ url: 'https://exemple.com/livre' }]); // « url » des anciennes pages : un seul lien
   assert.ok(!('reserved' in mine[0]));
   await ok('POST', `/wishes/${mine[0].id}/reserve`, null, G.carl);
   const carlSees = (await ok('GET', '/me', null, G.carl)).lists.find(l => l.name === 'Bob').wishes[0];
@@ -96,6 +96,44 @@ test('wishes: the owner never sees who reserved', async () => {
   assert.ok(!('reserved' in (await ok('GET', '/me', null, G.bob)).mine[0]));
   const v = await ok('GET', '/admin', null, G.admin);
   assert.equal(v.people.find(p => p.name === 'Bob').wishes, 2);
+});
+
+test('wishes: several links (local shops first), a whole picture, and what was suggested', async () => {
+  await ok('POST', '/me/wishes', { title: 'Tintin', links: 'leslibraires.ca/tintin\n javascript:alert(1)\nhttps://www.amazon.ca/tintin\nleslibraires.ca/tintin', image: 'https://exemple.com/tintin.jpg' }, G.bob);
+  let w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
+  assert.deepEqual(w.links.map(l => l.url), ['https://leslibraires.ca/tintin', 'https://www.amazon.ca/tintin']); // dans l'ordre, sans doublon ni javascript:
+  assert.equal(w.image, 'https://exemple.com/tintin.jpg');
+  await ok('POST', '/me/wishes', { title: 'Pas une image', image: 'data:text/html;base64,PGgxPg==' }, G.bob);
+  assert.equal((await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Pas une image').image, null);
+
+  // Une idée importée : image gardée dans la base, lien et image « suggérés » jusqu'à ce que le propriétaire confirme.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const links = JSON.stringify([{ url: 'https://www.renaud-bray.com/x' }, { url: 'https://www.amazon.ca/x', suggested: true }]);
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', DIR, '--command',
+    `UPDATE wishes SET links='${links}', image='data:image/png;base64,${png}', image_suggested=1 WHERE id='${w.id}'`], { stdio: 'pipe' });
+  w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
+  assert.equal(w.imageSuggested, true);
+  assert.equal(w.links[1].suggested, true);
+  assert.match(w.image, /^\/api\/wishes\/.+\/image\?v=\d+$/);
+  const img = await fetch(BASE + w.image);
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await img.arrayBuffer()).toString('base64'), png);
+  assert.equal((await fetch(BASE + '/api/wishes/inconnu/image')).status, 404);
+  // L'autre voit aussi l'image et le lien suggéré ; le propriétaire confirme : plus rien n'est « suggéré », l'image reste.
+  const carlSees = (await ok('GET', '/me', null, G.carl)).lists.find(l => l.name === 'Bob').wishes.find(x => x.title === 'Tintin');
+  assert.equal(carlSees.image, w.image);
+  await ok('PATCH', `/me/wishes/${w.id}`, { confirm: true }, G.bob);
+  w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
+  assert.ok(!w.imageSuggested && w.links.every(l => !l.suggested));
+  assert.match(w.image, /^\/api\/wishes\//);
+  // Modifier les liens sans toucher à l'image la garde ; image: null l'enlève.
+  await ok('PATCH', `/me/wishes/${w.id}`, { links: ['https://www.archambault.ca/x'] }, G.bob);
+  w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
+  assert.deepEqual(w.links, [{ url: 'https://www.archambault.ca/x' }]);
+  assert.ok(w.image);
+  await ok('PATCH', `/me/wishes/${w.id}`, { image: null }, G.bob);
+  assert.equal((await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin').image, null);
+  for (const t of ['Tintin', 'Pas une image']) await ok('DELETE', `/me/wishes/${(await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === t).id}`, null, G.bob);
 });
 
 test('wishes: edit, reorder and delete', async () => {

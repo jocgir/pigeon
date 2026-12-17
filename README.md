@@ -7,7 +7,7 @@ A Secret Santa organizer with no passwords and no ads. The app itself is in Fren
 - draw rules: spouses, no reciprocity, not the same person as last year, exclusion groups;
 - personal exclusions: everyone may name people they would rather not give to, up to half of the other participants and at least 2 (one-way, hidden even from the organizer, who only sees how many there are; locked once the draw is made);
 - adding or removing someone after the draw without redoing it (only one person's name changes);
-- wish lists with links and prices; reserving an idea, hidden from its owner;
+- wish lists: up to 5 links per idea (local bookshops and stores first, if you like), a picture always shown whole, never cropped, a price and details; reserving an idea, hidden from its owner;
 - anonymous messages both ways between a person and their secret Santa;
 - successive editions of the same group;
 - **a draw made elsewhere** (Pikkado, a hat…): each person says whom they drew, once. Pigeon checks that nobody is drawn twice and says the draw is complete once everyone has answered; the organizer sees who answered, never who drew whom, and can clear an answer made by mistake. If someone drops out, whoever drew them takes the person they had drawn, so the chain stays complete.
@@ -25,7 +25,8 @@ Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propos
 | `server/*.ts` | The API code, one module per area: access (`access`), organizer (`groups`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
 | `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`). The draw made elsewhere is described at the top of `server/draw.ts` |
 | `shared/api.ts` | The API response types, shared by the server (which produces them) and the UI (which reads them): tsc checks that both agree |
-| `schema.sql` | The D1 database tables |
+| `migrations/*.sql` | The D1 database tables, one migration per change, in order. They are tracked in the `pigeon_migrations` table, so the database can be shared with another app |
+| `scripts/import-json.mjs` | Imports a group made elsewhere (for example extracted from Pikkado): participants, lists, links and pictures. See the top of the file |
 | `wrangler.example.toml` | Template of the Cloudflare configuration. Your `wrangler.toml` (with your database id) is not in git |
 
 ## Try it locally
@@ -73,7 +74,7 @@ Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
    ```bash
    npx wrangler d1 create pigeon
    ```
-4. Create the tables in the online database:
+4. Create the tables in the online database (the command only applies the migrations not yet done):
    ```bash
    npm run db:remote
    ```
@@ -81,7 +82,7 @@ Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
    ```bash
    npm run deploy
    ```
-6. For an update, redo step 5 only.
+6. For an update, redo steps 4 and 5.
 7. Custom domain: in the dashboard, **Workers & Pages → (your project) → Custom domains**.
 
 ## Contributing

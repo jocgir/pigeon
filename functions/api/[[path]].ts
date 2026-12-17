@@ -10,7 +10,7 @@ import { createGroup, getAdmin, updateGroup, addPerson, updatePerson, removePers
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
-import { addWish, updateWish, deleteWish, reorderWishes, reserve } from '../../server/wishes.ts';
+import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
 import type { Env, Body } from '../../server/types.ts';
 
 type Handler = (env: Env, req: Request, body: Body, params: Record<string, string>) => Promise<Response>;
@@ -45,6 +45,7 @@ on('PATCH', '/me/wishes/:id', (env, req, b, { id }) => updateWish(env, req, id, 
 on('DELETE', '/me/wishes/:id', (env, req, b, { id }) => deleteWish(env, req, id));
 on('POST', '/me/wishes-order', (env, req, b) => reorderWishes(env, req, b));
 on('POST', '/wishes/:id/reserve', (env, req, b, { id }) => reserve(env, req, id));
+on('GET', '/wishes/:id/image', (env, req, b, { id }) => wishImage(env, id));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
 // ---------- routeur ----------

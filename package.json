@@ -4,8 +4,8 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "db:local": "wrangler d1 execute DB --local --file schema.sql",
-    "db:remote": "wrangler d1 execute DB --remote --file schema.sql",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
     "dev": "npm run build:ui && wrangler pages dev public --port 8788",
     "test": "node --test --test-concurrency=1 test/*.test.ts test/*.test.mjs",
     "typecheck": "tsc -p . && tsc -p test && tsc -p src/ui",

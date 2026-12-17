@@ -4,8 +4,13 @@ import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, wh
 import { api, type Auth } from './api.ts';
 import { top, PIGEON, FOOTER, fatal } from './layout.ts';
 import { wishList, mineList } from './wishes.ts';
+import { MAX_LINKS, type Wish } from '../../shared/api.ts';
 
 let M: MeView | null = null, meTok: string | null = null;
+/** The wish being edited in the form (null: the form adds a new one). */
+let editing: Wish | null = null;
+/** An imported picture has no address to show: the field stays empty, and empty keeps it. */
+const imageField = (w: Wish): string => w.image && !w.image.startsWith('/api/') ? w.image : '';
 const auth = (): Auth => ({ me: meTok as string });
 const reload = async (): Promise<void> => { M = await api<MeView>('GET', '/me', null, auth()); renderMe(); };
 
@@ -53,10 +58,13 @@ function renderMe(welcome?: boolean): void {
    <section class="card" id="mine"><h2>Ma liste de souhaits</h2><p class="hint">Vous ne verrez jamais si une idée a été réservée : la surprise reste entière.</p>
     ${mineList(m.mine)}
     <form id="fWish" class="mt" autocomplete="off">
-     <label class="f" for="wTitle">Une idée de cadeau</label><input type="text" id="wTitle" maxlength="140" placeholder="Un livre de recettes végé" required>
-     <div class="cols" style="gap:12px"><div><label class="f" for="wUrl">Lien (facultatif)</label><input type="text" id="wUrl" maxlength="600" placeholder="https://…" inputmode="url"></div><div><label class="f" for="wPrice">Prix approx.</label><input type="text" id="wPrice" maxlength="30" placeholder="25 $"></div></div>
-     <label class="f" for="wNote">Précisions</label><input type="text" id="wNote" maxlength="400" placeholder="Taille M, couleur foncée…">
-     <button class="btn mt">Ajouter à ma liste</button>
+     ${editing ? `<h3>Modifier « ${esc(editing.title)} »</h3>` : ''}
+     <label class="f" for="wTitle">Une idée de cadeau</label><input type="text" id="wTitle" maxlength="140" placeholder="Un livre de recettes végé" required value="${esc(editing?.title || '')}">
+     <label class="f" for="wLinks">Liens (facultatif, un par ligne, jusqu'à ${MAX_LINKS})</label><textarea id="wLinks" rows="2" style="min-height:60px" placeholder="https://www.renaud-bray.com/…&#10;Une librairie ou un commerce d'ici d'abord, si possible">${esc((editing?.links || []).map(l => l.url).join('\n'))}</textarea>
+     <div class="cols" style="gap:12px"><div><label class="f" for="wImage">Image (adresse, facultatif)</label><input type="text" id="wImage" maxlength="600" placeholder="${editing?.image && !imageField(editing) ? 'Image importée : laissez vide pour la garder' : 'https://…/image.jpg'}" inputmode="url" value="${esc(editing ? imageField(editing) : '')}"></div><div><label class="f" for="wPrice">Prix approx.</label><input type="text" id="wPrice" maxlength="30" placeholder="25 $" value="${esc(editing?.price || '')}"></div></div>
+     ${editing?.image ? '<label class="chk" style="border:0;padding:8px 0 0"><input type="checkbox" id="wNoImage"><span>Enlever l\'image</span></label>' : ''}
+     <label class="f" for="wNote">Précisions</label><input type="text" id="wNote" maxlength="400" placeholder="Taille M, couleur foncée…" value="${esc(editing?.note || '')}">
+     <div class="row mt"><button class="btn">${editing ? 'Enregistrer' : 'Ajouter à ma liste'}</button>${editing ? '<button type="button" class="btn ghost" id="wCancel">Annuler</button>' : ''}</div>
     </form>
    </section>
 
@@ -78,11 +86,25 @@ function renderMe(welcome?: boolean): void {
   }));
   $('#fWish').addEventListener('submit', async e => {
     e.preventDefault();
+    const body: Record<string, unknown> = { title: val('#wTitle'), links: val('#wLinks'), price: val('#wPrice'), note: val('#wNote') };
+    const image = val('#wImage').trim();
     try {
-      await api('POST', '/me/wishes', { title: val('#wTitle'), url: val('#wUrl'), price: val('#wPrice'), note: val('#wNote') }, T);
-      await reload(); ($('#wTitle') as HTMLElement | null)?.focus(); toast('Ajouté à votre liste');
+      if (editing) {
+        // Ce que le propriétaire enregistre n'est plus « suggéré ». L'image ne change que si on y touche.
+        body.confirm = true;
+        if (($('#wNoImage') as HTMLInputElement | null)?.checked) body.image = null;
+        else if (image !== imageField(editing)) body.image = image || (editing.image?.startsWith('/api/') ? undefined : null);
+        if (body.image === undefined) delete body.image;
+        await api('PATCH', `/me/wishes/${editing.id}`, body, T);
+        editing = null; await reload(); toast('Enregistré');
+      } else {
+        if (image) body.image = image;
+        await api('POST', '/me/wishes', body, T);
+        await reload(); ($('#wTitle') as HTMLElement | null)?.focus(); toast('Ajouté à votre liste');
+      }
     } catch (err) { toast((err as Error).message, 4000); }
   });
+  ($('#wCancel') as HTMLElement | null)?.addEventListener('click', () => { editing = null; renderMe(); });
   $$('.chat', app).forEach(c => c.scrollTop = c.scrollHeight);
   renderAvoid(m);
   const fDeclare = $('#fDeclare') as HTMLFormElement | null;
@@ -157,6 +179,11 @@ export async function onMeClick(e: MouseEvent): Promise<void> {
   if (r) { try { await api('POST', `/wishes/${r.dataset.reserve}/reserve`, null, T); await reload(); } catch (err) { toast((err as Error).message, 4000); } return; }
   const li = t.closest<HTMLElement>('[data-wid]'); if (!li) return;
   const wid = li.dataset.wid as string;
+  if (t.closest('[data-editw]')) {
+    editing = M.mine.find(w => w.id === wid) || null; renderMe();
+    $('#fWish').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('#wTitle') as HTMLElement | null)?.focus({ preventScroll: true }); return;
+  }
+  if (t.closest('[data-okw]')) { await api('PATCH', `/me/wishes/${wid}`, { confirm: true }, T).catch(err => toast(err.message)); await reload(); toast('Merci !'); return; }
   if (t.closest('[data-delw]')) { await api('DELETE', `/me/wishes/${wid}`, null, T).catch(err => toast(err.message)); await reload(); return; }
   const mv = t.closest<HTMLElement>('[data-mv]');
   if (mv) {

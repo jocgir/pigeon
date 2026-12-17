@@ -41,7 +41,9 @@ export interface WishRow {
   id: string;
   person: string;
   title: string;
-  url: string | null;
+  links: string;           // JSON : WishLink[]
+  image: string | null;
+  image_suggested: number;
   price: string | null;
   note: string | null;
   pos: number;
@@ -98,7 +100,10 @@ export interface JoinBody {
 }
 export interface WishBody {
   title?: unknown;
-  url?: unknown;
+  links?: unknown;         // tableau d'adresses, ou texte avec une adresse par ligne
+  url?: unknown;           // un seul lien (anciennes versions de la page)
+  image?: unknown;         // adresse https://…, ou null pour l'enlever
+  confirm?: unknown;       // le propriétaire a revu l'idée : les liens et l'image ne sont plus « suggérés »
   price?: unknown;
   note?: unknown;
 }
