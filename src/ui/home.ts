@@ -1,14 +1,37 @@
 // The home page: what Pigeon is, creating a group, and the groups this device knows.
-import type { CreateGroupResponse } from '../../shared/api.ts';
+import type { CreateGroupResponse, SessionView } from '../../shared/api.ts';
 import { $, val, esc, app, store, toast } from './dom.ts';
 import { api } from './api.ts';
 import { top, PIGEON, FOOTER } from './layout.ts';
 import { go } from './nav.ts';
 
-export function viewHome(): void {
+/** Logging in goes through Potluck, which comes back here; silencieux: just check, without a login page. */
+const loginUrl = (s: SessionView, silent = false): string =>
+  `${s.login}/api/auth/partage?retour=${encodeURIComponent(location.origin + '/' + location.hash)}${silent ? '&silencieux=1' : ''}`;
+let session: SessionView | null = null;
+
+export async function viewHome(): Promise<void> {
   document.title = 'Pigeon · la pige de cadeaux';
+  if (!session) {
+    session = await api<SessionView>('GET', '/session').catch(() => null);
+    const back = new URLSearchParams(location.search);
+    if (back.has('pl')) history.replaceState(null, '', location.pathname + location.hash); // retour de Potluck sans session
+    // Une seule vérification silencieuse par visite : déjà connecté dans Potluck ? On revient connecté, sans rien voir.
+    else if (session?.enabled && session.login && !session.email && !sessionStorage.getItem('pigeon-pl')) {
+      sessionStorage.setItem('pigeon-pl', '1'); location.replace(loginUrl(session, true)); return;
+    }
+    // Les échanges du compte : retenus sur cet appareil, comme un lien ouvert.
+    for (const e of session?.exchanges || []) store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
+    // Une adresse #g=… qui n'était pas connue ici l'est peut-être maintenant : on l'ouvre.
+    const gid = new URLSearchParams(location.hash.slice(1)).get('g');
+    if (gid && store.get().groups[gid]) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
+  }
+  const s = session;
   const gs = Object.entries(store.get().groups);
-  app.innerHTML = top(gs.length ? `<a class="l" href="#mes-groupes">Mes groupes</a>` : '', `<div class="hero"><div>
+  const account = s?.enabled && s.login ? (s.email
+    ? `<p class="hint">Connecté avec votre compte Potluck (${esc(s.email)}).</p>`
+    : `<div class="card"><h2>Votre famille utilise Potluck ?</h2><p class="hint">Connectez-vous avec le même compte : vos piges vous attendent, sans lien à recevoir.</p><a class="btn mt" href="${esc(loginUrl(s))}">Me connecter</a></div>`) : '';
+  app.innerHTML = top(gs.length ? `<a class="l" href="#mes-groupes">Mes piges</a>` : '', `<div class="hero"><div>
     <h1>La pige de cadeaux, sans casse-tête.</h1>
     <p>Pigeon tire les noms en respectant vos règles, garde les secrets et aide chacun à trouver le bon cadeau. Aucun mot de passe, aucune publicité : un lien par personne, à envoyer par texto ou par courriel.</p>
     <ul class="pts"><li>Conjoints exclus</li><li>Listes de souhaits</li><li>Messages anonymes</li><li>D'une année à l'autre</li></ul>
@@ -30,7 +53,8 @@ export function viewHome(): void {
       <button class="btn big" style="width:100%">Créer le groupe</button>
     </form>
     <div class="stack">
-      ${gs.length ? `<div class="card" id="mes-groupes"><h2>Mes groupes</h2><div class="groups mt">${gs.map(([id, g]) => `<a href="#g=${esc(id)}">${esc(g.name || 'Groupe')}<span>${g.admin ? 'organisateur' : 'participant'}</span></a>`).join('')}</div></div>` : ''}
+      ${gs.length ? `<div class="card" id="mes-groupes"><h2>Mes piges</h2><div class="groups mt">${gs.map(([id, g]) => `<a href="#g=${esc(id)}">${esc(g.name || 'Groupe')}<span>${g.me && g.admin ? 'participant · organisateur' : g.admin ? 'organisateur' : 'participant'}</span></a>`).join('')}</div></div>` : ''}
+      ${account}
       <div class="card"><h2>Comment ça marche</h2>
        <ol style="padding-left:20px;margin:12px 0 0">
         <li><b>Créez le groupe</b> et ajoutez les prénoms.</li>

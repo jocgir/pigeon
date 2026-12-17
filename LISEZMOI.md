@@ -52,6 +52,7 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier, exclusions personnelles.
+- `test/potluck.test.mjs` vérifie la connexion avec Potluck : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe.
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
 - `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
@@ -84,6 +85,16 @@ Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour u
    ```
 6. Pour une mise à jour, refaites les étapes 4 et 5.
 7. Domaine personnel : dans le tableau de bord, **Workers & Pages → (votre projet) → Custom domains**.
+
+## Une seule connexion avec Potluck (facultatif)
+
+Si votre famille utilise aussi [Potluck](https://github.com/jocgir/potluck), Pigeon peut lire ses comptes. Une personne connectée dans Potluck retrouve ses piges dans « Mes piges », sans lien à recevoir. Les gestionnaires du groupe Potluck gèrent les piges de ce groupe.
+
+- `wrangler.toml` relie la base de Potluck (binding `PL`). Pigeon y lit les sessions, les comptes et les membres, sans jamais y écrire. `POTLUCK_URL` dit où se connecter.
+- Potluck doit avoir `COOKIE_DOMAIN` : son témoin de session vaut alors pour tout le domaine, et les deux apps doivent être sur ce domaine.
+- Une pige est reliée à un groupe Potluck par `groups.pl_group`, et chaque participant à un membre par `people.member_id` (`migrations/0003_potluck_members.sql`).
+- En arrivant sur Pigeon, la page vérifie une fois, sans rien montrer, si la personne est déjà connectée dans Potluck. Sinon, le bouton « Me connecter » passe par la page de connexion de Potluck, qui ramène ensuite à Pigeon.
+- Sans Potluck, supprimez le bloc `PL` et `POTLUCK_URL` : Pigeon fonctionne avec ses liens personnels.
 
 ## Contribuer
 

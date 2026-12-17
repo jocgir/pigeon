@@ -102,3 +102,19 @@ export interface AvoidResponse {
   ok: true;
   avoid: string[];
 }
+
+/** GET /api/session : who is logged in with their Potluck account, and their exchanges.
+ *  The tokens are the same as the personal and organizer links: the page keeps them like a link it opened. */
+export interface SessionExchange {
+  id: string;
+  name: string;
+  date: string | null;
+  me?: string;      // jeton personnel (participant)
+  admin?: string;   // jeton d'organisateur (gestionnaire du groupe Potluck, ou organisateur de l'échange)
+}
+export interface SessionView {
+  enabled: boolean;         // false : ce Pigeon n'est pas relié à Potluck
+  login: string | null;     // où se connecter (Potluck)
+  email: string | null;     // null : personne n'est connecté
+  exchanges: SessionExchange[];
+}

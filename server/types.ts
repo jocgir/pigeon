@@ -6,6 +6,8 @@ export type { Opts };
 /** Bindings of the Pages project (wrangler.toml). */
 export interface Env {
   DB: D1Database;
+  PL?: D1Database;        // la base de Potluck (comptes, sessions, groupes, membres), en lecture seulement
+  POTLUCK_URL?: string;   // ex. https://potluck.descaps.ca : où se connecter
 }
 
 // ---------- D1 rows (one interface per table) ----------
@@ -21,6 +23,7 @@ export interface GroupRow {
   edition: number;
   drawn: number;
   created: string;
+  pl_group: string | null;
 }
 export interface PersonRow {
   id: string;
@@ -36,6 +39,7 @@ export interface PersonRow {
   seen: string | null;
   changed: string | null;
   pos: number;
+  member_id: string | null;
 }
 export interface WishRow {
   id: string;

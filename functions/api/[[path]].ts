@@ -11,6 +11,7 @@ import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
+import { sessionView } from '../../server/potluck.ts';
 import type { Env, Body } from '../../server/types.ts';
 
 type Handler = (env: Env, req: Request, body: Body, params: Record<string, string>) => Promise<Response>;
@@ -37,6 +38,7 @@ on('POST', '/claim', (env, req, b) => claimInvite(env, b));
 on('GET', '/join/:code', (env, req, b, { code }) => joinInfo(env, code));
 on('POST', '/join/:code', (env, req, b, { code }) => join(env, code, b));
 on('GET', '/me', (env, req) => meView(env, req));
+on('GET', '/session', (env, req) => sessionView(env, req));
 on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
 on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));

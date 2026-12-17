@@ -52,6 +52,7 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year, personal exclusions.
+- `test/potluck.test.mjs` checks the login with Potluck: a valid, expired or unknown session, a participant with no invitation, a manager of the group.
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
@@ -84,6 +85,16 @@ Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
    ```
 6. For an update, redo steps 4 and 5.
 7. Custom domain: in the dashboard, **Workers & Pages → (your project) → Custom domains**.
+
+## One login with Potluck (optional)
+
+If your family also uses [Potluck](https://github.com/jocgir/potluck), Pigeon can read its accounts. Someone logged in to Potluck finds their exchanges under « Mes piges », with no link to receive. The managers of the Potluck group manage that group's exchanges.
+
+- `wrangler.toml` binds Potluck's database (`PL`). Pigeon reads its sessions, accounts and members there, and never writes to it. `POTLUCK_URL` says where to log in.
+- Potluck must set `COOKIE_DOMAIN`: its session cookie then covers the whole domain, and both apps must be on that domain.
+- An exchange is linked to a Potluck group by `groups.pl_group`, and each participant to a member by `people.member_id` (`migrations/0003_potluck_members.sql`).
+- On arrival, the page checks once, without showing anything, whether the person is already logged in to Potluck. If not, the « Me connecter » button goes through Potluck's login page, which brings them back to Pigeon.
+- Without Potluck, remove the `PL` block and `POTLUCK_URL`: Pigeon works with its personal links.
 
 ## Contributing
 

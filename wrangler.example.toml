@@ -10,3 +10,14 @@ database_id = "remplacez-par-l-identifiant-de-votre-base"  # npx wrangler d1 cre
 # pour pouvoir partager la base avec une autre app.
 migrations_dir = "migrations"
 migrations_table = "pigeon_migrations"
+
+# Facultatif : une seule connexion avec Potluck (https://github.com/jocgir/potluck).
+# Pigeon lit les comptes, sessions et membres de la base de Potluck, sans jamais y écrire.
+# Sans Potluck, supprimez ce bloc et POTLUCK_URL : Pigeon fonctionne avec ses liens personnels.
+[[d1_databases]]
+binding = "PL"
+database_name = "potluck"
+database_id = "remplacez-par-l-identifiant-de-la-base-potluck"
+
+[vars]
+POTLUCK_URL = "https://potluck.descaps.ca"
