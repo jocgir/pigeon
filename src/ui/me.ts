@@ -25,16 +25,22 @@ export async function viewMe(token: string, fromLink?: boolean, welcome?: boolea
   renderMe(welcome);
 }
 // Whether this device already revealed the name drawn (the envelope opens once).
-const revealedKey = (m: MeView): string => `pigeon-seen-${m.group.id}-${m.group.edition}-${m.recipient?.id}`;
+// Discrétion : le nom de la personne pigée n'est jamais affiché d'office. On le demande, on confirme que personne
+// ne regarde, il s'affiche ; « Cacher », ou quitter la page, le cache de nouveau. Rien n'est retenu sur l'appareil.
+let reveal: 'hidden' | 'asking' | 'shown' = 'hidden';
+const hideName = (): void => { if (reveal !== 'hidden') { reveal = 'hidden'; if (M) renderMe(); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideName(); });
+addEventListener('hashchange', () => { reveal = 'hidden'; });
 
 function renderMe(welcome?: boolean): void {
   const m = M as MeView, g = m.group, rec = m.recipient, d = daysTo(g.date);
   // Pige manuelle : la pige a été faite ailleurs ; chacun connaît déjà son nom, pas d'enveloppe à ouvrir.
   const manual = !!g.opts.manualDraw, drawn = g.drawn || manual;
   document.title = g.name + ' · Pigeon';
-  let seen = manual; try { seen = seen || localStorage.getItem(revealedKey(m)) === '1'; } catch {}
+  const seen = !!rec; // ses idées et les messages restent sous un titre neutre : seul l'encadré peut montrer le nom
   const recList = rec && m.lists.find(l => l.id === rec.id);
-  const others = m.lists.filter(l => !rec || l.id !== rec.id);
+  // Toutes les listes, la sienne comprise : qu'une liste manque trahirait la personne pigée.
+  const others = m.lists;
   const saved = store.get().groups[g.id] || {};
   app.innerHTML = top(saved.admin ? `<a class="btn sm gold" href="#admin=${esc(saved.admin)}">Organiser</a>` : '') + `
   <main class="wrap narrow stack">
@@ -46,16 +52,19 @@ function renderMe(welcome?: boolean): void {
    </section>
    ${!m.me.active ? `<div class="note">Vous ne participez pas à la pige de cette édition, mais vous pouvez consulter les listes.</div>` : ''}
    ${manual && !rec && m.me.active ? declareCard(m) : ''}
-   ${drawn && rec ? (seen
-     ? `<div class="reveal"><small>Vous avez pigé</small><div class="who${manual ? '' : ' open'}">${esc(rec.name)}</div>${facts(g, d)}</div>${manual && !g.drawn ? `<p class="hint center">${g.declared} participants sur ${g.count} ont indiqué leur pige.</p>` : ''}`
-     : `<button class="reveal closed" id="bReveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">Votre pigeon est arrivé !</div><small>Touchez pour découvrir qui vous avez pigé. Assurez-vous que personne ne regarde.</small></button>`)
+   ${drawn && rec ? (reveal === 'shown'
+     ? `<div class="reveal"><small>Vous avez pigé</small><div class="who open">${esc(rec.name)}</div>${facts(g, d)}<button class="btn sm ghost mt" id="bHide">Cacher le nom</button></div>`
+     : reveal === 'asking'
+     ? `<div class="reveal"><div class="env">Personne ne regarde votre écran ?</div><small>Le nom va s'afficher en grand.</small><div class="row mt" style="justify-content:center"><button class="btn gold" id="bShow">Oui, afficher</button><button class="btn ghost" id="bHide">Annuler</button></div></div>`
+     : `<button class="reveal closed" id="bReveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">${manual ? 'Votre pige est enregistrée' : 'Votre pigeon est arrivé !'}</div><small>Le nom reste caché, par discrétion. Touchez ici pour le voir.</small>${facts(g, d)}</button>`)
+     + (manual && !g.drawn ? `<p class="hint center">${g.declared} participants sur ${g.count} ont indiqué leur pige.</p>` : '')
     : drawn ? '' : `<div class="reveal"><div style="max-width:160px;margin:0 auto">${PIGEON}</div><div class="env">La pige n'est pas encore faite</div><small>Vous verrez votre nom ici dès que l'organisateur lance la pige. En attendant, remplissez votre liste !</small>${facts(g, d)}</div>`}
    ${budgetNote(g)}
    ${g.message ? `<div class="note"><b>Mot de l'organisateur</b><br>${esc(g.message).replace(/\n/g, '<br>')}</div>` : ''}
 
-   ${rec && seen ? `<section class="card"><h2>Les idées de ${esc(rec.name)}</h2>${wishList(recList?.wishes || [], rec.name || '')}</section>` : ''}
+   ${rec && seen ? `<section class="card"><h2>Les idées de votre personne pigée</h2>${wishList(recList?.wishes || [], 'Votre personne pigée')}</section>` : ''}
 
-   ${drawn && rec && seen ? `<section class="card"><h2>Écrire à ${esc(rec.name)}</h2><p class="hint">Anonyme : ${esc(rec.name)} ne saura pas que c'est vous, et peut vous répondre. Une taille, une couleur préférée, une allergie ?</p>${chat(m.toRecipient, true, rec.name)}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="Votre message" style="flex:1" aria-label="Message à ${esc(rec.name)}"><button class="btn">Envoyer</button></form></section>` : ''}
+   ${drawn && rec && seen ? `<section class="card"><h2>Écrire à votre personne pigée</h2><p class="hint">Anonyme : elle ne saura pas que c'est vous, et peut vous répondre. Une taille, une couleur préférée, une allergie ?</p>${chat(m.toRecipient, true, 'Votre personne pigée')}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="Votre message" style="flex:1" aria-label="Message à votre personne pigée"><button class="btn">Envoyer</button></form></section>` : ''}
    ${drawn && m.hasSanta ? `<section class="card"><h2>Votre père Noël secret</h2><p class="hint">La personne qui vous a pigé peut vous écrire ici. Vous pouvez lui répondre, sans savoir qui c'est.</p>${chat(m.fromSanta, false)}<form class="row" data-to="santa"><input type="text" maxlength="1000" placeholder="Écrire à votre père Noël secret" style="flex:1" aria-label="Message à votre père Noël secret"><button class="btn">Envoyer</button></form></section>` : ''}
 
    <section class="card" id="mine"><h2>Ma liste de souhaits</h2><p class="hint">Vous ne verrez jamais si une idée a été réservée : la surprise reste entière.</p>
@@ -73,14 +82,16 @@ function renderMe(welcome?: boolean): void {
 
    ${avoidCard(m)}
 
-   ${others.length ? `<section class="card"><h2>Les listes des autres</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
+   ${others.length ? `<section class="card"><h2>Toutes les listes</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
 
    ${g.potluck ? '' : `<section class="card"><h2>Sur un autre appareil</h2><p class="hint">Ce lien ouvre votre espace personnel. Gardez-le pour vous : il donne accès à votre pige.</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="Votre lien personnel"><button class="btn ghost" id="cpMe">Copier</button></div></section>`}
   </main>${FOOTER}`;
 
   const T = auth();
-  ($('#bReveal') as HTMLElement | null)?.addEventListener('click', () => { try { localStorage.setItem(revealedKey(m), '1'); } catch {} renderMe(); });
+  ($('#bReveal') as HTMLElement | null)?.addEventListener('click', () => { reveal = 'asking'; renderMe(); });
+  ($('#bShow') as HTMLElement | null)?.addEventListener('click', () => { reveal = 'shown'; renderMe(); });
+  ($('#bHide') as HTMLElement | null)?.addEventListener('click', hideName);
   ($('#okChange') as HTMLElement | null)?.addEventListener('click', async () => { await api('POST', '/me/seen-change', null, T).catch(() => {}); m.me.changed = false; renderMe(); });
   const cpMe = $('#cpMe') as HTMLElement | null; if (cpMe) cpMe.onclick = () => copy(base() + '#me=' + meTok);
   $$<HTMLFormElement>('form[data-to]', app).forEach(f => f.addEventListener('submit', async e => {
