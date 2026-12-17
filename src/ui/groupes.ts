@@ -1,11 +1,12 @@
 // Starting from Potluck's groups: « Mes groupes » (home, once logged in), a group's page with its piges and
-// members, and « Nouvelle pige » for its managers, ticking who takes part.
+// members, and « Nouvelle pige » for its managers, ticking who takes part. Managing the group itself: gerer.ts.
 import type { SessionView, MyGroup, GroupPige, GroupView, GroupMember } from '../../shared/api.ts';
 import { REGIONS, budgetShort } from '../../shared/budget.ts';
 import { $, $$, val, esc, app, store, toast, av, fmtDate, lastSeen } from './dom.ts';
 import { api } from './api.ts';
 import { top, FOOTER, fatal } from './layout.ts';
 import { go } from './nav.ts';
+import { newGroupForm, bindNewGroup } from './gerer.ts';
 
 /** This device remembers the piges, like links it opened: their pages then work as before. */
 export const remember = (ps: GroupPige[]): void =>
@@ -27,8 +28,10 @@ export function renderGroups(s: SessionView): void {
   app.innerHTML = top(`<span class="l">${esc(s.email || '')}</span>`) + `<main class="wrap stack">
    <h1>Mes groupes</h1>
    <p class="hint">Vos groupes, avec leurs piges. Ce sont les mêmes groupes que dans Potluck.</p>
-   ${s.groups.length ? s.groups.map(card).join('') : `<div class="card"><p>Vous ne faites encore partie d'aucun groupe.</p></div>`}
+   ${s.groups.length ? s.groups.map(card).join('') : `<div class="card"><p>Vous ne faites encore partie d'aucun groupe. Créez-en un, ou demandez à un gestionnaire de vous y ajouter avec votre courriel.</p></div>`}
+   ${newGroupForm()}
   </main>${FOOTER}`;
+  bindNewGroup();
 }
 
 const tags = (m: GroupMember, v: GroupView): string => {
@@ -54,7 +57,8 @@ export async function viewGroup(gid: string, creating = false): Promise<void> {
    <h1>${esc(v.name)}</h1>
    ${form ? newPigeForm(v) : `<section class="card"><div class="row" style="justify-content:space-between"><h2>Piges</h2>${v.admin ? `<a class="btn sm" href="#nouvelle=${esc(v.id)}">Nouvelle pige</a>` : ''}</div>
      ${v.piges.length ? `<div class="piges mt">${v.piges.map(pigeRow).join('')}</div>` : '<p class="empty mt">Aucune pige pour l\'instant.</p>'}</section>`}
-   <section class="card"><h2>Membres · ${v.members.length}</h2>
+   <section class="card"><div class="row" style="justify-content:space-between"><h2>Membres · ${v.members.length}</h2>
+    <a class="btn sm ghost" href="#gerer=${esc(v.id)}">${v.admin ? 'Gérer le groupe' : 'Familles et rôles'}</a></div>
     <ul class="people mt">${v.members.map(m => `<li>${av(m.name, m.id)}<b>${esc(m.name)}</b>${tags(m, v)}</li>`).join('')}</ul></section>
   </main>${FOOTER}`;
   if (form) bindNewPige(v);
