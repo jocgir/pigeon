@@ -1,0 +1,5 @@
+# Always revalidate the app code and styles, so a deploy is seen right away (a 304 when unchanged).
+/app.js
+  Cache-Control: no-cache
+/style.css
+  Cache-Control: no-cache

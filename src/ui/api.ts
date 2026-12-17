@@ -1,0 +1,17 @@
+// Calls to the API. auth: the organizer link ({ admin }) or a personal link ({ me }), sent as X-Admin / X-Me.
+// Response types are in shared/api.ts.
+import type { ErrorResponse, Ok } from '../../shared/api.ts';
+
+export interface Auth {
+  admin?: string;
+  me?: string;
+}
+export async function api<T = Ok>(method: string, path: string, body?: unknown, auth: Auth = {}): Promise<T> {
+  const h: Record<string, string> = { 'content-type': 'application/json' };
+  if (auth.admin) h['x-admin'] = auth.admin;
+  if (auth.me) h['x-me'] = auth.me;
+  const r = await fetch('/api' + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  let d: unknown = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error((d as ErrorResponse).error || 'Le serveur ne répond pas. Réessayez dans un instant.');
+  return d as T;
+}

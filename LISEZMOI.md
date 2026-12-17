@@ -9,33 +9,61 @@ Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - messages anonymes dans les deux sens entre le pigé et son père Noël secret ;
 - éditions successives du même groupe.
 
+Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'installer chez vous ou proposer des améliorations. Si vous mettez en ligne une version modifiée, la licence vous demande d'en publier le code.
+
 ## Structure
 
 | Fichier | Rôle |
 |---|---|
-| `public/index.html` | Toute l'interface (une seule page) |
-| `functions/api/[[path]].js` | L'API, exécutée par Cloudflare Pages Functions |
+| `public/index.html` | La page (le cadre seulement ; les vues sont dessinées par `app.js`) |
+| `public/style.css` | Les styles |
+| `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js`, un fichier généré qui n'est pas dans git |
+| `functions/api/[[path]].ts` | Le routeur de l'API (Cloudflare Pages Functions) |
+| `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), organisateur (`groups`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
+| `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`) |
+| `shared/api.ts` | Les types des réponses de l'API, partagés par le serveur (qui les produit) et l'interface (qui les lit) : tsc vérifie que les deux s'accordent |
 | `schema.sql` | Les tables de la base D1 |
-| `wrangler.toml` | La configuration Cloudflare |
+| `wrangler.example.toml` | Modèle de la configuration Cloudflare. Votre `wrangler.toml` (avec l'identifiant de votre base) n'est pas dans git |
 
 ## Essayer en local
 
+Aucun compte Cloudflare n'est nécessaire.
+
 ```bash
 npm install
+cp wrangler.example.toml wrangler.toml
 npm run db:local
 npm run dev
 ```
 
 Puis ouvrez http://localhost:8788.
 
-## Mettre en ligne (gratuit)
+`npm run dev` assemble l'interface une fois au démarrage. Pour qu'elle se réassemble à chaque modification de `src/ui/`, lancez aussi `npm run build:ui -- --watch` dans un autre terminal, puis rechargez la page.
 
-Le glisser-déposer du tableau de bord Cloudflare ne prend pas l'API : il faut passer par l'outil `wrangler`, déjà installé dans le projet.
+## Tests
 
-1. Créez un compte gratuit sur https://dash.cloudflare.com (adresse personnelle).
-2. Connectez l'outil à votre compte ; une page s'ouvre dans le navigateur pour autoriser :
+```bash
+npm test
+npm run typecheck
+```
+
+- `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier, exclusions personnelles.
+- `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
+- `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
+
+Les tests roulent aussi sur GitHub à chaque PR, y compris celles qui viennent d'un fork.
+
+## Mettre en ligne chez vous (gratuit)
+
+Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour un usage familial.
+
+1. Créez un compte gratuit sur https://dash.cloudflare.com, puis connectez l'outil à votre compte ; une page s'ouvre dans le navigateur pour autoriser :
    ```bash
    npx wrangler login
+   ```
+2. Copiez le modèle de configuration, et changez au besoin le nom du projet (`name`), qui donne l'adresse `<name>.pages.dev` :
+   ```bash
+   cp wrangler.example.toml wrangler.toml
    ```
 3. Créez la base de données, puis copiez l'identifiant `database_id` affiché dans `wrangler.toml` :
    ```bash
@@ -45,11 +73,13 @@ Le glisser-déposer du tableau de bord Cloudflare ne prend pas l'API : il faut p
    ```bash
    npm run db:remote
    ```
-5. Publiez le site ; la première fois, wrangler crée le projet « pigeon » et donne son adresse `pigeon-xxx.pages.dev` :
+5. Publiez le site. `npm run deploy` assemble l'interface, construit `dist/` (une copie de `public/` où `index.html` charge `app.js` et `style.css` avec une empreinte, `?v=…`, pour que chaque mise à jour soit vue tout de suite), puis le met en ligne. La première fois, wrangler crée le projet :
    ```bash
    npm run deploy
    ```
 6. Pour une mise à jour, refaites seulement l'étape 5.
-7. Domaine personnel : dans le tableau de bord, **Workers & Pages → pigeon → Custom domains**.
+7. Domaine personnel : dans le tableau de bord, **Workers & Pages → (votre projet) → Custom domains**.
 
-Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour un usage familial.
+## Contribuer
+
+Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives.

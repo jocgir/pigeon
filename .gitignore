@@ -8,3 +8,5 @@ public/app.js
 wrangler.toml
 # Données réelles (extraction Pikkado, images) : jamais dans git
 export/
+# Outils locaux (aperçu dans l'app Claude)
+.claude/
