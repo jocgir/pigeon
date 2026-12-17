@@ -10,6 +10,7 @@ import { solveDraw, allowedPair, shuffle, type DrawMap } from '../shared/draw.ts
 import { now, fail, json, parseOpts } from './util.ts';
 import { groupByAdmin, meByToken, peopleOf, personOf, drawMap, avoidSet } from './access.ts';
 import { adminView } from './groups.ts';
+import { withTies } from './potluck.ts';
 import type { Env, GroupRow, ReceiverBody } from './types.ts';
 
 export const isManual = (g: GroupRow): boolean => !!parseOpts(g).manualDraw;
@@ -19,7 +20,7 @@ const rules = (g: GroupRow): Opts => isManual(g) ? { noSpouse: false, selfExcl: 
 export async function runDraw(env: Env, req: Request): Promise<Response> {
   const g = await groupByAdmin(env, req);
   if (isManual(g)) fail(409, 'En pige manuelle, chaque participant indique lui-même la personne qu\'il a pigée.');
-  const people = (await peopleOf(env, g.id)).filter(p => p.active);
+  const people = await withTies(env, g, (await peopleOf(env, g.id)).filter(p => p.active));
   if (people.length < 3) fail(400, 'Il faut au moins trois participants actifs.');
   const opts = parseOpts(g);
   const last = await drawMap(env, g, g.edition - 1);
@@ -145,7 +146,7 @@ export async function leaveDeclared(env: Env, g: GroupRow, pid: string): Promise
 // ---------- pige faite par Pigeon ----------
 /** Adds someone to a draw already made without redoing it: A→B becomes A→N→B. Returns the note for the organizer. */
 export async function insertIntoDraw(env: Env, g: GroupRow, nid: string): Promise<string> {
-  const people = (await peopleOf(env, g.id)).filter(p => p.active || p.id === nid);
+  const people = await withTies(env, g, (await peopleOf(env, g.id)).filter(p => p.active || p.id === nid));
   const byId = Object.fromEntries(people.map(p => [p.id, p]));
   const map = await drawMap(env, g);
   const manual = isManual(g);
@@ -170,7 +171,7 @@ export async function insertIntoDraw(env: Env, g: GroupRow, nid: string): Promis
 }
 /** Removes someone: A→P→B becomes A→B. Returns the note for the organizer. */
 export async function removeFromDraw(env: Env, g: GroupRow, pid: string): Promise<string> {
-  const people = (await peopleOf(env, g.id)).filter(p => p.active);
+  const people = await withTies(env, g, (await peopleOf(env, g.id)).filter(p => p.active));
   const byId = Object.fromEntries(people.map(p => [p.id, p]));
   const map = await drawMap(env, g);
   const a = Object.keys(map).find(k => map[k] === pid), b = map[pid];

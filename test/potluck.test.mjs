@@ -123,17 +123,23 @@ test("a group's page: its members (not the departed nor those who left), couples
   assert.deepEqual(v.families.map(f => f.name), ['Tremblay', 'Gagnon']);
 });
 
-test('a manager creates a pige by ticking members: couples never draw each other, nor families when asked', async () => {
+test('a manager creates a pige by ticking members: couples and families shown as they are in Potluck, never copied', async () => {
   assert.equal((await post('/groupes/PG/piges', { name: 'Pige à 20 $', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-fan')).status, 403);
   assert.equal((await post('/groupes/PG/piges', { name: 'Trop petite', members: ['m-jules'] }, 'pl_session=jeton-jules')).status, 400);
-  const c = (await post('/groupes/PG/piges', { name: 'Pige à 20 $', budget: '20 $', taxes: 'incluses', familyExcl: true,
+  const c = (await post('/groupes/PG/piges', { name: 'Pige à 20 $', budget: '20 $', taxes: 'incluses', families: ['f-gag', 'f-autre'],
     members: ['m-jules', 'm-kim', 'm-fan', 'm-guy', 'm-ailleurs', 'm-mamie'] }, 'pl_session=jeton-jules')).body;
   const v = (await get('/admin', { 'x-admin': c.admin })).body;
   assert.equal(v.group.opts.taxes, 'incluses'); assert.equal(v.group.opts.noSpouse, true);
   const by = n => v.people.find(p => p.name === n);
   assert.deepEqual(v.people.map(p => p.name).sort(), ['Fanny', 'Guy', 'Jules', 'Kim']); // not another group's member, not the departed
-  assert.equal(by('Jules').spouse, by('Kim').id); assert.equal(by('Kim').spouse, by('Jules').id);
-  assert.equal(by('Fanny').excl, 'Gagnon'); assert.equal(by('Jules').is_admin, true);
+  assert.deepEqual(v.group.opts.families, ['f-gag']); // only the group's own families
+  assert.equal(by('Jules').partner, 'Kim'); assert.equal(by('Kim').partner, 'Jules'); assert.equal(by('Fanny').partner, null);
+  assert.deepEqual(by('Fanny').families, ['f-gag']); assert.deepEqual(v.families.map(f => f.name), ['Tremblay', 'Gagnon']);
+  assert.ok(v.people.every(p => p.spouse === null && p.excl === null)); // no copy
+  assert.equal(by('Jules').is_admin, true);
+  // Couples and families are the group's: the pige doesn't change them.
+  const r = await fetch(BASE + '/api/admin/people/' + by('Fanny').id, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-admin': c.admin }, body: JSON.stringify({ excl: 'Autre' }) });
+  assert.equal(r.status, 409);
   // Fanny sees it right away, without an invitation; both piges are in the group.
   const fan = await session('pl_session=jeton-fan');
   const piges = fan.groups[0].piges;
@@ -147,7 +153,7 @@ test('a manager creates a pige by ticking members: couples never draw each other
 });
 
 
-test('a pige of a group has no links: adding someone means choosing a member of the group, with their couple', async () => {
+test('a pige of a group has no links: adding someone means choosing a member of the group, shown with their couple', async () => {
   const c = (await post('/groupes/PG/piges', { name: 'Sans liens', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
   let v = (await get('/admin', { 'x-admin': c.admin })).body;
   assert.equal(v.group.potluck, true);
@@ -158,7 +164,7 @@ test('a pige of a group has no links: adding someone means choosing a member of 
   assert.equal((await add('m-fan')).status, 409);      // already in
   v = (await add('m-kim')).body;
   const by = n => v.people.find(p => p.name === n);
-  assert.equal(by('Kim').spouse, by('Jules').id); assert.equal(by('Jules').spouse, by('Kim').id);
+  assert.equal(by('Kim').partner, 'Jules'); assert.equal(by('Jules').partner, 'Kim');
   assert.deepEqual(v.candidates.map(m => m.name), ['Luc']);
   // Kim has no account in this test; Fanny sees the pige by logging in, nothing else.
   assert.ok((await session('pl_session=jeton-fan')).groups[0].piges.some(p => p.name === 'Sans liens' && p.me));
@@ -177,4 +183,22 @@ test('last login: shared with Potluck, to the minute, shown to managers only', a
   const c = (await post('/groupes/PG/piges', { name: 'Vu quand', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
   const v = (await get('/admin', { 'x-admin': c.admin })).body;
   assert.equal(v.people.find(p => p.name === 'Fanny').seen, fan.lastSeen);
+});
+
+test('the draw of a group pige follows the couples and families of Potluck, read at draw time', async () => {
+  const draw = async admin => (await fetch(BASE + '/api/admin/draw', { method: 'POST', headers: { 'x-admin': admin } })).status;
+  const patch = (admin, opts) => fetch(BASE + '/api/admin', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-admin': admin }, body: JSON.stringify({ opts }) });
+  // Jules and Kim are a couple in Potluck: with Fanny, there is no draw where they don't give to each other.
+  const a = (await post('/groupes/PG/piges', { name: 'Couple', members: ['m-jules', 'm-kim', 'm-fan'] }, 'pl_session=jeton-jules')).body;
+  assert.equal(await draw(a.admin), 409);
+  // Fanny, Guy and Luc are all in the Gagnon family: fine, until that family counts.
+  const b = (await post('/groupes/PG/piges', { name: 'Gagnon', members: ['m-fan', 'm-guy', 'm-kid'] }, 'pl_session=jeton-jules')).body;
+  assert.equal(await draw(b.admin), 200);
+  await fetch(BASE + '/api/admin/draw', { method: 'DELETE', headers: { 'x-admin': b.admin } });
+  await patch(b.admin, { families: ['f-gag'] });
+  assert.equal(await draw(b.admin), 409);
+  await patch(b.admin, { families: [] });
+  assert.equal(await draw(b.admin), 200);
+  // Once drawn, the families that count can't change under it.
+  assert.equal((await patch(b.admin, { families: ['f-gag'] })).status, 409);
 });

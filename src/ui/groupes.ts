@@ -76,7 +76,9 @@ function newPigeForm(v: GroupView): string {
    <div class="checks mt">${v.members.map(m => `<label class="chk"><input type="checkbox" data-member="${esc(m.id)}" checked><span><b>${esc(m.name)}</b> ${tags(m, v)}</span></label>`).join('')}</div>
 
    <h3 class="mt">Règles</h3>
-   ${v.families.length ? '<label class="chk"><input type="checkbox" id="pFamily"><span>Ne pas piger dans sa propre famille<small>Selon les familles du groupe dans Potluck.</small></span></label>' : ''}
+   ${v.families.length ? `<fieldset class="fams"><legend>Les membres d'une même famille ne se pigent pas, pour ces familles :</legend>
+     ${v.families.map(f => `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(v.members.filter(m => m.families.includes(f.id)).map(m => m.name.split(' ')[0]).join(', '))}</small></span></label>`).join('')}
+     <p class="hint">Cochez plutôt les petites familles (un couple et ses enfants) : avec les grandes, presque personne ne pourrait piger personne. Vous pourrez le changer ensuite.</p></fieldset>` : ''}
    <label class="chk"><input type="checkbox" id="pMutual"><span>Pas de réciprocité<small>Si A pige B, B ne pige pas A.</small></span></label>
    <label class="chk"><input type="checkbox" id="pManual"><span>La pige a déjà été faite ailleurs<small>Par exemple dans Pikkado : chacun indiquera la personne qu'il a pigée.</small></span></label>
    <p class="err" id="ePige" role="alert"></p>
@@ -101,7 +103,7 @@ function bindNewPige(v: GroupView): void {
     try {
       const c = await api<{ id: string; admin: string; name: string }>('POST', `/groupes/${encodeURIComponent(v.id)}/piges`, {
         name: val('#pName'), date: val('#pDate') || null, budget: val('#pBudget'), ...rule(), members,
-        familyExcl: !!($('#pFamily') as HTMLInputElement | null)?.checked, noMutual: $<HTMLInputElement>('#pMutual').checked, manualDraw: $<HTMLInputElement>('#pManual').checked
+        families: $$<HTMLInputElement>('[data-fam]').filter(x => x.checked).map(x => x.dataset.fam), noMutual: $<HTMLInputElement>('#pMutual').checked, manualDraw: $<HTMLInputElement>('#pManual').checked
       });
       store.put(c.id, { name: c.name, admin: c.admin });
       go('admin=' + c.admin); toast('Pige créée. Les participants la verront en se connectant.');

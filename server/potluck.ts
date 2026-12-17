@@ -41,6 +41,30 @@ export async function plMembers(env: Env, a: PlAccount): Promise<{ id: string; g
     .bind(a.id, a.email).all<{ id: string; group_id: string; is_admin: number }>()).results;
 }
 const marks = (n: number): string => Array(n).fill('?').join(',');
+/** Les couples et les familles des membres, lus dans Potluck à chaque fois : une pige de groupe n'en garde aucune copie. */
+export async function plTies(env: Env, memberIds: (string | null)[]): Promise<{ partner: Record<string, string>; families: Record<string, string[]> }> {
+  const list = memberIds.filter((x): x is string => !!x);
+  if (!env.PL || !list.length) return { partner: {}, families: {} };
+  const [p, f] = await env.PL.batch([
+    env.PL.prepare(`SELECT member_id, partner_id FROM partners WHERE member_id IN (${marks(list.length)})`).bind(...list),
+    env.PL.prepare(`SELECT member_id, family_id FROM member_families WHERE member_id IN (${marks(list.length)})`).bind(...list)
+  ]);
+  const families: Record<string, string[]> = {};
+  for (const r of f.results as { member_id: string; family_id: string }[]) (families[r.member_id] ||= []).push(r.family_id);
+  return { partner: Object.fromEntries((p.results as { member_id: string; partner_id: string }[]).map(r => [r.member_id, r.partner_id])), families };
+}
+/** Pour piger : dans une pige de groupe, le conjoint et les familles viennent de Potluck (pas des colonnes spouse/excl). */
+export async function withTies<T extends { id: string; member_id: string | null; spouse: string | null; excl: string | null }>(env: Env, g: { pl_group: string | null; opts: string | null }, people: T[]): Promise<(T & { families?: string[] })[]> {
+  if (!g.pl_group) return people;
+  const ties = await plTies(env, people.map(p => p.member_id));
+  const byMember = new Map(people.filter(p => p.member_id).map(p => [p.member_id as string, p.id]));
+  const counted = new Set<string>((() => { try { return JSON.parse(g.opts || '{}').families || []; } catch { return []; } })());
+  return people.map(p => {
+    const partner = p.member_id ? ties.partner[p.member_id] : undefined;
+    return { ...p, spouse: (partner && byMember.get(partner)) || null, excl: null,
+      families: (p.member_id ? ties.families[p.member_id] || [] : []).filter(f => counted.has(f)) };
+  });
+}
 /** La dernière connexion, commune aux deux apps : Potluck la garde sur le membre (members.last_seen), à la minute près. */
 export async function touchMembers(env: Env, ids: (string | null)[]): Promise<void> {
   const list = ids.filter((x): x is string => !!x);

@@ -79,12 +79,13 @@ export interface PigeBody {
   members?: unknown;        // ids des membres qui participent
   manualDraw?: unknown;     // la pige a été faite ailleurs
   noMutual?: unknown;       // pas de réciprocité
-  familyExcl?: unknown;     // ne pas piger dans sa propre famille
+  families?: unknown;       // les familles du groupe dont les membres ne se pigent pas entre eux
   hideLists?: unknown;
   taxes?: unknown; taxRegion?: unknown; taxRate?: unknown;
 }
 /** POST /api/groupes/:gid/piges : a manager creates a pige; its people are members of the group.
- *  Couples (Potluck's partners) never draw each other; with familyExcl, nor do members of the same family. */
+ *  Couples and families are never copied: the draw reads them from Potluck (Potluck's partners never draw each other,
+ *  nor do members of the families chosen here). */
 export async function createPige(env: Env, req: Request, gid: string, b: PigeBody): Promise<Response> {
   const acc = await needAccount(env, req);
   const view = await readGroup(env, acc, gid);
@@ -93,9 +94,8 @@ export async function createPige(env: Env, req: Request, gid: string, b: PigeBod
   const ids = new Set(Array.isArray(b.members) ? b.members.map(String) : []);
   const chosen = view.members.filter(m => ids.has(m.id));
   if (chosen.length < 2) fail(400, 'Choisissez au moins deux participants.');
-  const famName = new Map(view.families.map(f => [f.id, f.name]));
   const opts: Opts = { noSpouse: true, noMutual: !!b.noMutual, noRepeat: false, hideLists: !!b.hideLists, openJoin: false, selfExcl: true,
-    manualDraw: !!b.manualDraw, ...cleanRule(b) };
+    manualDraw: !!b.manualDraw, families: (Array.isArray(b.families) ? b.families.map(String) : []).filter(f => view.families.some(x => x.id === f)), ...cleanRule(b) };
   const g = { id: rid(9), admin: rid(), join_code: rid(9) };
   const pid = new Map(chosen.map(m => [m.id, rid(9)]));
   const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created,pl_group) VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -106,10 +106,8 @@ export async function createPige(env: Env, req: Request, gid: string, b: PigeBod
     stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,0,1,?,0)').bind(rid(9), g.id, me, view.me));
   }
   chosen.forEach((m, i) => {
-    const spouse = m.partner && pid.has(m.partner) ? pid.get(m.partner) : null;
-    const excl = b.familyExcl && m.families.length ? famName.get(m.families[0]) || null : null;
-    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,spouse,excl,active,is_admin,member_id,pos) VALUES (?,?,?,?,?,1,?,?,?)')
-      .bind(pid.get(m.id), g.id, m.name, spouse, excl, m.id === view.me ? 1 : 0, m.id, i + 1));
+    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,1,?,?,?)')
+      .bind(pid.get(m.id), g.id, m.name, m.id === view.me ? 1 : 0, m.id, i + 1));
   });
   await env.DB.batch(stmts);
   return json({ id: g.id, admin: g.admin, name });

@@ -6,6 +6,7 @@ export interface Drawee {
   id: string;
   spouse: string | null;
   excl: string | null;
+  families?: string[];  // pige d'un groupe : ses familles de Potluck qui comptent pour la pige
 }
 /** giver id → receiver id */
 export type DrawMap = Record<string, string>;
@@ -21,6 +22,7 @@ export function baseAllowed(byId: Record<string, Drawee>, opts: Opts, lastYear: 
   const A = byId[a], B = byId[b];
   if (opts.noSpouse !== false && (A.spouse === b || B.spouse === a)) return false;
   if (A.excl && B.excl && A.excl.toLowerCase() === B.excl.toLowerCase()) return false;
+  if (A.families?.length && B.families?.some(f => A.families!.includes(f))) return false;
   if (opts.noRepeat && lastYear && lastYear[a] === b) return false;
   if (opts.selfExcl !== false && avoid && avoid.has(a + '|' + b)) return false;
   return true;

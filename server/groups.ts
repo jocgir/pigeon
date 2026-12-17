@@ -4,7 +4,7 @@ import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete } from './draw.ts';
-import { lastSeenOf } from './potluck.ts';
+import { lastSeenOf, plTies } from './potluck.ts';
 import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody, DeleteGroupBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
@@ -22,14 +22,23 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
     .bind(g.pl_group).all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results.filter(m => !inPige.has(m.id)) : undefined;
   // Dernière connexion : la plus récente entre Pigeon et Potluck (les deux apps la notent sur le membre).
   const pl = g.pl_group ? await lastSeenOf(env, people.map(p => p.member_id)) : {};
+  // Couples et familles : ceux de Potluck, lus maintenant. Rien n'est copié dans la pige.
+  const ties = g.pl_group ? await plTies(env, people.map(p => p.member_id)) : null;
+  const names = new Map(people.filter(p => p.member_id).map(p => [p.member_id as string, p.name]));
+  const families = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(g.pl_group)
+    .all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results : undefined;
+  const plNames = ties && env.PL ? new Map((await env.PL.prepare('SELECT id, name FROM members WHERE group_id=?').bind(g.pl_group).all<{ id: string; name: string }>()).results.map(m => [m.id, m.name])) : new Map<string, string>();
   const latest = (a: string | null, b?: string) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
   return {
     ...(candidates ? { candidates } : {}),
+    ...(families ? { families } : {}),
     group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.map(p => ({
       id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
       invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
-      ...(givers ? { declared: givers.has(p.id) } : {})
+      ...(givers ? { declared: givers.has(p.id) } : {}),
+      ...(ties ? { spouse: null, excl: null, partner: p.member_id && ties.partner[p.member_id] ? names.get(ties.partner[p.member_id]) || plNames.get(ties.partner[p.member_id]) || null : null,
+        families: p.member_id ? ties.families[p.member_id] || [] : [] } : {})
     }))
   };
 }
@@ -62,6 +71,8 @@ export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise
   const before = parseOpts(g);
   const asked = (b.opts && typeof b.opts === 'object' ? b.opts : {}) as Record<string, unknown>;
   const opts: Opts = { ...before, ...asked };
+  if ('families' in asked) opts.families = Array.isArray(asked.families) ? [...new Set(asked.families.map(String))].slice(0, 50) : [];
+  if (g.drawn && !before.manualDraw && 'families' in asked && JSON.stringify(opts.families) !== JSON.stringify(before.families || [])) fail(409, 'Annulez la pige avant de changer les familles qui comptent : sinon la pige ne les respecterait plus.');
   // Le budget : ses réglages sont vérifiés, et remplacés ensemble quand l'organisateur en change un.
   if (['taxes', 'taxRate', 'taxRegion'].some(k => k in asked)) {
     delete opts.taxes; delete opts.taxRate; delete opts.taxRegion;
@@ -84,11 +95,7 @@ export async function addPerson(env: Env, req: Request, b: PersonBody): Promise<
     const m = env.PL && await env.PL.prepare('SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1')
       .bind(String(b.member || ''), g.pl_group).first<{ id: string; name: string; partner: string | null }>() || fail(400, 'Choisissez un membre du groupe.');
     if (await env.DB.prepare('SELECT 1 FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.id).first()) fail(409, `${m.name} participe déjà.`);
-    const partner = m.partner ? await env.DB.prepare('SELECT id FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.partner).first<{ id: string }>() : null;
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO people (id,group_id,name,member_id,spouse,pos) VALUES (?,?,?,?,?,?)').bind(id, g.id, m.name, m.id, partner?.id ?? null, await nextPos(env, g.id)),
-      ...(partner ? [env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(id, partner.id)] : [])
-    ]);
+    await env.DB.prepare('INSERT INTO people (id,group_id,name,member_id,pos) VALUES (?,?,?,?,?)').bind(id, g.id, m.name, m.id, await nextPos(env, g.id)).run();
   } else {
     const name = clip(b.name, 60) || fail(400, 'Prénom manquant');
     await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
@@ -101,6 +108,7 @@ export async function updatePerson(env: Env, req: Request, id: string, b: Person
   const g = await groupByAdmin(env, req);
   const p = await personOf(env, g, id);
   let note = null;
+  if (g.pl_group && ('spouse' in b || 'excl' in b)) fail(409, 'Les couples et les familles sont ceux du groupe : on les change dans le groupe, pas dans la pige.');
   if (g.drawn && ('spouse' in b || 'excl' in b)) fail(409, 'Annulez la pige avant de changer les conjoints ou les exclusions : sinon la pige ne les respecterait plus.');
   if ('spouse' in b) {
     const s = b.spouse ? String(b.spouse) : null;

@@ -30,6 +30,12 @@ function renderAdmin(note?: string | null): void {
   const manual = !!g.opts.manualDraw;
   // Pige d'un groupe : chacun y entre en se connectant. Aucun lien à envoyer, copier ou refaire.
   const grp = g.potluck;
+  // Pige d'un groupe : le couple et les familles de chacun, tels qu'ils sont dans le groupe (lus dans Potluck, jamais copiés).
+  const famName = new Map((A.families || []).map(f => [f.id, f.name]));
+  const ties = (p: AdminPerson) => {
+    const t = [p.partner ? `en couple avec ${esc(p.partner)}` : '', ...(p.families || []).map(f => esc(famName.get(f) || ''))].filter(Boolean);
+    return t.length ? `<small class="ties">${t.join(' · ')}</small>` : '';
+  };
   app.innerHTML = top(`<a class="btn sm gold" href="#g=${esc(g.id)}" id="toMe">Mon espace</a>`) + `
   <main class="wrap narrow stack">
    <section>
@@ -42,22 +48,22 @@ function renderAdmin(note?: string | null): void {
     <div class="row"><h2 style="margin-right:auto">Participants · ${act.length}</h2><span class="tag ${joined === act.length ? 'ok' : 'wait'}">${joined} sur ${act.length} ${grp ? 'se sont connectés' : 'ont ouvert leur lien'}</span></div>
     <p class="hint">${grp ? 'Chacun voit cette pige en se connectant avec son compte : rien à envoyer. Vous ne voyez jamais qui a pigé qui.' : 'Envoyez à chacun <b>son</b> lien. Il ne sert qu\'une fois : ensuite, seule cette personne a accès à son espace. Vous ne pouvez donc pas voir qui elle a pigé.'}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
-      <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">ne participe pas</span>' : ''}</span>
+      <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">ne participe pas</span>' : ''}${grp ? ties(p) : ''}</span>
        ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="Dernière connexion : ${esc(lastSeen(p.seen))}"` : ''}>${p.seen ? `vu ${esc(lastSeen(p.seen))}` : grp ? 's\'est connecté·e' : 'a rejoint'}${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">${grp ? 'jamais connecté·e' : 'lien pas encore ouvert'}</span>`}
        ${manual && p.active ? (p.declared ? '<span class="tag ok">a indiqué qui il a pigé</span>' : '<span class="tag wait">n\'a pas encore indiqué qui il a pigé</span>') : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">Envoyer le lien</button>` : ''}
        <button class="ib" data-act="more" aria-label="Réglages de ${esc(p.name)}" aria-expanded="false">⋯</button>
       </div>
       <div class="more" hidden>
-       <div><label for="sp-${esc(p.id)}">Conjoint·e (ne se pigent pas)</label><select id="sp-${esc(p.id)}" data-act="spouse" ${lock}><option value="">Aucun</option>${P.filter(q => q.id !== p.id).map(q => `<option value="${esc(q.id)}" ${p.spouse === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
-       <div><label for="ex-${esc(p.id)}">Groupe d'exclusion</label><input type="text" id="ex-${esc(p.id)}" data-act="excl" value="${esc(p.excl || '')}" placeholder="ex. Enfants" maxlength="40" ${lock}></div>
+       ${grp ? '' : `<div><label for="sp-${esc(p.id)}">Conjoint·e (ne se pigent pas)</label><select id="sp-${esc(p.id)}" data-act="spouse" ${lock}><option value="">Aucun</option>${P.filter(q => q.id !== p.id).map(q => `<option value="${esc(q.id)}" ${p.spouse === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
+       <div><label for="ex-${esc(p.id)}">Groupe d'exclusion</label><input type="text" id="ex-${esc(p.id)}" data-act="excl" value="${esc(p.excl || '')}" placeholder="ex. Enfants" maxlength="40" ${lock}></div>`}
        <div class="row">
         <label class="chk" style="border:0;padding:0;align-items:center"><input type="checkbox" data-act="active" ${p.active ? 'checked' : ''}><span>Participe</span></label>
         ${!grp && !p.is_admin && p.invite ? `<button class="btn sm ghost" data-act="copy">Copier le lien</button>` : ''}
         ${manual && p.declared ? `<button class="btn sm ghost" data-act="undeclare" title="En cas d'erreur : la personne indiquera de nouveau sa pige">Effacer sa pige</button>` : ''}
         ${!p.is_admin ? `${grp ? '' : '<button class="btn sm ghost" data-act="reinvite" title="Le lien actuel cessera de fonctionner">Nouveau lien</button>'}<button class="btn sm ghost" data-act="del">Retirer</button>` : ''}
        </div>
-       ${g.drawn ? '<p class="hint" style="grid-column:1/-1">Conjoints et exclusions sont verrouillés pendant la pige.</p>' : ''}
+       ${g.drawn && !grp ? '<p class="hint" style="grid-column:1/-1">Conjoints et exclusions sont verrouillés pendant la pige.</p>' : ''}
       </div>
      </li>`).join('')}</ul>
     ${grp ? (A.candidates?.length ? `<form class="row mt" id="fAdd"><select id="addMember" style="flex:1;min-width:180px"><option value="">Ajouter un membre du groupe…</option>${A.candidates.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select><button class="btn">Ajouter</button></form>` : '<p class="hint mt">Tous les membres du groupe participent.</p>')
@@ -75,7 +81,10 @@ function renderAdmin(note?: string | null): void {
    <section class="card">
     <h2>La pige</h2>
     <label class="chk"><input type="checkbox" data-opt="manualDraw" ${manual ? 'checked' : ''} ${lock}><span>La pige a déjà été faite ailleurs<small>Par exemple dans Pikkado, ou dans un chapeau. Chaque participant indique, dans son espace, la personne qu'il a pigée ; il ne peut plus la changer ensuite, mais vous pouvez effacer une réponse en cas d'erreur. Pigeon vérifie que chacun donne à une seule personne et que personne n'est pigé deux fois. Vous ne voyez jamais qui a pigé qui.</small></span></label>
-    ${manual ? '' : `<label class="chk"><input type="checkbox" data-opt="noSpouse" ${g.opts.noSpouse !== false ? 'checked' : ''} ${lock}><span>Les conjoints ne se pigent pas<small>Définissez les couples dans les réglages ⋯ de chaque personne.</small></span></label>
+    ${manual ? '' : `<label class="chk"><input type="checkbox" data-opt="noSpouse" ${g.opts.noSpouse !== false ? 'checked' : ''} ${lock}><span>Les conjoints ne se pigent pas<small>${grp ? 'Les couples du groupe, tels qu\'ils sont dans le groupe.' : 'Définissez les couples dans les réglages ⋯ de chaque personne.'}</small></span></label>
+    ${grp && A.families?.length ? `<fieldset class="fams"><legend>Les membres d'une même famille ne se pigent pas, pour ces familles :</legend>
+      ${A.families.map(f => `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}" ${(g.opts.families || []).includes(f.id) ? 'checked' : ''} ${lock}><span>${esc(f.name)}<small>${esc(P.filter(p => p.active && p.families?.includes(f.id)).map(p => p.name.split(' ')[0]).join(', ') || 'aucun participant')}</small></span></label>`).join('')}
+      <p class="hint">Les familles du groupe. Cochez plutôt les petites familles (un couple et ses enfants) : avec les grandes, presque personne ne pourrait piger personne.</p></fieldset>` : ''}
     <label class="chk"><input type="checkbox" data-opt="noMutual" ${g.opts.noMutual ? 'checked' : ''} ${lock}><span>Pas de réciprocité<small>Si Marc pige Sophie, Sophie ne pige pas Marc.</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="noRepeat" ${g.opts.noRepeat !== false ? 'checked' : ''} ${lock}><span>Pas la même personne que l'an dernier<small>S'applique à partir de la deuxième édition du groupe.</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="selfExcl" ${g.opts.selfExcl !== false ? 'checked' : ''} ${lock}><span>Exclusions personnelles<small>Chacun peut nommer, dans son espace, des personnes à qui il préfère ne pas donner : jusqu'à la moitié des autres participants (au moins 2). Personne ne voit ces choix, pas même vous.${g.opts.selfExcl !== false ? ` ${g.avoidCount ? `${g.avoidCount} exclusion${g.avoidCount > 1 ? 's' : ''} personnelle${g.avoidCount > 1 ? 's' : ''} pour l'instant.` : 'Aucune pour l\'instant.'}` : ''}</small></span></label>
@@ -156,6 +165,8 @@ function renderAdmin(note?: string | null): void {
   const cpJoin = $('#cpJoin') as HTMLElement | null; if (cpJoin) cpJoin.onclick = () => copy(base() + '#join=' + g.join_code);
   const cpAdmin = $('#cpAdmin') as HTMLElement | null; if (cpAdmin) cpAdmin.onclick = () => copy(base() + '#admin=' + A.token);
   const oJoin = $('#oJoin') as HTMLInputElement | null; if (oJoin) oJoin.onchange = e => run(() => api('PATCH', '/admin', { opts: { openJoin: (e.target as HTMLInputElement).checked } }, T));
+  $$<HTMLInputElement>('[data-fam]', app).forEach(c => c.onchange = () =>
+    run(() => api('PATCH', '/admin', { opts: { families: $$<HTMLInputElement>('[data-fam]', app).filter(x => x.checked).map(x => x.dataset.fam) } }, T)));
   $$<HTMLInputElement>('[data-opt]', app).forEach(c => c.onchange = () => {
     // Revenir à une pige faite par Pigeon efface les réponses déjà données.
     if (c.dataset.opt === 'manualDraw' && !c.checked && g.declared && !confirm(`Les ${g.declared} réponses déjà données seront effacées. Continuer ?`)) { c.checked = true; return; }

@@ -12,6 +12,7 @@ export interface Opts extends BudgetRule {
   openJoin?: boolean;   // true : lien d'inscription ouvert
   selfExcl?: boolean;   // true : exclusions personnelles permises
   manualDraw?: boolean; // false : la pige a été faite ailleurs (ex. Pikkado) ; chacun indique qui il a pigé
+  families?: string[];  // pige d'un groupe : les familles de Potluck dont les membres ne se pigent pas entre eux
 }
 /** A group as every participant sees it. */
 export interface PublicGroup {
@@ -74,12 +75,15 @@ export interface AdminPerson {
   wishes: number;
   token?: string;       // seulement celui de l'organisateur
   declared?: boolean;   // pige manuelle : a indiqué sa personne pigée (jamais laquelle)
+  partner?: string | null;  // pige d'un groupe : le conjoint, tel que dans Potluck (son nom)
+  families?: string[];      // pige d'un groupe : ses familles, telles que dans Potluck (leurs ids)
 }
 export interface AdminView {
   group: PublicGroup & { join_code: string; avoidCount: number; declared: number };
   people: AdminPerson[];
   note?: string | null; // après un ajout ou un retrait pendant la pige
   candidates?: { id: string; name: string }[]; // pige d'un groupe : les membres qui n'y sont pas encore
+  families?: { id: string; name: string }[];   // pige d'un groupe : les familles du groupe, dans Potluck
 }
 export interface TokenResponse {
   token: string;
