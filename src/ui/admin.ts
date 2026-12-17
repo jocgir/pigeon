@@ -39,12 +39,12 @@ function renderAdmin(note?: string | null): void {
    </section>
    ${note ? `<div class="banner" role="status">${esc(note)}</div>` : ''}
    <section class="card">
-    <div class="row"><h2 style="margin-right:auto">Participants · ${act.length}</h2><span class="tag ${joined === act.length ? 'ok' : 'wait'}">${joined} sur ${act.length} ${grp ? 'sont venus' : 'ont ouvert leur lien'}</span></div>
+    <div class="row"><h2 style="margin-right:auto">Participants · ${act.length}</h2><span class="tag ${joined === act.length ? 'ok' : 'wait'}">${joined} sur ${act.length} ${grp ? 'se sont connectés' : 'ont ouvert leur lien'}</span></div>
     <p class="hint">${grp ? 'Chacun voit cette pige en se connectant avec son compte : rien à envoyer. Vous ne voyez jamais qui a pigé qui.' : 'Envoyez à chacun <b>son</b> lien. Il ne sert qu\'une fois : ensuite, seule cette personne a accès à son espace. Vous ne pouvez donc pas voir qui elle a pigé.'}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
-      <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">hors pige</span>' : ''}</span>
-       ${p.is_admin ? '' : p.joined ? `<span class="tag ok">a rejoint${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">${grp ? 'pas encore venu·e' : 'lien pas encore ouvert'}</span>`}
-       ${manual && p.active ? (p.declared ? '<span class="tag ok">pige indiquée</span>' : '<span class="tag wait">pige pas encore indiquée</span>') : ''}
+      <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ' <span class="tag">vous</span>' : ''}${!p.active ? ' <span class="tag">ne participe pas</span>' : ''}</span>
+       ${p.is_admin || !p.active ? '' : p.joined ? `<span class="tag ok">${grp ? 's\'est connecté·e' : 'a rejoint'}${p.wishes ? ` · ${p.wishes} idée${p.wishes > 1 ? 's' : ''}` : ''}</span>` : `<span class="tag wait">${grp ? 'jamais connecté·e' : 'lien pas encore ouvert'}</span>`}
+       ${manual && p.active ? (p.declared ? '<span class="tag ok">a indiqué qui il a pigé</span>' : '<span class="tag wait">n\'a pas encore indiqué qui il a pigé</span>') : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">Envoyer le lien</button>` : ''}
        <button class="ib" data-act="more" aria-label="Réglages de ${esc(p.name)}" aria-expanded="false">⋯</button>
       </div>
@@ -88,7 +88,7 @@ function renderAdmin(note?: string | null): void {
         : `<span class="tag ${g.declared ? 'ok' : 'wait'}" style="font-size:14px;padding:6px 12px">${g.declared} sur ${act.length} ont indiqué leur pige</span>${g.declared ? '<button class="btn ghost" id="bCancel">Effacer toutes les réponses</button>' : ''}`)
       : g.drawn
       ? `<span class="tag ok" style="font-size:14px;padding:6px 12px">Pige faite ✓</span><button class="btn ghost" id="bRedo">Refaire la pige</button><button class="btn ghost" id="bCancel">Annuler la pige</button>`
-      : `<button class="btn big gold" id="bDraw" ${act.length < 3 ? 'disabled' : ''}>Lancer la pige</button>${act.length < 3 ? '<span class="hint">Il faut au moins trois participants.</span>' : joined < act.length ? `<span class="hint">${act.length - joined} personne${act.length - joined > 1 ? 's ne sont' : ' n\'est'} pas encore venue${act.length - joined > 1 ? 's' : ''} ; vous pouvez piger quand même.</span>` : ''}`}</div>
+      : `<button class="btn big gold" id="bDraw" ${act.length < 3 ? 'disabled' : ''}>Lancer la pige</button>${act.length < 3 ? '<span class="hint">Il faut au moins trois participants.</span>' : joined < act.length ? `<span class="hint">${act.length - joined} personne${act.length - joined > 1 ? 's ne se sont' : ' ne s\'est'} jamais connectée${act.length - joined > 1 ? 's' : ''} ; vous pouvez piger quand même.</span>` : ''}`}</div>
     <p class="err" id="eDraw" role="alert"></p>
    </section>
 

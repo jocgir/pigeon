@@ -86,8 +86,12 @@ textarea{resize:vertical;min-height:90px}
 .price{font-weight:800;color:var(--mint);white-space:nowrap}
 .res{font-size:13px;font-weight:800}
 .wl li.taken .t b{text-decoration:line-through;opacity:.6}
-.ord{display:flex;flex-direction:column;gap:2px}
-.ord button,.ib{border:0;background:var(--tint);border-radius:8px;width:36px;height:30px;display:grid;place-items:center;color:var(--soft)}
+.grip{border:0;background:none;color:var(--soft);font-size:22px;line-height:1;padding:8px 4px;cursor:grab;touch-action:none;border-radius:8px;align-self:center}
+.grip:focus-visible{outline:2px solid var(--gold)}
+.dragging{opacity:.95;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.35);position:relative;z-index:2}
+.dragging .grip{cursor:grabbing}
+body.sorting{user-select:none;-webkit-user-select:none}
+.ib{border:0;background:var(--tint);border-radius:8px;width:36px;height:30px;display:grid;place-items:center;color:var(--soft)}
 .ib{height:36px}
 .chat{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:320px;overflow:auto;padding:4px}
 .msg{max-width:80%;padding:8px 13px;border-radius:16px;background:var(--tint);align-self:flex-start;white-space:pre-wrap;word-wrap:break-word}

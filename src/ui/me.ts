@@ -5,6 +5,7 @@ import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, wh
 import { api, type Auth } from './api.ts';
 import { top, PIGEON, FOOTER, fatal } from './layout.ts';
 import { wishList, mineList } from './wishes.ts';
+import { sortable } from './sortable.ts';
 import { MAX_LINKS, type Wish } from '../../shared/api.ts';
 
 let M: MeView | null = null, meTok: string | null = null;
@@ -86,6 +87,12 @@ function renderMe(welcome?: boolean): void {
     e.preventDefault(); const i = $<HTMLInputElement>('input', f); if (!i.value.trim()) return;
     try { await api('POST', '/me/messages', { to: f.dataset.to, body: i.value }, T); await reload(); toast('Message envoyé'); } catch (err) { toast((err as Error).message, 4000); }
   }));
+  // Ma liste : glisser une idée pour changer l'ordre.
+  const wl = $('#mine .wl') as HTMLElement | null;
+  if (wl) sortable(wl, 'li[data-wid]', ids => {
+    m.mine = ids.map(id => m.mine.find(w => w.id === id)).filter(w => !!w);
+    api('POST', '/me/wishes-order', { ids }, T).catch(err => toast(err.message));
+  });
   $('#fWish').addEventListener('submit', async e => {
     e.preventDefault();
     const body: Record<string, unknown> = { title: val('#wTitle'), links: val('#wLinks'), price: val('#wPrice'), note: val('#wNote') };
@@ -192,12 +199,4 @@ export async function onMeClick(e: MouseEvent): Promise<void> {
   }
   if (t.closest('[data-okw]')) { await api('PATCH', `/me/wishes/${wid}`, { confirm: true }, T).catch(err => toast(err.message)); await reload(); toast('Merci !'); return; }
   if (t.closest('[data-delw]')) { await api('DELETE', `/me/wishes/${wid}`, null, T).catch(err => toast(err.message)); await reload(); return; }
-  const mv = t.closest<HTMLElement>('[data-mv]');
-  if (mv) {
-    const m = M, ids = m.mine.map(w => w.id), i = ids.indexOf(wid), j = i + Number(mv.dataset.mv);
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    m.mine = ids.map(id => m.mine.find(w => w.id === id)).filter(w => !!w);
-    renderMe(); api('POST', '/me/wishes-order', { ids }, T).catch(err => toast(err.message));
-  }
 }

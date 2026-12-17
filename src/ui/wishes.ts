@@ -25,7 +25,7 @@ export function wishList(ws: Wish[], name: string): string {
 /** One's own list: never shows what was reserved. */
 export function mineList(mine: Wish[]): string {
   if (!mine.length) return '<p class="empty mt">Votre liste est vide. Ajoutez quelques idées : ça aide énormément la personne qui vous a pigé.</p>';
-  return `<ul class="wl">${mine.map((w, i) => `<li data-wid="${esc(w.id)}"><div class="ord"><button data-mv="-1" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>▲</button><button data-mv="1" aria-label="Descendre" ${i === mine.length - 1 ? 'disabled' : ''}>▼</button></div>
+  return `<ul class="wl">${mine.map(w => `<li data-wid="${esc(w.id)}">${mine.length > 1 ? `<button class="grip" type="button" aria-label="Déplacer ${esc(w.title)} : glisser, ou flèches haut et bas" title="Glisser pour changer l'ordre">⠿</button>` : ''}
    ${pic(w)}<div class="t"><b>${esc(w.title)}</b>${w.note ? `<p>${esc(w.note)}</p>` : ''}${links(w)}
    ${unconfirmed(w) ? `<p class="sgn">${w.imageSuggested ? 'L\'image et les liens marqués « suggéré » ont' : 'Les liens marqués « suggéré » ont'} été trouvés pour vous : vérifiez-les, ou corrigez-les avec ✏️. <button class="btn sm ghost" data-okw>C'est bon ✓</button></p>` : ''}</div>
    ${price(w)}<button class="ib" data-editw aria-label="Modifier ${esc(w.title)}">✏️</button><button class="ib" data-delw aria-label="Supprimer ${esc(w.title)}">✕</button></li>`).join('')}</ul>`;
