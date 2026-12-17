@@ -1,5 +1,5 @@
 // One login with Potluck: Pigeon reads Potluck's session in its database (binding PL).
-// A throwaway local database for each; Potluck's tables are reduced to what Pigeon reads.
+// A throwaway local database for each; Potluck's is created from its real schema (commun/schema.sql).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -18,26 +18,21 @@ const recent = new Date().toISOString(), old = new Date(Date.now() - 200 * 86400
 
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
-  sql('PL', `CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, created TEXT NOT NULL);
-    CREATE TABLE sessions (hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL, seen TEXT NOT NULL, agent TEXT);
-    CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL);
-    CREATE TABLE members (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, email TEXT, account_id TEXT, is_admin INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, in_memory INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE partners (member_id TEXT PRIMARY KEY, partner_id TEXT NOT NULL);
-    CREATE TABLE guardians (child_id TEXT NOT NULL, parent_id TEXT NOT NULL);
-    CREATE TABLE families (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, pos INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE member_families (member_id TEXT NOT NULL, family_id TEXT NOT NULL);
-    INSERT INTO groups VALUES ('PG','Famille'), ('AUTRE','Bureau');
-    INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test','${recent}'), ('acc-fan','fan@exemple.test','${recent}'), ('acc-kid',NULL,'${recent}');
-    INSERT INTO sessions VALUES ('${hash('jeton-jules')}','acc-jules','${recent}','${recent}',NULL), ('${hash('jeton-fan')}','acc-fan','${recent}','${recent}',NULL),
-      ('${hash('jeton-kid')}','acc-kid','${recent}','${recent}',NULL), ('${hash('jeton-vieux')}','acc-fan','${old}','${old}',NULL);
-    INSERT INTO members VALUES ('m-jules','PG','Jules','jules@exemple.test',NULL,1,1,0), ('m-fan','PG','Fanny','fan@exemple.test',NULL,0,1,0),
-      ('m-kid','PG','Luc',NULL,'acc-kid',0,1,0), ('m-ailleurs','AUTRE','Jules','jules@exemple.test',NULL,1,1,0),
-      ('m-kim','PG','Kim',NULL,NULL,0,1,0), ('m-guy','PG','Guy',NULL,NULL,0,1,0), ('m-mamie','PG','Mamie',NULL,NULL,0,1,1), ('m-parti','PG','Parti',NULL,NULL,0,0,0);
+  // The real database of the groups (Potluck's schema, shipped with the shared code), with a small group.
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'commun/schema.sql'], { stdio: 'pipe' });
+  const C = `'${recent}'`;
+  sql('PL', `INSERT INTO groups (id,name,created,created_by) VALUES ('PG','Famille',${C},'acc-jules'), ('AUTRE','Bureau',${C},NULL);
+    INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});
+    INSERT INTO sessions VALUES ('${hash('jeton-jules')}','acc-jules',${C},${C},NULL), ('${hash('jeton-fan')}','acc-fan',${C},${C},NULL),
+      ('${hash('jeton-kid')}','acc-kid',${C},${C},NULL), ('${hash('jeton-vieux')}','acc-fan','${old}','${old}',NULL);
+    INSERT INTO members (id,group_id,name,email,account_id,is_admin,active,in_memory,created) VALUES
+      ('m-jules','PG','Jules','jules@exemple.test','acc-jules',1,1,0,${C}), ('m-fan','PG','Fanny','fan@exemple.test',NULL,0,1,0,${C}),
+      ('m-kid','PG','Luc',NULL,'acc-kid',0,1,0,${C}), ('m-ailleurs','AUTRE','Jules','jules@exemple.test',NULL,1,1,0,${C}),
+      ('m-kim','PG','Kim',NULL,NULL,0,1,0,${C}), ('m-guy','PG','Guy',NULL,NULL,0,1,0,${C}), ('m-mamie','PG','Mamie',NULL,NULL,0,0,1,${C}), ('m-parti','PG','Parti',NULL,NULL,0,0,0,${C});
     INSERT INTO partners VALUES ('m-jules','m-kim'), ('m-kim','m-jules');
     INSERT INTO guardians VALUES ('m-kid','m-fan');
     INSERT INTO families VALUES ('f-tre','PG','Tremblay',0), ('f-gag','PG','Gagnon',1);
-    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');
-    ALTER TABLE members ADD COLUMN last_seen TEXT;`);
+    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');`);
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
     '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
@@ -201,4 +196,64 @@ test('the draw of a group pige follows the couples and families of Potluck, read
   assert.equal(await draw(b.admin), 200);
   // Once drawn, the families that count can't change under it.
   assert.equal((await patch(b.admin, { families: ['f-gag'] })).status, 409);
+});
+
+// ---------- managing the group from Pigeon: the same group, the same rules as in Potluck (descaps-commun) ----------
+const call = async (method, path, body, cookie) => {
+  const r = await fetch(BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', cookie }, body: body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+const JULES = 'pl_session=jeton-jules', FAN = 'pl_session=jeton-fan';
+const plRows = q => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--json', '--command', q], { stdio: 'pipe' }).toString())[0].results;
+
+test('managing the group: the owner, the managers, couples, parents and families, written in Potluck', async () => {
+  const v = (await call('GET', '/groupes/PG/gestion', undefined, JULES)).body;
+  assert.equal(v.owner, 'm-jules');
+  assert.ok(v.admin);
+  assert.equal(v.members.find(m => m.id === 'm-kid').parents[0], 'm-fan');
+  assert.equal(v.members.find(m => m.id === 'm-fan').email, 'fan@exemple.test');
+  // Fanny isn't a manager: she sees the group, without emails, and can't change it.
+  const f = (await call('GET', '/groupes/PG/gestion', undefined, FAN)).body;
+  assert.ok(!f.admin && !('email' in f.members[0]));
+  assert.equal((await call('POST', '/groupes/PG/membres', { name: 'Intrus' }, FAN)).status, 403);
+  // Jules adds a baby, gives it parents, makes Fanny a manager and Guy Fanny's partner.
+  const baby = (await call('POST', '/groupes/PG/membres', { name: 'Bébé' }, JULES)).body.id;
+  assert.equal((await call('PATCH', `/groupes/PG/membres/${baby}`, { parents: ['m-jules', 'm-fan'] }, JULES)).status, 200);
+  assert.equal((await call('PATCH', '/groupes/PG/membres/m-fan', { admin: true, partner: 'm-guy' }, JULES)).status, 200);
+  assert.deepEqual(plRows("SELECT partner_id FROM partners WHERE member_id='m-guy'"), [{ partner_id: 'm-fan' }]);
+  assert.equal(plRows(`SELECT COUNT(*) n FROM guardians WHERE child_id='${baby}'`)[0].n, 2);
+  // Fanny, now a manager, can't take away the owner's role.
+  assert.equal((await call('PATCH', '/groupes/PG/membres/m-jules', { admin: false }, FAN)).status, 403);
+  assert.equal((await call('DELETE', '/groupes/PG/membres/m-jules', undefined, FAN)).status, 403);
+  // Families: rename one, add one with the baby.
+  const fams = v.families.map(fm => fm.id === 'f-tre' ? { ...fm, name: 'Tremblay-Gagnon' } : fm);
+  assert.equal((await call('PUT', '/groupes/PG/familles', { families: [...fams, { name: 'Bébés', members: [baby] }] }, JULES)).status, 200);
+  const after = (await call('GET', '/groupes/PG', undefined, JULES)).body;
+  assert.deepEqual(after.families.map(fm => fm.name), ['Tremblay-Gagnon', 'Gagnon', 'Bébés']);
+  assert.ok(after.members.some(m => m.name === 'Bébé'), 'the new member can take part in a pige');
+  // Back as they were, for the other tests.
+  await call('PATCH', '/groupes/PG/membres/m-fan', { admin: false, partner: null }, JULES);
+  await call('PUT', '/groupes/PG/familles', { families: v.families }, JULES);
+});
+
+test('renaming a member follows into the piges; removing someone who took part in a pige keeps them, inactive', async () => {
+  assert.equal((await call('PATCH', '/groupes/PG/membres/m-guy', { name: 'Guy C.' }, JULES)).status, 200);
+  const p = (await post('/groupes/PG/piges', { name: 'Avec Guy', members: ['m-guy', 'm-fan'] }, JULES)).body;
+  assert.ok((await get('/admin', { 'x-admin': p.admin })).body.people.some(x => x.name === 'Guy C.'));
+  assert.deepEqual((await call('DELETE', '/groupes/PG/membres/m-guy', undefined, JULES)).body, { kept: true });
+  assert.deepEqual(plRows("SELECT active FROM members WHERE id='m-guy'"), [{ active: 0 }]);
+  const tmp = (await call('POST', '/groupes/PG/membres', { name: 'De passage' }, JULES)).body.id;
+  assert.deepEqual((await call('DELETE', `/groupes/PG/membres/${tmp}`, undefined, JULES)).body, { kept: false });
+  assert.deepEqual(plRows(`SELECT id FROM members WHERE id='${tmp}'`), []);
+});
+
+test('creating a group from Pigeon: its owner manages it, it is ready for Potluck, and it is renamed here', async () => {
+  assert.equal((await call('POST', '/groupes', { name: 'Cousins', memberName: 'Fanny' })).status, 401);
+  const c = (await call('POST', '/groupes', { name: 'Cousins', memberName: 'Fanny' }, FAN)).body;
+  const mine = (await session(FAN)).groups.find(g => g.id === c.id);
+  assert.ok(mine && mine.admin);
+  assert.equal(plRows(`SELECT COUNT(*) n FROM categories WHERE group_id='${c.id}'`)[0].n, 7);
+  assert.equal((await call('PUT', `/groupes/${c.id}`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
+  assert.equal((await call('PUT', `/groupes/${c.id}`, { name: 'Pas à toi' }, JULES)).status, 403);
+  assert.equal((await call('GET', `/groupes/${c.id}/gestion`, undefined, FAN)).body.owner, c.member);
 });

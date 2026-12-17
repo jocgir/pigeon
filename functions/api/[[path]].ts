@@ -5,7 +5,7 @@
 //
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
 
-import { json, fail, HttpError } from '../../server/util.ts';
+import { json, fail, Refus } from '../../server/util.ts';
 import { createGroup, getAdmin, updateGroup, addPerson, updatePerson, removePerson, reinvite, deleteGroup } from '../../server/groups.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
@@ -13,6 +13,7 @@ import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
 import { sessionView } from '../../server/potluck.ts';
 import { groupView, createPige } from '../../server/groupes.ts';
+import { gestionView, newGroup, renameGroup, addMember, updateMember, removeMember, saveFamilies } from '../../server/gestion.ts';
 import type { Env, Body } from '../../server/types.ts';
 
 type Handler = (env: Env, req: Request, body: Body, params: Record<string, string>) => Promise<Response>;
@@ -43,6 +44,14 @@ on('GET', '/me', (env, req) => meView(env, req));
 on('GET', '/session', (env, req) => sessionView(env, req));
 on('GET', '/groupes/:gid', (env, req, b, { gid }) => groupView(env, req, gid));
 on('POST', '/groupes/:gid/piges', (env, req, b, { gid }) => createPige(env, req, gid, b));
+// Gérer un groupe (le même que dans Potluck, avec les règles communes de descaps-commun)
+on('POST', '/groupes', (env, req, b) => newGroup(env, req, b));
+on('GET', '/groupes/:gid/gestion', (env, req, b, { gid }) => gestionView(env, req, gid));
+on('PUT', '/groupes/:gid', (env, req, b, { gid }) => renameGroup(env, req, gid, b));
+on('POST', '/groupes/:gid/membres', (env, req, b, { gid }) => addMember(env, req, gid, b));
+on('PATCH', '/groupes/:gid/membres/:mid', (env, req, b, { gid, mid }) => updateMember(env, req, gid, mid, b));
+on('DELETE', '/groupes/:gid/membres/:mid', (env, req, b, { gid, mid }) => removeMember(env, req, gid, mid));
+on('PUT', '/groupes/:gid/familles', (env, req, b, { gid }) => saveFamilies(env, req, gid, b));
 on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
 on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));
@@ -74,7 +83,7 @@ export async function onRequest({ request, env, params }: EventContext<Env, 'pat
     }
     return json({ error: 'Introuvable' }, 404);
   } catch (e) {
-    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    if (e instanceof Refus) return json({ error: e.message }, e.status);
     console.error(e);
     return json({ error: 'Erreur du serveur' }, 500);
   }

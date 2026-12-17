@@ -10,10 +10,10 @@ export const rid = (n = 18): string => {
 export const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 });
-export class HttpError extends Error {
-  status: number;
-  constructor(status: number, msg: string) { super(msg); this.status = status; }
-}
+// Un refus du code commun des groupes (descaps-commun) est aussi un HttpError : le routeur les rend pareil.
+import { Refus } from '../commun/groupes/outils.ts';
+export { Refus };
+export class HttpError extends Refus {}
 export function fail(status: number, msg: string): never { throw new HttpError(status, msg); }
 export const clip = (s: unknown, n: number): string | null => (s == null ? null : String(s).trim().slice(0, n)) || null;
 export const parseOpts = (g: Pick<GroupRow, 'opts'>): Opts => { try { return JSON.parse(g.opts || '{}'); } catch { return {}; } };
