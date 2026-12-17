@@ -37,4 +37,4 @@ export async function avoidSet(env: Env, gid: string): Promise<AvoidSet> {
 }
 export const nextPos = async (env: Env, gid: string): Promise<number> =>
   ((await env.DB.prepare('SELECT COALESCE(MAX(pos),0)+1 p FROM people WHERE group_id=?').bind(gid).first<{ p: number }>()) as { p: number }).p;
-export const publicGroup = (g: GroupRow): PublicGroup => ({ id: g.id, name: g.name, date: g.date, budget: g.budget, message: g.message, edition: g.edition, drawn: !!g.drawn, opts: parseOpts(g) });
+export const publicGroup = (g: GroupRow): PublicGroup => ({ id: g.id, name: g.name, date: g.date, budget: g.budget, message: g.message, edition: g.edition, drawn: !!g.drawn, opts: parseOpts(g), potluck: !!g.pl_group });

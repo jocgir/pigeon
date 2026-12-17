@@ -97,6 +97,7 @@ export interface DeleteGroupBody {
 }
 export interface PersonBody {
   name?: unknown;
+  member?: unknown;        // pige d'un groupe : l'id du membre à ajouter
   spouse?: unknown;
   excl?: unknown;
   active?: unknown;

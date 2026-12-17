@@ -38,6 +38,19 @@ export async function viewHome(): Promise<void> {
   const s = session;
   // Connecté : on part de ses groupes.
   if (s?.email) { renderGroups(s); return; }
+  // Pas encore connecté, sur un Pigeon relié à Potluck : on se connecte, et c'est tout. Aucun lien à recevoir.
+  if (s?.enabled && s.login) {
+    document.title = 'Pigeon · la pige de cadeaux';
+    app.innerHTML = top('', `<div class="hero"><div>
+      <h1>La pige de cadeaux, sans casse-tête.</h1>
+      <p>Pigeon tire les noms en respectant vos règles, garde les secrets et aide chacun à trouver le bon cadeau. Vos groupes, vos familles et vos couples sont les mêmes que dans Potluck.</p>
+      <ul class="pts"><li>Conjoints exclus</li><li>Listes de souhaits</li><li>Messages anonymes</li><li>Plusieurs piges par groupe</li></ul>
+    </div><div class="art">${PIGEON}</div></div>`) + `<main class="wrap narrow"><div class="card center">
+      <h2>Connectez-vous</h2>
+      <p class="hint">Avec votre compte de famille, le même que dans Potluck. Si vous l'êtes déjà, il n'y a rien à faire : vos groupes et vos piges s'affichent.</p>
+      <a class="btn big mt" href="${esc(loginUrl(s))}">Me connecter</a></div></main>${FOOTER}`;
+    return;
+  }
   const gs = Object.entries(store.get().groups);
   const account = s?.enabled && s.login ? (s.email
     ? `<p class="hint">Connecté avec votre compte Potluck (${esc(s.email)}).</p>`

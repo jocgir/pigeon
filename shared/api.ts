@@ -23,6 +23,7 @@ export interface PublicGroup {
   edition: number;
   drawn: boolean;
   opts: Opts;
+  potluck: boolean;      // pige d'un groupe : on y entre en se connectant, sans lien
 }
 /** A link of a wish. suggested: found by someone else (an import), not yet confirmed by the list's owner. */
 export interface WishLink {
@@ -78,6 +79,7 @@ export interface AdminView {
   group: PublicGroup & { join_code: string; avoidCount: number; declared: number };
   people: AdminPerson[];
   note?: string | null; // après un ajout ou un retrait pendant la pige
+  candidates?: { id: string; name: string }[]; // pige d'un groupe : les membres qui n'y sont pas encore
 }
 export interface TokenResponse {
   token: string;

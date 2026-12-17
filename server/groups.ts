@@ -15,7 +15,12 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   // Pige manuelle : qui a indiqué sa pige, jamais qui il a pigé.
   const manual = isManual(g);
   const givers = manual ? new Set((await env.DB.prepare('SELECT giver FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).all<{ giver: string }>()).results.map(r => r.giver)) : null;
+  // Pige d'un groupe : on ajoute quelqu'un parmi les membres du groupe qui n'y sont pas encore.
+  const inPige = new Set(people.map(p => p.member_id).filter(Boolean));
+  const candidates = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM members WHERE group_id=? AND active=1 AND in_memory=0 ORDER BY name')
+    .bind(g.pl_group).all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results.filter(m => !inPige.has(m.id)) : undefined;
   return {
+    ...(candidates ? { candidates } : {}),
     group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.map(p => ({
       id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
@@ -69,9 +74,21 @@ export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise
 }
 export async function addPerson(env: Env, req: Request, b: PersonBody): Promise<Response> {
   const g = await groupByAdmin(env, req);
-  const name = clip(b.name, 60) || fail(400, 'Prénom manquant');
   const id = rid(9);
-  await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
+  if (g.pl_group) {
+    // Pige d'un groupe : un membre du groupe, qui y entrera en se connectant. Son conjoint, s'il participe, ne le pigera pas.
+    const m = env.PL && await env.PL.prepare('SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1')
+      .bind(String(b.member || ''), g.pl_group).first<{ id: string; name: string; partner: string | null }>() || fail(400, 'Choisissez un membre du groupe.');
+    if (await env.DB.prepare('SELECT 1 FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.id).first()) fail(409, `${m.name} participe déjà.`);
+    const partner = m.partner ? await env.DB.prepare('SELECT id FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.partner).first<{ id: string }>() : null;
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO people (id,group_id,name,member_id,spouse,pos) VALUES (?,?,?,?,?,?)').bind(id, g.id, m.name, m.id, partner?.id ?? null, await nextPos(env, g.id)),
+      ...(partner ? [env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(id, partner.id)] : [])
+    ]);
+  } else {
+    const name = clip(b.name, 60) || fail(400, 'Prénom manquant');
+    await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
+  }
   let note = null;
   if (g.drawn) note = await insertIntoDraw(env, g, id);
   return json({ ...(await adminView(env, g)), note });

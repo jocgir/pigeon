@@ -145,3 +145,20 @@ test('a manager creates a pige by ticking members: couples never draw each other
   assert.equal(w.people.find(p => !p.active).name, 'Jules');
 });
 
+
+test('a pige of a group has no links: adding someone means choosing a member of the group, with their couple', async () => {
+  const c = (await post('/groupes/PG/piges', { name: 'Sans liens', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
+  let v = (await get('/admin', { 'x-admin': c.admin })).body;
+  assert.equal(v.group.potluck, true);
+  assert.ok(v.people.every(p => !p.invite)); // nobody has an invitation link
+  assert.deepEqual(v.candidates.map(m => m.name), ['Kim', 'Luc']);
+  const add = async member => { const r = await fetch(BASE + '/api/admin/people', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin': c.admin }, body: JSON.stringify({ member }) }); return { status: r.status, body: await r.json() }; };
+  assert.equal((await add('m-ailleurs')).status, 400); // not a member of this group
+  assert.equal((await add('m-fan')).status, 409);      // already in
+  v = (await add('m-kim')).body;
+  const by = n => v.people.find(p => p.name === n);
+  assert.equal(by('Kim').spouse, by('Jules').id); assert.equal(by('Jules').spouse, by('Kim').id);
+  assert.deepEqual(v.candidates.map(m => m.name), ['Luc']);
+  // Kim has no account in this test; Fanny sees the pige by logging in, nothing else.
+  assert.ok((await session('pl_session=jeton-fan')).groups[0].piges.some(p => p.name === 'Sans liens' && p.me));
+});

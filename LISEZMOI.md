@@ -89,7 +89,7 @@ Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour u
 
 ## Une seule connexion avec Potluck (facultatif)
 
-Si votre famille utilise aussi [Potluck](https://github.com/jocgir/potluck), Pigeon peut lire ses comptes. Une personne connectée dans Potluck retrouve ses piges dans « Mes piges », sans lien à recevoir. Les gestionnaires du groupe Potluck gèrent les piges de ce groupe.
+Si votre famille utilise aussi [Potluck](https://github.com/jocgir/potluck), les deux apps partagent les comptes et les groupes. Une fois connecté, Pigeon s'ouvre sur « Mes groupes » : chaque groupe avec ses piges. Les gestionnaires d'un groupe créent une pige en cochant les membres qui y participent. Les couples du groupe ne se pigent pas, et on peut aussi séparer les familles. Il n'y a aucun lien à envoyer : chacun voit ses piges en se connectant.
 
 - `wrangler.toml` relie la base de Potluck (binding `PL`). Pigeon y lit les sessions, les comptes et les membres, sans jamais y écrire. `POTLUCK_URL` dit où se connecter.
 - Potluck doit avoir `COOKIE_DOMAIN` : son témoin de session vaut alors pour tout le domaine, et les deux apps doivent être sur ce domaine.

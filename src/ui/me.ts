@@ -74,14 +74,14 @@ function renderMe(welcome?: boolean): void {
 
    ${others.length ? `<section class="card"><h2>Les listes des autres</h2><p class="hint">Pour un cadeau hors pige ou un cadeau de groupe. Réservez une idée pour éviter les doublons ; son auteur ne le verra pas.</p>${others.map(l => `<details class="lst"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${l.wishes.length} idée${l.wishes.length > 1 ? 's' : ''}</span></summary>${wishList(l.wishes, l.name)}</details>`).join('')}</section>` : ''}
 
-   <section class="card"><h2>Sur un autre appareil</h2><p class="hint">Ce lien ouvre votre espace personnel. Gardez-le pour vous : il donne accès à votre pige.</p>
-    <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="Votre lien personnel"><button class="btn ghost" id="cpMe">Copier</button></div></section>
+   ${g.potluck ? '' : `<section class="card"><h2>Sur un autre appareil</h2><p class="hint">Ce lien ouvre votre espace personnel. Gardez-le pour vous : il donne accès à votre pige.</p>
+    <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="Votre lien personnel"><button class="btn ghost" id="cpMe">Copier</button></div></section>`}
   </main>${FOOTER}`;
 
   const T = auth();
   ($('#bReveal') as HTMLElement | null)?.addEventListener('click', () => { try { localStorage.setItem(revealedKey(m), '1'); } catch {} renderMe(); });
   ($('#okChange') as HTMLElement | null)?.addEventListener('click', async () => { await api('POST', '/me/seen-change', null, T).catch(() => {}); m.me.changed = false; renderMe(); });
-  $('#cpMe').onclick = () => copy(base() + '#me=' + meTok);
+  const cpMe = $('#cpMe') as HTMLElement | null; if (cpMe) cpMe.onclick = () => copy(base() + '#me=' + meTok);
   $$<HTMLFormElement>('form[data-to]', app).forEach(f => f.addEventListener('submit', async e => {
     e.preventDefault(); const i = $<HTMLInputElement>('input', f); if (!i.value.trim()) return;
     try { await api('POST', '/me/messages', { to: f.dataset.to, body: i.value }, T); await reload(); toast('Message envoyé'); } catch (err) { toast((err as Error).message, 4000); }

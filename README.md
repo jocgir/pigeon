@@ -89,7 +89,7 @@ Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
 
 ## One login with Potluck (optional)
 
-If your family also uses [Potluck](https://github.com/jocgir/potluck), Pigeon can read its accounts. Someone logged in to Potluck finds their exchanges under « Mes piges », with no link to receive. The managers of the Potluck group manage that group's exchanges.
+If your family also uses [Potluck](https://github.com/jocgir/potluck), the two apps share accounts and groups. Once logged in, Pigeon opens on « Mes groupes »: each group with its exchanges. A group's managers create an exchange by ticking the members who take part. The group's couples never draw each other, and families can be kept apart too. There is no link to send: everyone sees their exchanges by logging in.
 
 - `wrangler.toml` binds Potluck's database (`PL`). Pigeon reads its sessions, accounts and members there, and never writes to it. `POTLUCK_URL` says where to log in.
 - Potluck must set `COOKIE_DOMAIN`: its session cookie then covers the whole domain, and both apps must be on that domain.
