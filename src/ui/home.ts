@@ -21,7 +21,17 @@ export async function viewHome(): Promise<void> {
   document.title = 'Pigeon · la pige de cadeaux';
   if (!session) {
     session = await api<SessionView>('GET', '/session').catch(() => null);
-    if (session && !(session.login && sameDomain(session.login))) session = { ...session, enabled: false };
+    // Sur une autre adresse (pages.dev…), la connexion de Potluck ne vaut pas : on va à celle de Pigeon sur son domaine.
+    if (session?.enabled && session.login && !sameDomain(session.login) && session.site && new URL(session.site).origin !== location.origin) {
+      location.replace(session.site + '/' + location.hash); return;
+    }
+    if (!session) {
+      // Pigeon ne répond pas : surtout pas le formulaire de création, qui laisserait croire qu'il faut s'inscrire.
+      app.innerHTML = top('') + `<main class="wrap narrow"><div class="card center"><h2>Pigeon ne répond pas</h2>
+        <p class="hint">Vérifiez votre connexion Internet, puis réessayez.</p><button class="btn mt" id="retry">Réessayer</button></div></main>${FOOTER}`;
+      $('#retry').onclick = () => location.reload(); return;
+    }
+    if (!(session.login && sameDomain(session.login))) session = { ...session, enabled: false };
     const back = new URLSearchParams(location.search);
     if (back.has('pl')) history.replaceState(null, '', location.pathname + location.hash); // retour de Potluck sans session
     // Une seule vérification silencieuse par visite : déjà connecté dans Potluck ? On revient connecté, sans rien voir.

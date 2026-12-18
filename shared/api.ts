@@ -125,6 +125,7 @@ export interface SessionExchange {
 export interface SessionView {
   enabled: boolean;         // false : ce Pigeon n'est pas relié à Potluck
   login: string | null;     // où se connecter (Potluck)
+  site: string | null;      // l'adresse de Pigeon où la connexion de Potluck vaut
   email: string | null;     // null : personne n'est connecté
   exchanges: SessionExchange[];
   groups: MyGroup[];        // mes groupes Potluck et leurs piges

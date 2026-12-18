@@ -84,7 +84,7 @@ export async function lastSeenOf(env: Env, ids: (string | null)[]): Promise<Reco
 }
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
-  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, email: null, exchanges: [], groups: [] };
+  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, site: env.PIGEON_URL || null, email: null, exchanges: [], groups: [] };
   const acc = await plAccount(env, req);
   if (!acc) return json(out);
   out.email = acc.email;

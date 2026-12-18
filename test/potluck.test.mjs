@@ -61,7 +61,7 @@ test('setting up: an exchange of the Potluck group, its people linked to members
 });
 
 test('nobody logged in: Pigeon says where to log in', async () => {
-  assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', email: null, exchanges: [], groups: [] });
+  assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', site: 'https://pigeon.descaps.ca', email: null, exchanges: [], groups: [] });
   assert.equal((await session('pl_session=inconnu')).email, null);
   assert.equal((await session('pl_session=jeton-vieux')).email, null); // session de plus de 180 jours
 });

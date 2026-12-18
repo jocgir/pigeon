@@ -219,5 +219,9 @@ export async function onMeClick(e: MouseEvent): Promise<void> {
     $('#fWish').scrollIntoView({ behavior: 'smooth', block: 'center' }); ($('#wTitle') as HTMLElement | null)?.focus({ preventScroll: true }); return;
   }
   if (t.closest('[data-okw]')) { await api('PATCH', `/me/wishes/${wid}`, { confirm: true }, T).catch(err => toast(err.message)); await reload(); toast('Merci !'); return; }
-  if (t.closest('[data-delw]')) { await api('DELETE', `/me/wishes/${wid}`, null, T).catch(err => toast(err.message)); await reload(); return; }
+  if (t.closest('[data-delw]')) {
+    // Le ✕ est petit et voisin du ✏️ : au doigt, on le touche sans le vouloir. On demande avant d'effacer.
+    const w = M.mine.find(x => x.id === wid);
+    if (!confirm(`Supprimer « ${w?.title || 'cette idée'} » de votre liste ?`)) return;
+    await api('DELETE', `/me/wishes/${wid}`, null, T).catch(err => toast(err.message)); await reload(); return; }
 }

@@ -8,6 +8,7 @@ export interface Env {
   DB: D1Database;
   PL?: D1Database;        // la base de Potluck (comptes, sessions, groupes, membres), en lecture seulement
   POTLUCK_URL?: string;   // ex. https://potluck.descaps.ca : où se connecter
+  PIGEON_URL?: string;    // ex. https://pigeon.descaps.ca : l'adresse de Pigeon sur ce domaine
 }
 
 // ---------- D1 rows (one interface per table) ----------

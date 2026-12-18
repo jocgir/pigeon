@@ -158,3 +158,4 @@ details.lst[data-lst="pige"] summary{font:600 22px Fredoka}
 .fam .famName{flex:1;min-width:140px}
 .fam .checks{margin-top:8px}
 #newGroup summary{cursor:pointer}
+.wl .ib[data-delw]{margin-left:12px} /* loin du ✏️ : moins de suppressions par erreur */

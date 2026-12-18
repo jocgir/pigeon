@@ -12,7 +12,7 @@ migrations_dir = "migrations"
 migrations_table = "pigeon_migrations"
 
 # Facultatif : une seule connexion avec Potluck (https://github.com/jocgir/potluck).
-# Pigeon lit les comptes, sessions et membres de la base de Potluck, sans jamais y écrire.
+# Pigeon lit les comptes et sessions de la base de Potluck, et y gère les groupes (avec les règles communes).
 # Sans Potluck, supprimez ce bloc et POTLUCK_URL : Pigeon fonctionne avec ses liens personnels.
 [[d1_databases]]
 binding = "PL"
@@ -21,3 +21,5 @@ database_id = "remplacez-par-l-identifiant-de-la-base-potluck"
 
 [vars]
 POTLUCK_URL = "https://potluck.descaps.ca"
+# L'adresse de Pigeon sur le domaine de Potluck : ailleurs (pages.dev), on y est renvoyé pour se connecter.
+PIGEON_URL = "https://pigeon.descaps.ca"
