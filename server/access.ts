@@ -1,32 +1,33 @@
 // Who is calling (organizer link or personal link), and reading a group's people, draw and exclusions.
-//   X-Admin : jeton de l'organisateur (lien d'administration)
-//   X-Me    : jeton personnel d'un participant (créé à l'ouverture de son invitation)
+//   X-Admin: the organizer's token (organizer link)
+//   X-Me:    a participant's personal token (made when they open their invitation)
 import type { PublicGroup } from '../shared/api.ts';
 import type { DrawMap, AvoidSet } from '../shared/draw.ts';
 import { fail, parseOpts } from './util.ts';
+import type { MessageKey } from '../shared/i18n.ts';
 import type { Env, GroupRow, PersonRow, MeCtx } from './types.ts';
 
 export async function groupByAdmin(env: Env, req: Request): Promise<GroupRow> {
   const t = req.headers.get('x-admin');
-  if (!t) fail(401, 'Lien d\'organisateur manquant');
+  if (!t) fail(401, 'access.adminMissing');
   const g = await env.DB.prepare('SELECT * FROM groups WHERE admin=?').bind(t).first<GroupRow>();
-  if (!g) fail(404, 'Ce lien d\'organisateur n\'existe pas');
+  if (!g) fail(404, 'access.adminUnknown');
   return g;
 }
 export async function meByToken(env: Env, req: Request): Promise<MeCtx> {
   const t = req.headers.get('x-me');
-  if (!t) fail(401, 'Lien personnel manquant');
+  if (!t) fail(401, 'access.meMissing');
   const p = await env.DB.prepare('SELECT * FROM people WHERE token=?').bind(t).first<PersonRow>();
-  if (!p) fail(404, 'Ce lien personnel n\'est plus valide. Demandez un nouveau lien à l\'organisateur.');
+  if (!p) fail(404, 'access.meUnknown');
   const g = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(p.group_id).first<GroupRow>();
-  if (!g) fail(404, 'Ce groupe n\'existe plus');
+  if (!g) fail(404, 'access.exchangeGone');
   return { p, g };
 }
 export const peopleOf = async (env: Env, gid: string): Promise<PersonRow[]> =>
   (await env.DB.prepare('SELECT * FROM people WHERE group_id=? ORDER BY pos, rowid').bind(gid).all<PersonRow>()).results;
 /** A person of the group, or 404. */
-export const personOf = async (env: Env, g: GroupRow, id: string, msg = 'Participant introuvable'): Promise<PersonRow> =>
-  await env.DB.prepare('SELECT * FROM people WHERE id=? AND group_id=?').bind(id, g.id).first<PersonRow>() || fail(404, msg);
+export const personOf = async (env: Env, g: GroupRow, id: string, key: MessageKey = 'person.notFound'): Promise<PersonRow> =>
+  await env.DB.prepare('SELECT * FROM people WHERE id=? AND group_id=?').bind(id, g.id).first<PersonRow>() || fail(404, key);
 export async function drawMap(env: Env, g: GroupRow, edition = g.edition): Promise<DrawMap> {
   const r = await env.DB.prepare('SELECT giver, receiver FROM draws WHERE group_id=? AND edition=?').bind(g.id, edition).all<{ giver: string; receiver: string }>();
   return Object.fromEntries(r.results.map(d => [d.giver, d.receiver]));

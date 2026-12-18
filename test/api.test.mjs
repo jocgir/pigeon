@@ -27,9 +27,9 @@ after(() => {
   rmSync(DIR, { recursive: true, force: true });
 });
 
-// auth: { admin } or { me }, like the X-Admin and X-Me headers the browser sends.
-async function api(method, path, body, auth = {}) {
-  const headers = { 'content-type': 'application/json' };
+// auth: { admin } or { me }, like the X-Admin and X-Me headers the browser sends; extra: more headers (cookie…).
+async function api(method, path, body, auth = {}, extra = {}) {
+  const headers = { 'content-type': 'application/json', ...extra };
   if (auth.admin) headers['x-admin'] = auth.admin;
   if (auth.me) headers['x-me'] = auth.me;
   const r = await fetch(BASE + '/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -45,7 +45,7 @@ const claim = async name => {
 };
 
 test('creating a group makes the organizer and the invited people', async () => {
-  const d = await ok('POST', '/groups', { name: 'Famille Test', organizer: 'Alice', people: ['Bob', 'Carl', 'Dina', 'Bob'], date: '2026-12-24', budget: '40 $' });
+  const d = await ok('POST', '/exchanges', { name: 'Famille Test', organizer: 'Alice', people: ['Bob', 'Carl', 'Dina', 'Bob'], date: '2026-12-24', budget: '40 $' });
   G.admin = { admin: d.admin }; G.alice = { me: d.me }; G.id = d.id;
   const v = await ok('GET', '/admin', null, G.admin);
   assert.deepEqual(v.people.map(p => p.name), ['Alice', 'Bob', 'Carl', 'Dina'], 'duplicate names are dropped');
@@ -55,7 +55,7 @@ test('creating a group makes the organizer and the invited people', async () => 
 });
 
 test('a group needs a name, and the admin link must exist', async () => {
-  assert.equal((await api('POST', '/groups', { organizer: 'X' })).status, 400);
+  assert.equal((await api('POST', '/exchanges', { organizer: 'X' })).status, 400);
   assert.equal((await api('GET', '/admin', null, { admin: 'nope' })).status, 404);
   assert.equal((await api('GET', '/admin')).status, 401);
 });
@@ -84,7 +84,7 @@ test('wishes: the owner never sees who reserved', async () => {
   await ok('POST', '/me/wishes', { title: 'Des bas' }, G.bob);
   const mine = (await ok('GET', '/me', null, G.bob)).mine;
   assert.deepEqual(mine.map(w => w.title), ['Un livre', 'Des bas']);
-  assert.deepEqual(mine[0].links, [{ url: 'https://exemple.com/livre' }]); // « url » des anciennes pages : un seul lien
+  assert.deepEqual(mine[0].links, [{ url: 'https://exemple.com/livre' }]); // `url` from older pages: a single link
   assert.ok(!('reserved' in mine[0]));
   await ok('POST', `/wishes/${mine[0].id}/reserve`, null, G.carl);
   const carlSees = (await ok('GET', '/me', null, G.carl)).lists.find(l => l.name === 'Bob').wishes[0];
@@ -101,12 +101,12 @@ test('wishes: the owner never sees who reserved', async () => {
 test('wishes: several links (local shops first), a whole picture, and what was suggested', async () => {
   await ok('POST', '/me/wishes', { title: 'Tintin', links: 'leslibraires.ca/tintin\n javascript:alert(1)\nhttps://www.amazon.ca/tintin\nleslibraires.ca/tintin', image: 'https://exemple.com/tintin.jpg' }, G.bob);
   let w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
-  assert.deepEqual(w.links.map(l => l.url), ['https://leslibraires.ca/tintin', 'https://www.amazon.ca/tintin']); // dans l'ordre, sans doublon ni javascript:
+  assert.deepEqual(w.links.map(l => l.url), ['https://leslibraires.ca/tintin', 'https://www.amazon.ca/tintin']); // in order, without duplicates or javascript:
   assert.equal(w.image, 'https://exemple.com/tintin.jpg');
   await ok('POST', '/me/wishes', { title: 'Pas une image', image: 'data:text/html;base64,PGgxPg==' }, G.bob);
   assert.equal((await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Pas une image').image, null);
 
-  // Une idée importée : image gardée dans la base, lien et image « suggérés » jusqu'à ce que le propriétaire confirme.
+  // An imported idea: the picture kept in the database, a link and the picture « suggested » until the owner confirms.
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const links = JSON.stringify([{ url: 'https://www.renaud-bray.com/x' }, { url: 'https://www.amazon.ca/x', suggested: true }]);
   execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', DIR, '--command',
@@ -119,14 +119,14 @@ test('wishes: several links (local shops first), a whole picture, and what was s
   assert.equal(img.headers.get('content-type'), 'image/png');
   assert.equal(Buffer.from(await img.arrayBuffer()).toString('base64'), png);
   assert.equal((await fetch(BASE + '/api/wishes/inconnu/image')).status, 404);
-  // L'autre voit aussi l'image et le lien suggéré ; le propriétaire confirme : plus rien n'est « suggéré », l'image reste.
+  // The others see the picture and the suggested link too; the owner confirms: nothing is « suggested » anymore, the picture stays.
   const carlSees = (await ok('GET', '/me', null, G.carl)).lists.find(l => l.name === 'Bob').wishes.find(x => x.title === 'Tintin');
   assert.equal(carlSees.image, w.image);
   await ok('PATCH', `/me/wishes/${w.id}`, { confirm: true }, G.bob);
   w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
   assert.ok(!w.imageSuggested && w.links.every(l => !l.suggested));
   assert.match(w.image, /^\/api\/wishes\//);
-  // Modifier les liens sans toucher à l'image la garde ; image: null l'enlève.
+  // Changing the links without touching the picture keeps it; image: null removes it.
   await ok('PATCH', `/me/wishes/${w.id}`, { links: ['https://www.archambault.ca/x'] }, G.bob);
   w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
   assert.deepEqual(w.links, [{ url: 'https://www.archambault.ca/x' }]);
@@ -243,20 +243,38 @@ test('group settings and closed sign-ups', async () => {
 
 test('bad requests', async () => {
   assert.equal((await api('GET', '/nowhere')).status, 404);
-  const r = await fetch(BASE + '/api/groups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{oops' });
+  const r = await fetch(BASE + '/api/exchanges', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{oops' });
   assert.equal(r.status, 400);
 });
 
-test('budget: taxes included or not, and the rate of the region; « sans précision » clears it', async () => {
-  const c = await ok('POST', '/groups', { name: 'Taxes', organizer: 'Ana', people: ['Ben'], budget: '70 $', taxes: 'avant', taxRegion: 'QC' });
+test('errors come in the language of the lang cookie, else Accept-Language, else French, with their key', async () => {
+  const fr = await api('GET', '/admin', null, { admin: 'nope' });
+  assert.deepEqual(fr.body, { error: "Ce lien d'organisateur n'existe pas", code: 'access.adminUnknown' });
+  const en = await api('GET', '/admin', null, { admin: 'nope' }, { cookie: 'lang=en' });
+  assert.deepEqual(en.body, { error: 'This organizer link does not exist', code: 'access.adminUnknown' });
+  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en-CA,en;q=0.9' })).body.error, 'This organizer link does not exist');
+  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en', cookie: 'lang=fr' })).body.code, 'access.adminUnknown');
+  assert.equal((await api('GET', '/nowhere', null, {}, { cookie: 'lang=en' })).body.error, 'Not found');
+});
+
+test('the routes from before the code was in English still work', async () => {
+  const c = await ok('POST', '/groups', { name: 'Ancienne route', organizer: 'Ana', people: ['Ben'] }); // POST /groups with an organizer: an exchange
+  const A = { admin: c.admin };
+  assert.equal((await ok('GET', '/admin', null, A)).group.name, 'Ancienne route');
+  await ok('POST', '/admin/supprimer', { confirm: 'Ancienne route' }, A);
+  assert.equal((await api('GET', '/admin', null, A)).status, 404);
+});
+
+test('budget: taxes included or not, and the rate of the region; « not specified » clears it', async () => {
+  const c = await ok('POST', '/exchanges', { name: 'Taxes', organizer: 'Ana', people: ['Ben'], budget: '70 $', taxes: 'avant', taxRegion: 'QC' }); // the old French value still works
   const A = { admin: c.admin };
   let v = await ok('GET', '/admin', null, A);
-  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['avant', 'QC', 14.975]);
+  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['before', 'QC', 14.975]);
   const join = await ok('GET', '/join/' + v.group.join_code);
-  assert.deepEqual(join.rule, { taxes: 'avant', taxRate: 14.975, taxRegion: 'QC' });
-  v = await ok('PATCH', '/admin', { opts: { taxes: 'incluses', taxRegion: null, taxRate: 8.875 } }, A);
-  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['incluses', undefined, 8.875]);
-  v = await ok('PATCH', '/admin', { opts: { taxes: 'peut-être', taxRegion: 'ZZ', taxRate: 500 } }, A);
+  assert.deepEqual(join.rule, { taxes: 'before', taxRate: 14.975, taxRegion: 'QC' });
+  v = await ok('PATCH', '/admin', { opts: { taxes: 'included', taxRegion: null, taxRate: 8.875 } }, A);
+  assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['included', undefined, 8.875]);
+  v = await ok('PATCH', '/admin', { opts: { taxes: 'maybe', taxRegion: 'ZZ', taxRate: 500 } }, A);
   assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], [undefined, undefined, undefined]);
   v = await ok('PATCH', '/admin', { opts: { hideLists: true } }, A); // other settings leave the budget alone
   assert.equal(v.group.opts.hideLists, true);
@@ -265,13 +283,13 @@ test('budget: taxes included or not, and the rate of the region; « sans précis
 });
 
 test('deleting an exchange: its name typed again, then everything is gone', async () => {
-  const c = await ok('POST', '/groups', { name: 'À jeter', organizer: 'Ana', people: ['Ben', 'Cléo'] });
+  const c = await ok('POST', '/exchanges', { name: 'À jeter', organizer: 'Ana', people: ['Ben', 'Cléo'] });
   const A = { admin: c.admin };
   await ok('POST', '/me/wishes', { title: 'Un livre' }, { me: c.me });
-  assert.equal((await api('POST', '/admin/supprimer', { confirm: 'autre chose' }, A)).status, 400);
-  assert.equal((await api('POST', '/admin/supprimer', {}, A)).status, 400);
-  assert.equal((await api('POST', '/admin/supprimer', { confirm: 'À jeter' }, { me: c.me })).status, 401); // a participant cannot
-  await ok('POST', '/admin/supprimer', { confirm: '  à JETER ' }, A); // case and spaces aside
+  assert.equal((await api('POST', '/admin/delete', { confirm: 'autre chose' }, A)).status, 400);
+  assert.equal((await api('POST', '/admin/delete', {}, A)).status, 400);
+  assert.equal((await api('POST', '/admin/delete', { confirm: 'À jeter' }, { me: c.me })).status, 401); // a participant cannot
+  await ok('POST', '/admin/delete', { confirm: '  à JETER ' }, A); // case and spaces aside
   assert.equal((await api('GET', '/admin', null, A)).status, 404);
   assert.equal((await api('GET', '/me', null, { me: c.me })).status, 404);
   assert.equal((await ok('GET', '/admin', null, G.admin)).group.name.length > 0, true); // other exchanges untouched
@@ -279,7 +297,7 @@ test('deleting an exchange: its name typed again, then everything is gone', asyn
 
 
 test('before the organizer\'s date, one reserves only in the list of the person one drew', async () => {
-  const d = await ok('POST', '/groups', { name: 'Réserver plus tard', organizer: 'Ana', people: ['Ben', 'Cléo', 'Dan'] });
+  const d = await ok('POST', '/exchanges', { name: 'Réserver plus tard', organizer: 'Ana', people: ['Ben', 'Cléo', 'Dan'] });
   const A = { admin: d.admin }, v = await ok('GET', '/admin', null, A);
   const me = { Ana: { me: d.me } };
   for (const p of v.people.filter(p => p.invite)) me[p.name] = { me: (await ok('POST', '/claim', { invite: p.invite })).token };

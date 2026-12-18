@@ -1,22 +1,27 @@
 'use strict';
 // Entry point: reads the address's hash and draws the matching view.
-//   #groupe=… a Potluck group · #gerer=… managing it · #nouvelle=… a new pige in a group · #admin=… organizer · #invite=… personal invite · #join=… sign-up link · #me=… personal link · #g=… a group known here
+//   #group=… a Potluck group · #manage=… managing it · #new=… a new exchange in a group · #admin=… organizer
+//   #invite=… personal invite · #join=… sign-up link · #me=… personal link · #g=… an exchange known here
+// Links already sent keep working: the older French keys #groupe=, #gerer= and #nouvelle= are read too.
 import { app, store } from './dom.ts';
-import { setRouter } from './nav.ts';
+import { setRouter, redraw } from './nav.ts';
+import { setLang, tx } from './i18n.ts';
+import { isLang } from '../../shared/i18n.ts';
 import { viewHome } from './home.ts';
 import { viewAdmin } from './admin.ts';
 import { claim, viewJoin } from './join.ts';
 import { viewMe, onMeClick } from './me.ts';
-import { viewGroup } from './groupes.ts';
-import { viewManage } from './gerer.ts';
+import { viewGroup } from './groups.ts';
+import { viewManage } from './manage.ts';
 
 function route(): void {
   const h = new URLSearchParams(location.hash.slice(1));
-  const groupe = h.get('groupe'), nouvelle = h.get('nouvelle'), gerer = h.get('gerer');
-  if (gerer) { scrollTo(0, 0); viewManage(gerer); return; }
-  if (groupe) { viewGroup(groupe); return; }
-  if (nouvelle) { viewGroup(nouvelle, true); return; }
-  const admin = h.get('admin'), invite = h.get('invite'), join = h.get('join'), me = h.get('me'), gid = h.get('g');
+  const key = (k: string, old?: string): string | null => h.get(k) || (old ? h.get(old) : null);
+  const group = key('group', 'groupe'), fresh = key('new', 'nouvelle'), manage = key('manage', 'gerer');
+  if (manage) { scrollTo(0, 0); viewManage(manage); return; }
+  if (group) { viewGroup(group); return; }
+  if (fresh) { viewGroup(fresh, true); return; }
+  const admin = key('admin'), invite = key('invite'), join = key('join'), me = key('me'), gid = key('g');
   if (admin) { viewAdmin(admin); return; }
   if (invite) { claim(invite); return; }
   if (join) { viewJoin(join); return; }
@@ -31,4 +36,13 @@ function route(): void {
 setRouter(route);
 addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
+// The FR/EN switch of the top bar: the page is drawn again in the other language (the API answers in it too).
+app.addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLElement>('[data-lang]');
+  if (!b || !isLang(b.dataset.lang)) return;
+  setLang(b.dataset.lang);
+  document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
+  redraw();
+});
+document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
 route();

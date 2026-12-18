@@ -1,6 +1,7 @@
 // Wish lists: one's own list, and reserving an idea on someone else's (never shown to its owner).
 import { MAX_LINKS, type Wish, type WishLink } from '../shared/api.ts';
 import { now, rid, json, fail, clip, safeUrl, parseOpts } from './util.ts';
+import { dayMonth, pickLang } from '../shared/i18n.ts';
 import { othersLocked } from '../shared/budget.ts';
 import { meByToken, drawMap } from './access.ts';
 import type { Env, WishRow, WishBody, IdsBody } from './types.ts';
@@ -29,9 +30,9 @@ export function wishOut(w: WishRow, viewer: string, owner: string): Wish {
 }
 export async function addWish(env: Env, req: Request, b: WishBody): Promise<Response> {
   const { p } = await meByToken(env, req);
-  const title = clip(b.title, 140) || fail(400, 'Décrivez le cadeau');
+  const title = clip(b.title, 140) || fail(400, 'wish.titleRequired');
   const n = ((await env.DB.prepare('SELECT COUNT(*) n FROM wishes WHERE person=?').bind(p.id).first<{ n: number }>()) as { n: number }).n;
-  if (n >= MAX_WISHES) fail(400, `Votre liste est pleine (${MAX_WISHES} idées).`);
+  if (n >= MAX_WISHES) fail(400, 'wish.full', { max: MAX_WISHES });
   await env.DB.prepare('INSERT INTO wishes (id,person,title,links,image,price,note,pos,created) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(rid(9), p.id, title, JSON.stringify(linksOf(b)), safeUrl(b.image), clip(b.price, 30), clip(b.note, 400), n, now()).run();
   return json({ ok: true });
@@ -39,7 +40,7 @@ export async function addWish(env: Env, req: Request, b: WishBody): Promise<Resp
 /** Edits one of my wishes. Fields left out keep their value; links given by the owner are no longer « suggested ». */
 export async function updateWish(env: Env, req: Request, id: string, b: WishBody): Promise<Response> {
   const { p } = await meByToken(env, req);
-  const w = await env.DB.prepare('SELECT * FROM wishes WHERE id=? AND person=?').bind(id, p.id).first<WishRow>() || fail(404, 'Idée introuvable');
+  const w = await env.DB.prepare('SELECT * FROM wishes WHERE id=? AND person=?').bind(id, p.id).first<WishRow>() || fail(404, 'wish.notFound');
   const links = 'links' in b || 'url' in b ? linksOf(b) : b.confirm ? readLinks(w).map(l => ({ url: l.url })) : readLinks(w);
   const image = 'image' in b ? safeUrl(b.image) : w.image;
   const imageSuggested = 'image' in b || b.confirm ? 0 : w.image_suggested;
@@ -52,7 +53,7 @@ export async function updateWish(env: Env, req: Request, id: string, b: WishBody
 export async function wishImage(env: Env, id: string): Promise<Response> {
   const w = await env.DB.prepare('SELECT image FROM wishes WHERE id=?').bind(id).first<{ image: string | null }>();
   const m = w?.image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
-  if (!m) fail(404, 'Image introuvable');
+  if (!m) fail(404, 'wish.imageNotFound');
   const bytes = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
   return new Response(bytes, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
 }
@@ -67,18 +68,18 @@ export async function reorderWishes(env: Env, req: Request, b: IdsBody): Promise
   if (ids.length) await env.DB.batch(ids.map((id, i) => env.DB.prepare('UPDATE wishes SET pos=? WHERE id=? AND person=?').bind(i, id, p.id)));
   return json({ ok: true });
 }
-/** « Je m'en occupe » : reserves an idea, or gives it back. */
+/** « I'll get it »: reserves an idea, or gives it back. */
 export async function reserve(env: Env, req: Request, id: string): Promise<Response> {
   const { p, g } = await meByToken(env, req);
-  const w = await env.DB.prepare('SELECT w.*, pe.group_id gid FROM wishes w JOIN people pe ON pe.id=w.person WHERE w.id=?').bind(id).first<WishRow & { gid: string }>() || fail(404, 'Idée introuvable');
-  if (w.gid !== g.id) fail(404, 'Idée introuvable');
-  if (w.person === p.id) fail(400, 'C\'est votre propre liste !');
-  if (w.reserved_by && w.reserved_by !== p.id) fail(409, 'Quelqu\'un s\'en occupe déjà.');
-  // Avant la date choisie par l'organisateur, chacun ne réserve que dans la liste de sa personne pigée :
-  // personne ne prend les plus belles idées d'une liste avant celui qui l'a pigée. (Rendre une idée reste toujours possible.)
+  const w = await env.DB.prepare('SELECT w.*, pe.group_id gid FROM wishes w JOIN people pe ON pe.id=w.person WHERE w.id=?').bind(id).first<WishRow & { gid: string }>() || fail(404, 'wish.notFound');
+  if (w.gid !== g.id) fail(404, 'wish.notFound');
+  if (w.person === p.id) fail(400, 'wish.ownList');
+  if (w.reserved_by && w.reserved_by !== p.id) fail(409, 'wish.taken');
+  // Before the organizer's date, each person reserves only in the list of the person they drew: nobody takes
+  // the best ideas of a list before whoever drew it. (Giving an idea back is always possible.)
   const o = parseOpts(g);
   if (!w.reserved_by && othersLocked(o) && (await drawMap(env, g))[p.id] !== w.person)
-    fail(403, `Dans les listes des autres, on peut réserver à partir du ${new Date(o.reserveFrom + 'T12:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })}. D'ici là, chaque liste est réservée à la personne qui l'a pigée.`);
+    fail(403, 'wish.reserveLater', { date: dayMonth(pickLang(req), o.reserveFrom as string) });
   await env.DB.prepare('UPDATE wishes SET reserved_by=? WHERE id=?').bind(w.reserved_by ? null : p.id, id).run();
   return json({ ok: true });
 }

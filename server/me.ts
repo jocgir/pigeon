@@ -1,7 +1,7 @@
 // A participant's space: their draw, the lists, their personal exclusions and the anonymous messages.
 import type { MeView, Message, AvoidResponse } from '../shared/api.ts';
 import { maxAvoid } from '../shared/draw.ts';
-import { now, rid, json, fail, clip, parseOpts, marks } from './util.ts';
+import { now, rid, json, fail, clip, parseOpts, placeholders } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
@@ -15,8 +15,8 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const opts = parseOpts(g);
   const people = await peopleOf(env, g.id);
   const ids = people.map(x => x.id);
-  const wishes = ids.length ? (await env.DB.prepare(`SELECT * FROM wishes WHERE person IN (${marks(ids)}) ORDER BY pos, created`).bind(...ids).all<WishRow>()).results : [];
-  // Pige manuelle : chacun voit sa personne dès qu'il l'a indiquée, sans attendre les autres.
+  const wishes = ids.length ? (await env.DB.prepare(`SELECT * FROM wishes WHERE person IN (${placeholders(ids.length)}) ORDER BY pos, created`).bind(...ids).all<WishRow>()).results : [];
+  // Draw made elsewhere: each person sees whom they drew as soon as they declared it, without waiting for the others.
   const manual = isManual(g);
   const map = g.drawn || manual ? await drawMap(env, g) : {};
   const rec = map[p.id] || null;
@@ -40,7 +40,7 @@ export async function meView(env: Env, req: Request): Promise<Response> {
     hasSanta: !!santa
   } satisfies MeView);
 }
-/** « Compris » : the person saw that their recipient changed. */
+/** « Got it »: the person saw that their recipient changed. */
 export async function seenChange(env: Env, req: Request): Promise<Response> {
   const { p } = await meByToken(env, req);
   await env.DB.prepare('UPDATE people SET changed=NULL WHERE id=?').bind(p.id).run();
@@ -49,16 +49,16 @@ export async function seenChange(env: Env, req: Request): Promise<Response> {
 /** Personal exclusions: replaces the whole list. */
 export async function setAvoid(env: Env, req: Request, b: IdsBody): Promise<Response> {
   const { p, g } = await meByToken(env, req);
-  if (parseOpts(g).selfExcl === false) fail(403, 'L\'organisateur a désactivé les exclusions personnelles.');
-  if (g.drawn) fail(409, 'La pige est faite : vos exclusions sont verrouillées jusqu\'à la prochaine pige.');
+  if (parseOpts(g).selfExcl === false) fail(403, 'avoid.off');
+  if (g.drawn) fail(409, 'avoid.locked');
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))];
   const active = ((await env.DB.prepare('SELECT COUNT(*) n FROM people WHERE group_id=? AND active=1').bind(g.id).first<{ n: number }>()) as { n: number }).n;
   const max = maxAvoid(active);
-  if (ids.length > max) fail(400, `Vous pouvez exclure au plus ${max} personnes.`);
-  if (ids.includes(p.id)) fail(400, 'Vous ne pouvez pas vous exclure vous-même.');
+  if (ids.length > max) fail(400, 'avoid.tooMany', { max });
+  if (ids.includes(p.id)) fail(400, 'avoid.notYourself');
   if (ids.length) {
-    const ok = (await env.DB.prepare(`SELECT id FROM people WHERE group_id=? AND active=1 AND id IN (${marks(ids)})`).bind(g.id, ...ids).all()).results;
-    if (ok.length !== ids.length) fail(404, 'Participant introuvable');
+    const ok = (await env.DB.prepare(`SELECT id FROM people WHERE group_id=? AND active=1 AND id IN (${placeholders(ids.length)})`).bind(g.id, ...ids).all()).results;
+    if (ok.length !== ids.length) fail(404, 'person.notFound');
   }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM avoid WHERE person=?').bind(p.id),
@@ -69,13 +69,13 @@ export async function setAvoid(env: Env, req: Request, b: IdsBody): Promise<Resp
 /** An anonymous message, to the person one drew (to: 'recipient') or to one's secret Santa (to: 'santa'). */
 export async function sendMessage(env: Env, req: Request, b: MessageBody): Promise<Response> {
   const { p, g } = await meByToken(env, req);
-  if (!g.drawn && !isManual(g)) fail(400, 'La pige n\'est pas encore faite.');
-  const body = clip(b.body, 1000) || fail(400, 'Message vide');
+  if (!g.drawn && !isManual(g)) fail(400, 'message.notDrawn');
+  const body = clip(b.body, 1000) || fail(400, 'message.empty');
   const map = await drawMap(env, g);
   let giver: string | undefined, receiver: string | undefined, fromGiver: number;
   if (b.to === 'recipient') { giver = p.id; receiver = map[p.id]; fromGiver = 1; }
   else { giver = Object.keys(map).find(k => map[k] === p.id); receiver = p.id; fromGiver = 0; }
-  if (!giver || !receiver) fail(400, 'Personne à qui écrire');
+  if (!giver || !receiver) fail(400, 'message.nobody');
   await env.DB.prepare('INSERT INTO messages VALUES (?,?,?,?,?,?,?,?)').bind(rid(9), g.id, g.edition, giver, receiver, fromGiver, body, now()).run();
   return json({ ok: true });
 }

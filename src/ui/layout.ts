@@ -1,7 +1,8 @@
-// The page frame: the drawings, the top bar, the footer, and the error page.
+// The page frame: the drawings, the top bar (with the language switch), the footer, and the error page.
 import { app, esc } from './dom.ts';
+import { h, lang } from './i18n.ts';
 
-export const PIGEON = `<svg viewBox="0 0 260 220" role="img" aria-label="Un pigeon qui transporte un cadeau">
+export const pigeon = (): string => `<svg viewBox="0 0 260 220" role="img" aria-label="${h('layout.pigeonArt')}">
 <ellipse cx="130" cy="206" rx="80" ry="9" fill="#000" opacity=".12"/>
 <g><rect x="96" y="150" width="70" height="50" rx="7" fill="#f6b928"/><rect x="124" y="150" width="14" height="50" fill="#fff"/><rect x="92" y="140" width="78" height="16" rx="5" fill="#ffd25e"/><rect x="124" y="140" width="14" height="16" fill="#fff"/>
 <path d="M131 140c-12-22-34-14-22 0M131 140c12-22 34-14 22 0" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/></g>
@@ -17,9 +18,13 @@ export const PIGEON = `<svg viewBox="0 0 260 220" role="img" aria-label="Un pige
 <circle cx="40" cy="40" r="5" fill="#fff" opacity=".8"/><circle cx="222" cy="30" r="4" fill="#fff" opacity=".7"/><circle cx="214" cy="150" r="6" fill="#fff" opacity=".5"/><circle cx="26" cy="150" r="3" fill="#fff" opacity=".7"/>
 </svg>`;
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#fff" opacity=".16"/><rect x="14" y="30" width="36" height="22" rx="4" fill="#f6b928"/><rect x="29" y="30" width="6" height="22" fill="#fff"/><path d="M32 30c-6-10-16-6-10 0M32 30c6-10 16-6 10 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+/** The switch to the other language, named in that language (main.ts handles the click). */
+const langSwitch = (): string => lang() === 'fr'
+  ? '<button type="button" class="lang" data-lang="en" lang="en" title="Show Pigeon in English">EN</button>'
+  : '<button type="button" class="lang" data-lang="fr" lang="fr" title="Afficher Pigeon en français">FR</button>';
 /** The red top bar, with links or buttons on the right and, on the home page, the hero below it. */
-export const top = (inner = '', hero = ''): string => `<header class="top"><nav class="nav"><a class="brand" href="#">${LOGO}Pigeon</a>${inner}</nav>${hero}</header>`;
-export const FOOTER = '<footer>Pigeon · fait maison, sans publicité ni pistage.</footer>';
+export const top = (inner = '', hero = ''): string => `<header class="top"><nav class="nav"><a class="brand" href="#">${LOGO}Pigeon</a>${inner}${langSwitch()}</nav>${hero}</header>`;
+export const footer = (): string => `<footer>${h('layout.footer')}</footer>`;
 export function fatal(msg: string): void {
-  app.innerHTML = top() + `<main class="wrap narrow"><div class="card center"><div style="max-width:200px;margin:0 auto">${PIGEON}</div><h2>Oups</h2><p>${esc(msg)}</p><a class="btn mt" href="#">Retour à l'accueil</a></div></main>`;
+  app.innerHTML = top() + `<main class="wrap narrow"><div class="card center"><div style="max-width:200px;margin:0 auto">${pigeon()}</div><h2>${h('layout.oops')}</h2><p>${esc(msg)}</p><a class="btn mt" href="#">${h('layout.backHome')}</a></div></main>`;
 }

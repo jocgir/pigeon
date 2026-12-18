@@ -4,9 +4,9 @@ dist/
 .DS_Store
 .dev.vars
 public/app.js
-# Votre configuration de déploiement : partez de wrangler.example.toml
+# Your deployment configuration: start from wrangler.example.toml
 wrangler.toml
-# Données réelles (extraction Pikkado, images) : jamais dans git
+# Real data (Pikkado extraction, pictures): never in git
 export/
-# Outils locaux (aperçu dans l'app Claude)
+# Local tools (preview in the Claude app)
 .claude/
