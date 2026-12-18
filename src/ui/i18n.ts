@@ -26,5 +26,5 @@ function cookieDomain(): string {
 export function setLang(l: Lang): void {
   current = l;
   document.documentElement.lang = l;
-  document.cookie = `lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax${cookieDomain()}${location.protocol === 'https:' ? '; Secure' : ''}`;
+  document.cookie = `lang=${l}; Path=/; Max-Age=34560000; SameSite=Lax${cookieDomain()}${location.protocol === 'https:' ? '; Secure' : ''}`;
 }
