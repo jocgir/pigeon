@@ -8,10 +8,10 @@ import { go } from './nav.ts';
 import { h, tx } from './i18n.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 
-/** Logging in goes through Potluck, which comes back here; silent: just check, without a login page.
- *  TODO: once Potluck's English aliases are deployed, call /api/auth/share?return=…&silent=1 instead. */
+/** Logging in goes through Potluck, which comes back here (with ?pl=0 when nobody is logged in); silent: just check,
+ *  without a login page. Potluck adds `tried` itself when it looks on its other addresses. */
 const loginUrl = (s: SessionView, silent = false): string =>
-  `${s.login}/api/auth/partage?retour=${encodeURIComponent(location.origin + '/' + location.hash)}${silent ? '&silencieux=1' : ''}`;
+  `${s.login}/api/auth/share?return=${encodeURIComponent(location.origin + '/' + location.hash)}${silent ? '&silent=1' : ''}`;
 let session: SessionView | null = null;
 /** Potluck's cookie only reaches Pigeon on the same domain (e.g. both on descaps.ca): elsewhere (pages.dev, localhost) no login through it. */
 const sameDomain = (url: string): boolean => {
