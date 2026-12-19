@@ -1,5 +1,5 @@
 // One login with Potluck: Pigeon reads Potluck's session in its database (binding PL).
-// A throwaway local database for each; Potluck's is created from its real schema (commun/schema.sql).
+// A throwaway local database for each; Potluck's is created from its real schema (common/schema.sql).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const recent = new Date().toISOString(), old = new Date(Date.now() - 200 * 86400
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
   // The real database of the groups (Potluck's schema, shipped with the shared code), with a small group.
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'commun/schema.sql'], { stdio: 'pipe' });
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'common/schema.sql'], { stdio: 'pipe' });
   const C = `'${recent}'`;
   sql('PL', `INSERT INTO groups (id,name,created,created_by) VALUES ('PG','Famille',${C},'acc-jules'), ('AUTRE','Bureau',${C},NULL);
     INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});
@@ -198,7 +198,7 @@ test('the draw of a group exchange follows the couples and families of Potluck, 
   assert.equal((await patch(b.admin, { families: ['f-gag'] })).status, 409);
 });
 
-// ---------- managing the group from Pigeon: the same group, the same rules as in Potluck (descaps-commun) ----------
+// ---------- managing the group from Pigeon: the same group, the same rules as in Potluck (descaps-common) ----------
 const call = async (method, path, body, cookie) => {
   const r = await fetch(BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', cookie }, body: body && JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
@@ -267,4 +267,7 @@ test('the group routes from before the code was in English still work; refusals 
   assert.ok(p.admin);
   const en = await call('GET', '/groups/AUTRE', undefined, FAN + '; lang=en');
   assert.deepEqual([en.status, en.body.code, en.body.error], [403, 'group.notMember', 'You are not a member of this group.']);
+  // A refusal of the shared group code: its key, in the request language.
+  const shared = await call('PUT', '/groups/PG', { name: 'Pas à toi' }, FAN + '; lang=en');
+  assert.deepEqual([shared.status, shared.body.code, shared.body.error], [403, 'group.adminOnly', "Only the group's organizers can do this"]);
 });

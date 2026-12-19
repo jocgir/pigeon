@@ -7,7 +7,7 @@
 // Errors are { error, code }: `error` in the request's language (shared/i18n.ts), `code` the message key.
 
 import { json, fail, HttpError } from '../../server/util.ts';
-import { Refus } from '../../commun/groupes/outils.ts';
+import { Refusal } from '../../common/groups/utils.ts';
 import { pickLang, t } from '../../shared/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
@@ -95,9 +95,8 @@ export async function onRequest({ request, env, params }: EventContext<Env, 'pat
     fail(404, 'request.notFound');
   } catch (e) {
     if (e instanceof HttpError) return json({ error: t(lang, e.key, e.params), code: e.key } satisfies ErrorResponse, e.status);
-    // A refusal of the shared group code: its message is in French for now.
-    // TODO: with common/groups/ (descaps-common), return { error: e.text(lang), code: e.key }.
-    if (e instanceof Refus) return json({ error: e.message, code: 'group.refused' } satisfies ErrorResponse, e.status);
+    // A refusal of the shared group code: its own catalog, the same key in every app.
+    if (e instanceof Refusal) return json({ error: e.text(lang), code: e.key } satisfies ErrorResponse, e.status);
     console.error(e);
     return json({ error: t(lang, 'request.serverError'), code: 'request.serverError' } satisfies ErrorResponse, 500);
   }

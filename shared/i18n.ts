@@ -1,20 +1,18 @@
 // Languages: every sentence the server or the UI shows comes from a catalog (shared/locales/), by key.
 // French is the default and the fallback. The language is the `lang` cookie (fr or en, set for the whole domain,
 // so Pigeon and Potluck agree), else the best of fr/en in Accept-Language, else French.
-// TODO: once common/groups/ (descaps-common) replaces commun/, use its Lang, isLang and pickLang instead of these.
+// The language basics (Lang, isLang, pickLang) come from descaps.ca's shared code, so every app picks the same way.
+// Pigeon's own texts are in its catalogs; the shared code's refusals have theirs (common/groups/messages.ts).
 import { fr } from './locales/fr.ts';
 import { en } from './locales/en.ts';
+import { DEFAULT_LANG, isLang, type Lang } from '../common/groups/messages.ts';
 
-export type Lang = 'fr' | 'en';
-export const LANGS: readonly Lang[] = ['fr', 'en'];
-export const DEFAULT_LANG: Lang = 'fr';
+export { LANGS, DEFAULT_LANG, isLang, pickLang, type Lang } from '../common/groups/messages.ts';
 export type MessageKey = keyof typeof fr;
 export type Params = Record<string, string | number>;
 
 /** The catalogs: the French one defines the keys, the English one must have them all (tsc checks it). */
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { fr, en };
-
-export const isLang = (x: unknown): x is Lang => typeof x === 'string' && (LANGS as readonly string[]).includes(x);
 
 /** The text of a key, `{param}` replaced. Falls back to French, then to the key itself. */
 export function t(lang: Lang, key: MessageKey, params: Params = {}): string {
@@ -27,7 +25,7 @@ export function tn(lang: Lang, key: string, n: number, params: Params = {}): str
   return t(lang, `${key}.${one ? 'one' : 'other'}` as MessageKey, { n, ...params });
 }
 
-/** The `lang` cookie of a Cookie header, if it names a language. */
+/** The `lang` cookie of a Cookie header, if it names a language (the browser side of pickLang). */
 export function langOfCookie(cookie: string | null | undefined): Lang | null {
   const c = /(?:^|;\s*)lang=([^;]*)/.exec(cookie || '')?.[1]?.trim().toLowerCase();
   return isLang(c) ? c : null;
@@ -46,9 +44,6 @@ export function langOfAccept(header: string | readonly string[]): Lang | null {
   }
   return best;
 }
-/** The language of a request: the `lang` cookie, then Accept-Language, else French. */
-export const pickLang = (req: Request): Lang =>
-  langOfCookie(req.headers.get('cookie')) ?? langOfAccept(req.headers.get('accept-language') || '') ?? DEFAULT_LANG;
 
 // ---------- formatting ----------
 /** The locale for Intl: the Canadian variants (Pigeon's families are in Canada). */

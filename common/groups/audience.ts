@@ -1,6 +1,7 @@
-// Copie de descaps-commun (groupes/). Ne pas modifier ici : modifier descaps-commun, puis recopier.
-// Who is invited to a meal, and who was at a past one. Pure rules, shared by Potluck and every app that changes its groups
+// Copy of descaps-common (groups/). Do not edit here: change descaps-common, then copy again.
+// Who is invited to a meal, and who was at a past one. Pure rules, shared by Potluck and every app that changes its groups.
 // The stored format (events.audience) is unchanged: JSON of Audience, or NULL for the whole group.
+import { message, DEFAULT_LANG, type Lang } from './messages.ts';
 
 /** A meal's guest list: the whole group (`all`) or some families, plus or minus named people. */
 export interface Audience {
@@ -64,25 +65,25 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const isPast = (ev: EventLike, on: string = today()) => !!ev.date && ev.date < on;
 
 /** On the guest list: by the whole group, by family or by name, and not removed by name. */
-export function isInvited(ev: EventLike, memberId: string, fam: FamilyMap): boolean {
+export function isInvited(ev: EventLike, memberId: string, familiesOf: FamilyMap): boolean {
   const a = parseAud(ev.audience);
   if (!a) return true;
   if (a.remove.includes(memberId)) return false;
-  return a.all || a.add.includes(memberId) || (fam[memberId] || []).some(f => a.families.includes(f));
+  return a.all || a.add.includes(memberId) || (familiesOf[memberId] || []).some(f => a.families.includes(f));
 }
 
 /** Guest of an upcoming meal. A former member (not "in memory") can only be added by name. */
-export function isGuest(ev: EventLike, p: MemberLike, fam: FamilyMap): boolean {
-  if (p.active) return isInvited(ev, p.id, fam);
+export function isGuest(ev: EventLike, p: MemberLike, familiesOf: FamilyMap): boolean {
+  if (p.active) return isInvited(ev, p.id, familiesOf);
   const a = parseAud(ev.audience);
   return !p.in_memory && !!a && a.add.includes(p.id);
 }
 
 /** On a past meal's list: by name (even a former or in-memory member), or as an active member by family. */
-export function inPastList(ev: EventLike, p: MemberLike, fam: FamilyMap): boolean {
+export function inPastList(ev: EventLike, p: MemberLike, familiesOf: FamilyMap): boolean {
   const a = parseAud(ev.audience);
   if (a && a.add.includes(p.id)) return true;
-  return !!p.active && !p.in_memory && isInvited(ev, p.id, fam);
+  return !!p.active && !p.in_memory && isInvited(ev, p.id, familiesOf);
 }
 
 /** A past meal whose list still depends on today's families or group, and must be frozen before they change. */
@@ -91,13 +92,17 @@ export function dependsOnFamilies(ev: EventLike): boolean {
   return !a || a.all || a.families.length > 0;
 }
 
-const people = (n: number) => `${n} personne${n > 1 ? 's' : ''}`;
+const people = (n: number, lang: Lang) => message(n > 1 ? 'audience.people.other' : 'audience.people.one', { n }, lang);
 
-/** "Famille Gagnon", "Famille Tremblay + 2 personnes", "3 personnes"; null = the whole group. UI text, in French. */
-export function audienceText(a: Audience | null, families: FamilyName[]): string | null {
+/**
+ * A short label for a guest list: "Gagnon family", "Tremblay family + 2 people", "3 people"; null = the whole group.
+ * UI text, in the person's language (French by default).
+ */
+export function audienceText(a: Audience | null, families: FamilyName[], lang: Lang = DEFAULT_LANG): string | null {
   if (!a) return null;
-  if (!a.all && !a.families.length) return people(a.add.length);
-  const names = a.all ? ['Tout le groupe'] : a.families.map(id => families.find(f => f.id === id)?.name).filter(Boolean);
+  if (!a.all && !a.families.length) return people(a.add.length, lang);
+  const names = a.all ? [message('audience.wholeGroup', {}, lang)] : a.families.map(id => families.find(f => f.id === id)?.name).filter(Boolean);
   const plus = a.add.length, minus = a.remove.length;
-  return (names.join(' et ') || 'Quelques personnes') + (plus ? ` + ${people(plus)}` : '') + (minus ? ` (sauf ${minus})` : '');
+  return (names.join(message('audience.and', {}, lang)) || message('audience.somePeople', {}, lang))
+    + (plus ? ` + ${people(plus, lang)}` : '') + (minus ? message('audience.except', { n: minus }, lang) : '');
 }

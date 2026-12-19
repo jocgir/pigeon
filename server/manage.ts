@@ -1,9 +1,9 @@
 // Managing a group from Pigeon: its members, couples, parents, families, its name, and creating a group.
-// The groups are Potluck's (database PL) and the rules are descaps.ca's shared code (commun/groupes/), the same
+// The groups are Potluck's (database PL) and the rules are descaps.ca's shared code (common/groups/), the same
 // as in Potluck: a group is managed in either app, without going to the other.
-// TODO: once descaps-common is merged, replace commun/ with common/groups/ and pass pickLang(req) to its functions.
-import * as rules from '../commun/groupes/index.ts';
-import type { GroupView as ManagedGroup } from '../commun/groupes/index.ts';
+import * as rules from '../common/groups/index.ts';
+import type { GroupView as ManagedGroup } from '../common/groups/index.ts';
+import { pickLang } from '../shared/i18n.ts';
 import { json, fail } from './util.ts';
 import { needAccount } from './groups.ts';
 import { lastSeenOf } from './potluck.ts';
@@ -31,7 +31,7 @@ export async function manageView(env: Env, req: Request, gid: string): Promise<R
 /** POST /api/groups: a new group, owned by the logged-in account. */
 export async function newGroup(env: Env, req: Request, b: Body): Promise<Response> {
   const acc = await needAccount(env, req);
-  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }));
+  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }, pickLang(req)));
 }
 /** PUT /api/groups/:gid: renames the group. */
 export async function renameGroup(env: Env, req: Request, gid: string, b: Body): Promise<Response> {
