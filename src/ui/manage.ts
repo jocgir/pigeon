@@ -1,7 +1,7 @@
 // « Manage the group »: a group's members, their roles, couples and parents, and its families. These are
 // Potluck's groups, with the same rules (descaps-common): what is changed here shows in Potluck too.
 // And « Create a group », from « My groups ».
-import type { GroupView as ManagedGroup, GroupMemberView as Member } from '../../common/groups/types.ts';
+import type { GroupView as ManagedGroup, GroupMemberView as Member } from 'descaps-common';
 import { $, $$, val, esc, app, toast, av, lastSeen } from './dom.ts';
 import { api } from './api.ts';
 import { top, footer, fatal } from './layout.ts';

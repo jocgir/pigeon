@@ -1,8 +1,8 @@
 // Managing a group from Pigeon: its members, couples, parents, families, its name, and creating a group.
-// The groups are Potluck's (database PL) and the rules are descaps.ca's shared code (common/groups/), the same
+// The groups are Potluck's (database PL) and the rules are descaps.ca's shared code (descaps-common), the same
 // as in Potluck: a group is managed in either app, without going to the other.
-import * as rules from '../common/groups/index.ts';
-import type { GroupView as ManagedGroup } from '../common/groups/index.ts';
+import * as rules from 'descaps-common';
+import type { GroupView as ManagedGroup } from 'descaps-common';
 import { pickLang } from '../shared/i18n.ts';
 import { json, fail } from './util.ts';
 import { needAccount } from './groups.ts';

@@ -1,5 +1,5 @@
 // One login with Potluck: Pigeon reads Potluck's session in its database (binding PL).
-// A throwaway local database for each; Potluck's is created from its real schema (common/schema.sql).
+// A throwaway local database for each; Potluck's is created from its real schema (descaps-common's schema.sql).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const recent = new Date().toISOString(), old = new Date(Date.now() - 200 * 86400
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
   // The real database of the groups (Potluck's schema, shipped with the shared code), with a small group.
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'common/schema.sql'], { stdio: 'pipe' });
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'node_modules/descaps-common/schema.sql'], { stdio: 'pipe' });
   const C = `'${recent}'`;
   sql('PL', `INSERT INTO groups (id,name,created,created_by) VALUES ('PG','Famille',${C},'acc-jules'), ('AUTRE','Bureau',${C},NULL);
     INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});

@@ -2,12 +2,12 @@
 // French is the default and the fallback. The language is the `lang` cookie (fr or en, set for the whole domain,
 // so Pigeon and Potluck agree), else the best of fr/en in Accept-Language, else French.
 // The language basics (Lang, isLang, pickLang) come from descaps.ca's shared code, so every app picks the same way.
-// Pigeon's own texts are in its catalogs; the shared code's refusals have theirs (common/groups/messages.ts).
+// Pigeon's own texts are in its catalogs; the shared code's refusals have theirs (descaps-common).
 import { fr } from './locales/fr.ts';
 import { en } from './locales/en.ts';
-import { DEFAULT_LANG, isLang, type Lang } from '../common/groups/messages.ts';
+import { DEFAULT_LANG, isLang, type Lang } from 'descaps-common';
 
-export { LANGS, DEFAULT_LANG, isLang, pickLang, type Lang } from '../common/groups/messages.ts';
+export { LANGS, DEFAULT_LANG, isLang, pickLang, type Lang } from 'descaps-common';
 export type MessageKey = keyof typeof fr;
 export type Params = Record<string, string | number>;
 
