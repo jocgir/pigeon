@@ -5,7 +5,8 @@ import { $, val, esc, app, store, toast } from './dom.ts';
 import { api } from './api.ts';
 import { top, pigeon, footer } from './layout.ts';
 import { go } from './nav.ts';
-import { h, tx } from './i18n.ts';
+import { formatMoney } from 'descaps-common/i18n';
+import { h, tx, lang } from './lang.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 
 /** Logging in goes through Potluck, which comes back here (with ?pl=0 when nobody is logged in); silent: just check,
@@ -80,7 +81,7 @@ export async function viewHome(): Promise<void> {
       <p class="hint">${h('home.othersHint')}</p>
       <div class="cols" style="gap:12px">
         <div><label class="f" for="gDate">${h('common.exchangeDate')}</label><input type="date" id="gDate"></div>
-        <div><label class="f" for="gBudget">${h('common.budget')}</label><input type="text" id="gBudget" placeholder="${h('budget.placeholder40')}" maxlength="30"></div>
+        <div><label class="f" for="gBudget">${h('common.budget')}</label><input type="text" id="gBudget" placeholder="${esc(formatMoney(lang(), 40))}" maxlength="30"></div>
       </div>
       <div class="cols" style="gap:12px">
         <div><label class="f" for="gTaxes">${h('budget.label.taxes')}</label>${taxesSelect('gTaxes', undefined, 'budget.opt.choose')}</div>

@@ -266,7 +266,7 @@ test('the group routes from before the code was in English still work; refusals 
   const p = (await call('POST', '/groupes/PG/piges', { name: 'Vieille route', members: ['m-fan', 'm-jules'] }, JULES)).body;
   assert.ok(p.admin);
   const en = await call('GET', '/groups/AUTRE', undefined, FAN + '; lang=en');
-  assert.deepEqual([en.status, en.body.code, en.body.error], [403, 'group.notMember', 'You are not a member of this group.']);
+  assert.deepEqual([en.status, en.body.code, en.body.error], [403, 'group.notMember', 'You are not part of this group. Ask its organizer for an invitation.']);
   // A refusal of the shared group code: its key, in the request language.
   const shared = await call('PUT', '/groups/PG', { name: 'Pas à toi' }, FAN + '; lang=en');
   assert.deepEqual([shared.status, shared.body.code, shared.body.error], [403, 'group.adminOnly', "Only the group's organizers can do this"]);

@@ -1,11 +1,11 @@
 // The organizer's space: participants and their links, sign-up link, draw rules, details, next edition.
 import { REGIONS, budgetLines, cleanRule, type BudgetRule } from '../../shared/budget.ts';
-import { decimal } from '../../shared/i18n.ts';
+import { formatMoney, formatNumber } from 'descaps-common/i18n';
 import type { AdminView, AdminPerson } from '../../shared/api.ts';
 import { $, $$, val, esc, app, store, toast, base, av, copy, share, lastSeen } from './dom.ts';
 import { api, type Auth } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
-import { h, hn, tx, lang } from './i18n.ts';
+import { h, tx, lang } from './lang.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 
 /** The organizer's view, with the organizer link it was loaded with. */
@@ -53,7 +53,7 @@ function renderAdmin(note?: string | null): void {
     <p class="hint">${h(grp ? 'admin.peopleHint.group' : 'admin.peopleHint.links')}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
       <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ` <span class="tag">${h('admin.you')}</span>` : ''}${!p.active ? ` <span class="tag">${h('admin.notPlaying')}</span>` : ''}${grp ? ties(p) : ''}</span>
-       ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="${h('admin.lastLogin', { when: lastSeen(p.seen) })}"` : ''}>${p.seen ? h('common.seen', { when: lastSeen(p.seen) }) : h(grp ? 'admin.loggedIn' : 'admin.joined')}${p.wishes ? ' · ' + hn('admin.ideas', p.wishes) : ''}</span>` : `<span class="tag wait">${h(grp ? 'common.neverLoggedIn' : 'admin.linkNotOpened')}</span>`}
+       ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="${h('admin.lastLogin', { when: lastSeen(p.seen) })}"` : ''}>${p.seen ? h('common.seen', { when: lastSeen(p.seen) }) : h(grp ? 'admin.loggedIn' : 'admin.joined')}${p.wishes ? ' · ' + h('admin.ideas', { n: p.wishes }) : ''}</span>` : `<span class="tag wait">${h(grp ? 'common.neverLoggedIn' : 'admin.linkNotOpened')}</span>`}
        ${manual && p.active ? (p.declared ? `<span class="tag ok">${h('admin.declared')}</span>` : `<span class="tag wait">${h('admin.notDeclared')}</span>`) : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">${h('admin.sendLink')}</button>` : ''}
        <button class="ib" data-act="more" aria-label="${h('admin.settingsOf', { name: p.name })}" aria-expanded="false">⋯</button>
@@ -77,7 +77,7 @@ function renderAdmin(note?: string | null): void {
 
    ${grp ? '' : `<section class="card">
     <h2>${h('admin.joinLink')}</h2>
-    <p class="hint">${h('admin.joinHint', { closed: g.drawn ? tx('admin.joinHintClosed') : '' })}</p>
+    <p class="hint">${h('admin.joinHint', { drawn: g.drawn ? 'yes' : 'no' })}</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#join=' + g.join_code)}" aria-label="${h('admin.joinLink')}"><button class="btn ghost" id="cpJoin">${h('common.copy')}</button></div>
     <label class="chk mt" style="border:0;padding:6px 0 0"><input type="checkbox" id="oJoin" ${g.opts.openJoin !== false ? 'checked' : ''}><span>${h('admin.openJoin')}</span></label>
    </section>`}
@@ -91,7 +91,7 @@ function renderAdmin(note?: string | null): void {
       <p class="hint">${h('admin.familiesHint')}</p></fieldset>` : ''}
     <label class="chk"><input type="checkbox" data-opt="noMutual" ${g.opts.noMutual ? 'checked' : ''} ${lock}><span>${h('common.opt.noMutual')}<small>${h('admin.opt.noMutualHint')}</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="noRepeat" ${g.opts.noRepeat !== false ? 'checked' : ''} ${lock}><span>${h('admin.opt.noRepeat')}<small>${h('admin.opt.noRepeatHint')}</small></span></label>
-    <label class="chk"><input type="checkbox" data-opt="selfExcl" ${g.opts.selfExcl !== false ? 'checked' : ''} ${lock}><span>${h('admin.opt.selfExcl')}<small>${h('admin.opt.selfExclHint')}${g.opts.selfExcl !== false ? ' ' + (g.avoidCount ? hn('admin.avoidCount', g.avoidCount) : h('admin.avoidNone')) : ''}</small></span></label>
+    <label class="chk"><input type="checkbox" data-opt="selfExcl" ${g.opts.selfExcl !== false ? 'checked' : ''} ${lock}><span>${h('admin.opt.selfExcl')}<small>${h('admin.opt.selfExclHint')}${g.opts.selfExcl !== false ? ' ' + (g.avoidCount ? h('admin.avoidCount', { n: g.avoidCount }) : h('admin.avoidNone')) : ''}</small></span></label>
 `}
     <label class="chk"><input type="checkbox" data-opt="hideLists" ${g.opts.hideLists ? 'checked' : ''}><span>${h('admin.opt.hideLists')}<small>${h('admin.opt.hideListsHint')}</small></span></label>
     <p class="hint">${h('admin.settingsPrivate')}</p>
@@ -101,19 +101,19 @@ function renderAdmin(note?: string | null): void {
         : `${tag(g.declared ? 'ok' : 'wait', h('admin.declaredCount', { n: g.declared, total: act.length }))}${g.declared ? `<button class="btn ghost" id="bCancel">${h('admin.clearAnswers')}</button>` : ''}`)
       : g.drawn
       ? `${tag('ok', h('admin.drawn'))}<button class="btn ghost" id="bRedo">${h('admin.redo')}</button><button class="btn ghost" id="bCancel">${h('admin.cancel')}</button>`
-      : `<button class="btn big gold" id="bDraw" ${act.length < 3 ? 'disabled' : ''}>${h('admin.draw')}</button>${act.length < 3 ? `<span class="hint">${h('admin.needThree')}</span>` : joined < act.length ? `<span class="hint">${hn('admin.notJoined', act.length - joined)}</span>` : ''}`}</div>
+      : `<button class="btn big gold" id="bDraw" ${act.length < 3 ? 'disabled' : ''}>${h('admin.draw')}</button>${act.length < 3 ? `<span class="hint">${h('admin.needThree')}</span>` : joined < act.length ? `<span class="hint">${h('admin.notJoined', { n: act.length - joined })}</span>` : ''}`}</div>
     <p class="err" id="eDraw" role="alert"></p>
    </section>
 
    <form class="card" id="fSet">
     <h2>${h('admin.details')}</h2>
     <label class="f" for="sName">${h('admin.exchangeName')}</label><input type="text" id="sName" value="${esc(g.name)}" maxlength="80">
-    <div class="cols" style="gap:12px"><div><label class="f" for="sDate">${h('common.date')}</label><input type="date" id="sDate" value="${esc(g.date || '')}"></div><div><label class="f" for="sBudget">${h('common.budget')}</label><input type="text" id="sBudget" value="${esc(g.budget || '')}" placeholder="${h('budget.placeholder40')}" maxlength="30"></div></div>
+    <div class="cols" style="gap:12px"><div><label class="f" for="sDate">${h('common.date')}</label><input type="date" id="sDate" value="${esc(g.date || '')}"></div><div><label class="f" for="sBudget">${h('common.budget')}</label><input type="text" id="sBudget" value="${esc(g.budget || '')}" placeholder="${esc(formatMoney(lang(), 40))}" maxlength="30"></div></div>
     <div class="cols" style="gap:12px">
      <div><label class="f" for="sTaxes">${h('budget.label.taxes')}</label>${taxesSelect('sTaxes', g.opts.taxes, 'budget.opt.none', true)}</div>
      <div><label class="f" for="sRegion">${h('budget.label.region')}</label>${regionSelect('sRegion', g.opts.taxRegion, 'budget.opt.otherRate')}</div>
     </div>
-    <div id="sRateRow" ${g.opts.taxRegion ? 'hidden' : ''}><label class="f" for="sRate">${h('budget.label.rate')}</label><input type="text" id="sRate" inputmode="decimal" maxlength="6" placeholder="${h('budget.ratePlaceholder')}" value="${g.opts.taxRegion || !g.opts.taxRate ? '' : esc(decimal(lang(), g.opts.taxRate))}"></div>
+    <div id="sRateRow" ${g.opts.taxRegion ? 'hidden' : ''}><label class="f" for="sRate">${h('budget.label.rate')}</label><input type="text" id="sRate" inputmode="decimal" maxlength="6" placeholder="${h('budget.ratePlaceholder', { rate: formatNumber(lang(), 8.875) })}" value="${g.opts.taxRegion || !g.opts.taxRate ? '' : esc(formatNumber(lang(), g.opts.taxRate, { maximumFractionDigits: 3, useGrouping: false }))}"></div>
     <p class="hint" id="sBudgetHint"></p>
     <label class="f" for="sReserve">${h('common.reserveFrom')}</label><input type="date" id="sReserve" value="${esc(g.opts.reserveFrom || '')}">
     <p class="hint">${h('common.reserveFromHint')}</p>
@@ -187,8 +187,8 @@ function renderAdmin(note?: string | null): void {
   };
   const preview = () => {
     $('#sRateRow').hidden = !!val('#sRegion');
-    const b = budgetLines(val('#sBudget'), cleanRule(budgetRule()), lang());
-    $('#sBudgetHint').textContent = b ? tx('budget.preview', { main: b.main, guide: b.guide ? ' ' + b.guide : '' }) : '';
+    const b = budgetLines(val('#sBudget'), cleanRule(budgetRule()), lang(), tx);
+    $('#sBudgetHint').textContent = b ? tx('budget.preview', { main: b.main, guide: b.guide }).trim() : '';
   };
   ['#sBudget', '#sTaxes', '#sRegion', '#sRate'].forEach(s => $(s).addEventListener('input', preview));
   preview();

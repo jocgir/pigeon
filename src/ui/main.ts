@@ -1,12 +1,11 @@
-'use strict';
 // Entry point: reads the address's hash and draws the matching view.
 //   #group=… a Potluck group · #manage=… managing it · #new=… a new exchange in a group · #admin=… organizer
 //   #invite=… personal invite · #join=… sign-up link · #me=… personal link · #g=… an exchange known here
 // Links already sent keep working: the older French keys #groupe=, #gerer= and #nouvelle= are read too.
 import { app, store } from './dom.ts';
 import { setRouter, redraw } from './nav.ts';
-import { setLang, tx } from './i18n.ts';
-import { isLang } from '../../shared/i18n.ts';
+import { isLang } from 'descaps-common/i18n';
+import { lang, setLang, useLang, tx } from './lang.ts';
 import { viewHome } from './home.ts';
 import { viewAdmin } from './admin.ts';
 import { claim, viewJoin } from './join.ts';
@@ -36,13 +35,15 @@ function route(): void {
 setRouter(route);
 addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
-// The FR/EN switch of the top bar: the page is drawn again in the other language (the API answers in it too).
-app.addEventListener('click', e => {
-  const b = (e.target as Element).closest<HTMLElement>('[data-lang]');
-  if (!b || !isLang(b.dataset.lang)) return;
-  setLang(b.dataset.lang);
-  document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
+const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
+// The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
+app.addEventListener('change', async e => {
+  const menu = (e.target as Element).closest<HTMLSelectElement>('select[data-lang]');
+  if (!menu || !isLang(menu.value)) return;
+  await setLang(menu.value);
+  describe();
   redraw();
 });
-document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
+await useLang(lang());
+describe();
 route();

@@ -1,7 +1,7 @@
 // Wish lists: one's own list, and reserving an idea on someone else's (never shown to its owner).
 import { MAX_LINKS, type Wish, type WishLink } from '../shared/api.ts';
 import { now, rid, json, fail, clip, safeUrl, parseOpts } from './util.ts';
-import { dayMonth, pickLang } from '../shared/i18n.ts';
+import { formatDate, pickLang } from 'descaps-common';
 import { othersLocked } from '../shared/budget.ts';
 import { meByToken, drawMap } from './access.ts';
 import type { Env, WishRow, WishBody, IdsBody } from './types.ts';
@@ -79,7 +79,7 @@ export async function reserve(env: Env, req: Request, id: string): Promise<Respo
   // the best ideas of a list before whoever drew it. (Giving an idea back is always possible.)
   const o = parseOpts(g);
   if (!w.reserved_by && othersLocked(o) && (await drawMap(env, g))[p.id] !== w.person)
-    fail(403, 'wish.reserveLater', { date: dayMonth(pickLang(req), o.reserveFrom as string) });
+    fail(403, 'wish.reserveLater', { date: formatDate(pickLang(req), o.reserveFrom as string, { day: 'numeric', month: 'long' }) });
   await env.DB.prepare('UPDATE wishes SET reserved_by=? WHERE id=?').bind(w.reserved_by ? null : p.id, id).run();
   return json({ ok: true });
 }

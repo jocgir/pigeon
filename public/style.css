@@ -160,5 +160,6 @@ details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
 #newGroup summary{cursor:pointer}
 .wl .ib[data-delw]{margin-left:12px} /* away from the ✏️: fewer deletions by mistake */
 /* The language switch, in the top bar */
-.nav .lang{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:99px;padding:4px 10px;font-weight:800;font-size:13px;letter-spacing:.04em}
+.nav .lang{width:auto;min-height:0;flex:none;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:99px;padding:4px 10px;font-weight:800;font-size:13px;letter-spacing:.04em}
 .nav .lang:hover{background:rgba(255,255,255,.14)}
+.nav .lang option{color:#222;background:#fff}

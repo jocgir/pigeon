@@ -1,7 +1,7 @@
 // Calls to the API. auth: the organizer link ({ admin }) or a personal link ({ me }), sent as X-Admin / X-Me.
 // Response types are in shared/api.ts. The server answers in the language of the `lang` cookie, which the browser sends.
 import type { ErrorResponse, Ok } from '../../shared/api.ts';
-import { tx } from './i18n.ts';
+import { tx } from './lang.ts';
 
 export interface Auth {
   admin?: string;

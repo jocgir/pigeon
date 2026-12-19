@@ -54,7 +54,7 @@ export interface Message {
 export interface Ok {
   ok: true;
 }
-/** An error: the message in the request's language, and its key (shared/locales/). */
+/** An error: the message in the request's language, and its key (locales/server/, or descaps-common for the group rules). */
 export interface ErrorResponse {
   error: string;
   code?: string;

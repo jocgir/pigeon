@@ -2,7 +2,8 @@
 // (The D1 table of exchanges is called `groups`: a Potluck group is something else, see groups.ts.)
 import { cleanRule } from '../shared/budget.ts';
 import type { AdminView, CreateExchangeResponse, Opts } from '../shared/api.ts';
-import { t, pickLang } from '../shared/i18n.ts';
+import { pickLang } from 'descaps-common';
+import { t } from './i18n.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';

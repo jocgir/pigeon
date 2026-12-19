@@ -15,7 +15,7 @@ import { groupByAdmin, meByToken, peopleOf, personOf, drawMap, avoidSet } from '
 import { adminView } from './organizer.ts';
 import { withTies } from './potluck.ts';
 import type { Env, GroupRow, ReceiverBody } from './types.ts';
-import type { MessageKey, Params } from '../shared/i18n.ts';
+import type { MessageKey, Params } from './i18n.ts';
 
 /** A note for the organizer about the draw, translated by the caller. */
 export type Note = { key: MessageKey; params?: Params };

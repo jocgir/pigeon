@@ -1,7 +1,7 @@
 // Small helpers: responses, errors, ids and validation.
 import type { Opts } from '../shared/api.ts';
 import { taxesOf } from '../shared/budget.ts';
-import type { MessageKey, Params } from '../shared/i18n.ts';
+import type { MessageKey, Params } from './i18n.ts';
 import type { GroupRow } from './types.ts';
 
 export const now = (): string => new Date().toISOString();

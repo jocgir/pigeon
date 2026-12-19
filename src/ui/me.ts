@@ -1,11 +1,11 @@
 // A participant's space: who they drew, the lists, their own list, exclusions and anonymous messages.
 import { budgetLines, budgetShort, othersLocked } from '../../shared/budget.ts';
-import { dayMonth } from '../../shared/i18n.ts';
 import type { MeView, Message, PublicGroup, AvoidResponse } from '../../shared/api.ts';
-import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, when } from './dom.ts';
+import { $, $$, val, esc, app, store, toast, base, av, copy, fmtDate, daysTo, when, dayMonth } from './dom.ts';
 import { api, type Auth } from './api.ts';
 import { top, pigeon, footer, fatal } from './layout.ts';
-import { h, hn, tx, txn, lang } from './i18n.ts';
+import { formatList, formatMoney } from 'descaps-common/i18n';
+import { h, tx, lang } from './lang.ts';
 import { wishList, mineList } from './wishes.ts';
 import { sortable } from './sortable.ts';
 import { MAX_LINKS, type Wish } from '../../shared/api.ts';
@@ -46,7 +46,7 @@ function renderMe(welcome?: boolean): void {
   // « Each person only sees the list of the person they drew »: the server only sends that one; showing it under its name would give it away.
   const others = g.opts.hideLists ? [] : m.lists;
   // Before the organizer's date, one reserves only in the list of the person one drew (above, under a neutral title).
-  const locked = othersLocked(g.opts) ? dayMonth(lang(), g.opts.reserveFrom as string) : '';
+  const locked = othersLocked(g.opts) ? dayMonth(g.opts.reserveFrom as string) : '';
   const saved = store.get().groups[g.id] || {};
   const drawnBy = tx('me.yourRecipient');
   app.innerHTML = top(saved.admin ? `<a class="btn sm gold" href="#admin=${esc(saved.admin)}">${h('groups.organize')}</a>` : '') + `
@@ -69,7 +69,7 @@ function renderMe(welcome?: boolean): void {
    ${budgetNote(g)}
    ${g.message ? `<div class="note"><b>${h('common.organizerNote')}</b><br>${esc(g.message).replace(/\n/g, '<br>')}</div>` : ''}
 
-   ${rec && seen ? `<section class="card"><details class="lst" data-lst="drawn"><summary>${h('me.recipientIdeas')}<span class="tag">${hn('me.ideas', recList?.wishes.length || 0)}</span></summary>${wishList(recList?.wishes || [], drawnBy)}</details></section>` : ''}
+   ${rec && seen ? `<section class="card"><details class="lst" data-lst="drawn"><summary>${h('me.recipientIdeas')}<span class="tag">${h('me.ideas', { n: recList?.wishes.length || 0 })}</span></summary>${wishList(recList?.wishes || [], drawnBy)}</details></section>` : ''}
 
    ${drawn && rec && seen ? `<section class="card"><h2>${h('me.writeRecipient')}</h2><p class="hint">${h('me.writeRecipientHint')}</p>${chat(m.toRecipient, true, drawnBy)}<form class="row" data-to="recipient"><input type="text" maxlength="1000" placeholder="${h('me.yourMessage')}" style="flex:1" aria-label="${h('me.toRecipientLabel')}"><button class="btn">${h('me.send')}</button></form></section>` : ''}
    ${drawn && m.hasSanta ? `<section class="card"><h2>${h('me.santa')}</h2><p class="hint">${h('me.santaHint')}</p>${chat(m.fromSanta, false)}<form class="row" data-to="santa"><input type="text" maxlength="1000" placeholder="${h('me.writeSanta')}" style="flex:1" aria-label="${h('me.toSantaLabel')}"><button class="btn">${h('me.send')}</button></form></section>` : ''}
@@ -80,7 +80,7 @@ function renderMe(welcome?: boolean): void {
      ${editing ? `<h3>${h('me.editing', { title: editing.title })}</h3>` : ''}
      <label class="f" for="wTitle">${h('me.idea')}</label><input type="text" id="wTitle" maxlength="140" placeholder="${h('me.ideaPlaceholder')}" required value="${esc(editing?.title || '')}">
      <label class="f" for="wLinks">${h('me.links', { max: MAX_LINKS })}</label><textarea id="wLinks" rows="2" style="min-height:60px" placeholder="${h('me.linksPlaceholder')}">${esc((editing?.links || []).map(l => l.url).join('\n'))}</textarea>
-     <div class="cols" style="gap:12px"><div><label class="f" for="wImage">${h('me.image')}</label><input type="text" id="wImage" maxlength="600" placeholder="${editing?.image && !imageField(editing) ? h('me.imageImported') : 'https://…/image.jpg'}" inputmode="url" value="${esc(editing ? imageField(editing) : '')}"></div><div><label class="f" for="wPrice">${h('me.price')}</label><input type="text" id="wPrice" maxlength="30" placeholder="${h('me.pricePlaceholder')}" value="${esc(editing?.price || '')}"></div></div>
+     <div class="cols" style="gap:12px"><div><label class="f" for="wImage">${h('me.image')}</label><input type="text" id="wImage" maxlength="600" placeholder="${editing?.image && !imageField(editing) ? h('me.imageImported') : 'https://…/image.jpg'}" inputmode="url" value="${esc(editing ? imageField(editing) : '')}"></div><div><label class="f" for="wPrice">${h('me.price')}</label><input type="text" id="wPrice" maxlength="30" placeholder="${esc(formatMoney(lang(), 25))}" value="${esc(editing?.price || '')}"></div></div>
      ${editing?.image ? `<label class="chk" style="border:0;padding:8px 0 0"><input type="checkbox" id="wNoImage"><span>${h('me.removeImage')}</span></label>` : ''}
      <label class="f" for="wNote">${h('me.details')}</label><input type="text" id="wNote" maxlength="400" placeholder="${h('me.detailsPlaceholder')}" value="${esc(editing?.note || '')}">
      <div class="row mt"><button class="btn">${h(editing ? 'common.save' : 'me.addToList')}</button>${editing ? `<button type="button" class="btn ghost" id="wCancel">${h('common.cancel')}</button>` : ''}</div>
@@ -89,7 +89,7 @@ function renderMe(welcome?: boolean): void {
 
    ${avoidCard(m)}
 
-   ${others.length ? `<section class="card"><h2>${h('me.allLists')}</h2><p class="hint">${h('me.allListsHint')}${locked ? ' ' + h('me.allListsLocked', { date: locked }) : ''}</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${hn('me.ideas', l.wishes.length)}</span></summary>${wishList(l.wishes, l.name, locked)}</details>`).join('')}</section>` : ''}
+   ${others.length ? `<section class="card"><h2>${h('me.allLists')}</h2><p class="hint">${h('me.allListsHint')}${locked ? ' ' + h('me.allListsLocked', { date: locked }) : ''}</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${h('me.ideas', { n: l.wishes.length })}</span></summary>${wishList(l.wishes, l.name, locked)}</details>`).join('')}</section>` : ''}
 
    ${g.potluck ? '' : `<section class="card"><h2>${h('me.otherDevice')}</h2><p class="hint">${h('me.otherDeviceHint')}</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="${h('me.personalLink')}"><button class="btn ghost" id="cpMe">${h('common.copy')}</button></div></section>`}
@@ -174,11 +174,11 @@ function avoidCard(m: MeView): string {
   if (g.opts.selfExcl === false || g.opts.manualDraw || !m.me.active) return '';
   const cand = m.people.filter(p => p.id !== m.me.id);
   if (!cand.length) return '';
-  const names = m.me.avoid.map(id => cand.find(p => p.id === id)?.name || '?').join(', ');
+  const names = m.me.avoid.map(id => cand.find(p => p.id === id)?.name || '?');
   return `<section class="card" id="avoid"><h2>${h('me.avoidTitle')}</h2>
    <p class="hint">${h('me.avoidHint')}${g.drawn ? '' : ' ' + h('me.avoidLocksHint')}</p>
    ${g.drawn ? '' : `<div class="note mt">${h('me.avoidModeration')}</div>`}
-   ${g.drawn ? `<p class="note mt">${m.me.avoid.length ? h('me.avoidKept', { names }) : h('me.avoidNone')}</p>`
+   ${g.drawn ? `<p class="note mt">${m.me.avoid.length ? h('me.avoidKept', { names: formatList(lang(), names) }) : h('me.avoidNone')}</p>`
     : `<form id="fAvoid" class="mt">${cand.map(p => `<label class="chk"><input type="checkbox" value="${esc(p.id)}"><span>${esc(p.name)}</span></label>`).join('')}</form><p class="hint" id="avoidCount" aria-live="polite"></p>`}
   </section>`;
 }
@@ -189,16 +189,16 @@ function renderAvoid(m: MeView): void {
   const el = $('#avoidCount') as HTMLElement | null; if (!el) return;
   el.className = n > 2 ? 'banner mt' : 'hint';
   el.textContent = n > 2 ? tx('me.avoidMany', { n, total: boxes.length })
-    : n ? txn('me.avoidCount', n) + (n >= m.me.maxAvoid ? ' ' + tx('me.avoidIsMax') : '') : tx('me.avoidZero', { max: m.me.maxAvoid });
+    : n ? tx('me.avoidCount', { n }) + (n >= m.me.maxAvoid ? ' ' + tx('me.avoidIsMax') : '') : tx('me.avoidZero', { max: m.me.maxAvoid });
 }
 /** The budget, always in sight: what it includes, and the other amount as a guide. */
 function budgetNote(g: PublicGroup): string {
-  const b = budgetLines(g.budget, g.opts, lang());
+  const b = budgetLines(g.budget, g.opts, lang(), tx);
   return b ? `<div class="note"><b>${h('me.budget', { budget: b.main })}</b>${b.guide ? `<br>${esc(b.guide)}` : ''}</div>` : '';
 }
 /** Budget and countdown, under the name drawn. */
 function facts(g: PublicGroup, d: number | null): string {
-  const f: string[] = []; if (g.budget) f.push(h('common.budgetOf', { budget: budgetShort(g.budget, g.opts, lang()) }));
+  const f: string[] = []; if (g.budget) f.push(h('common.budgetOf', { budget: budgetShort(g.budget, g.opts, lang(), tx) }));
   if (g.date && d !== null) f.push(d > 1 ? h('me.inDays', { n: d, date: fmtDate(g.date) }) : d === 1 ? h('me.tomorrow') : d === 0 ? h('me.today') : esc(fmtDate(g.date)));
   return f.length ? `<div class="facts">${f.map(x => `<span>${x}</span>`).join('')}</div>` : '';
 }

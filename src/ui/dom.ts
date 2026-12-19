@@ -1,6 +1,6 @@
 // DOM helpers, the exchanges remembered on this device, toasts, dates and sharing.
-import { lang, tx } from './i18n.ts';
-import { longDate, locale } from '../../shared/i18n.ts';
+import { lang, tx } from './lang.ts';
+import { formatDate } from 'descaps-common/i18n';
 
 /** The first element matching a selector. The callers expect it to exist; use `?.` where it may not. */
 export const $ = <E extends Element = HTMLElement>(s: string, el: ParentNode = document): E => el.querySelector(s) as E;
@@ -40,21 +40,21 @@ export const av = (name: string, id?: string): string => {
   return `<span class="av" style="background:${COLORS[Math.abs(h) % COLORS.length]}" aria-hidden="true">${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
 };
 /** « mercredi 24 décembre » / « Wednesday, December 24 ». */
-export const fmtDate = (d: string | null): string => longDate(lang(), d);
+export const fmtDate = (d: string | null): string => (d ? formatDate(lang(), d, { weekday: 'long', day: 'numeric', month: 'long' }) : '');
+/** « 24 décembre » / « December 24 ». */
+export const dayMonth = (d: string): string => formatDate(lang(), d, { day: 'numeric', month: 'long' });
 /** Days from today to a date (YYYY-MM-DD), or null. */
 export const daysTo = (d: string | null): number | null => {
   if (!d) return null;
   const [y, m, j] = d.split('-').map(Number); const t = new Date();
   return Math.round((new Date(y, m - 1, j).getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 864e5);
 };
-/** The exact date and time of a login: « mer. 17 déc. à 14 h 32 » / « Wed, Dec 17 at 2:32 PM », with the year if not this one. */
+/** The exact date and time of a login: « mer. 17 déc., 14 h 32 » / « Wed, Dec 17, 2:32 p.m. », with the year if not this one. */
 export const lastSeen = (iso: string): string => {
-  const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear();
-  const day = d.toLocaleDateString(locale(lang()), { weekday: 'short', day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
-  const time = lang() === 'fr' ? `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}` : d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
-  return tx('date.at', { day, time });
+  const y = new Date(iso).getFullYear() !== new Date().getFullYear();
+  return formatDate(lang(), iso, { weekday: 'short', day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });
 };
-export const when = (iso: string): string => new Date(iso).toLocaleString(locale(lang()), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const when = (iso: string): string => formatDate(lang(), iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export async function copy(text: string, msg = tx('common.linkCopied')): Promise<void> {
   try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt?.(tx('common.copyThis'), text); }
 }

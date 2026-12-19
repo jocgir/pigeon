@@ -6,7 +6,8 @@ import { $, $$, val, esc, app, store, toast, av, fmtDate, lastSeen } from './dom
 import { api } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
 import { go } from './nav.ts';
-import { h, tx, lang } from './i18n.ts';
+import { formatMoney } from 'descaps-common/i18n';
+import { h, tx, lang } from './lang.ts';
 import { newGroupForm, bindNewGroup } from './manage.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 
@@ -68,9 +69,9 @@ export async function viewGroup(gid: string, creating = false): Promise<void> {
 
 function newExchangeForm(v: GroupView): string {
   return `<form class="card" id="fExchange" autocomplete="off"><h2>${h('groups.newExchange')}</h2>
-   <label class="f" for="xName">${h('groups.exchangeName')}</label><input type="text" id="xName" required maxlength="80" placeholder="${h('groups.exchangeNamePlaceholder', { year: new Date().getFullYear() })}">
+   <label class="f" for="xName">${h('groups.exchangeName')}</label><input type="text" id="xName" required maxlength="80" placeholder="${h('groups.exchangeNamePlaceholder', { year: String(new Date().getFullYear()), amount: formatMoney(lang(), 20) })}">
    <div class="cols" style="gap:12px"><div><label class="f" for="xDate">${h('common.exchangeDate')}</label><input type="date" id="xDate"></div>
-    <div><label class="f" for="xBudget">${h('common.budget')}</label><input type="text" id="xBudget" maxlength="30" placeholder="${h('budget.placeholder50')}"></div></div>
+    <div><label class="f" for="xBudget">${h('common.budget')}</label><input type="text" id="xBudget" maxlength="30" placeholder="${esc(formatMoney(lang(), 50))}"></div></div>
    <div class="cols" style="gap:12px">
     <div><label class="f" for="xTaxes">${h('budget.label.taxes')}</label>${taxesSelect('xTaxes', undefined, 'budget.opt.choose')}</div>
     <div><label class="f" for="xRegion">${h('budget.label.region')}</label>${regionSelect('xRegion', 'QC', 'budget.opt.noneOrOther')}</div></div>
@@ -101,8 +102,8 @@ function bindNewExchange(v: GroupView): void {
   $('#xNone').onclick = () => { boxes.forEach(b => b.checked = false); count(); };
   const rule = () => ({ taxes: val('#xTaxes') || undefined, taxRegion: val('#xRegion') || undefined });
   const hint = () => {
-    const short = budgetShort(val('#xBudget'), { ...rule(), taxRate: REGIONS.find(r => r.code === val('#xRegion'))?.rate } as never, lang());
-    $('#xBudgetHint').textContent = val('#xBudget') && val('#xTaxes') ? tx('budget.preview', { main: short, guide: '' }) : '';
+    const short = budgetShort(val('#xBudget'), { ...rule(), taxRate: REGIONS.find(r => r.code === val('#xRegion'))?.rate } as never, lang(), tx);
+    $('#xBudgetHint').textContent = val('#xBudget') && val('#xTaxes') ? tx('budget.preview', { main: short, guide: '' }).trim() : '';
   };
   ['#xBudget', '#xTaxes', '#xRegion'].forEach(s => $(s).addEventListener('input', hint));
   $('#fExchange').addEventListener('submit', async e => {

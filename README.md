@@ -2,8 +2,8 @@
 
 *[Version française : LISEZMOI.md](LISEZMOI.md)*
 
-A Secret Santa organizer with no passwords and no ads, in French and English:
-- the language comes from the `lang` cookie (`fr` or `en`, shared with Potluck across the domain), else from the browser's language, else French; the FR/EN button at the top switches it;
+A Secret Santa organizer with no passwords and no ads, in eight languages (French, English, Spanish, Portuguese, German, Italian, Chinese, Japanese):
+- the language comes from the `lang` cookie (shared with Potluck across descaps.ca), else from the browser's languages, else French; the language menu at the top switches it;
 - one single-use invite link per person, or one sign-up link for the whole group;
 - draw rules: spouses, no reciprocity, not the same person as last year, exclusion groups;
 - personal exclusions: everyone may name people they would rather not give to, up to half of the other participants and at least 2 (one-way, hidden even from the organizer, who only sees how many there are; locked once the draw is made);
@@ -22,12 +22,12 @@ Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propos
 |---|---|
 | `public/index.html` | The page (the frame only; the views are drawn by `app.js`) |
 | `public/style.css` | The styles |
-| `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `groups`, `manage`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `i18n`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js`, a generated file that is not in git |
+| `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `groups`, `manage`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `lang`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js` (an ES module, with French inside) and one chunk per other language in `public/chunks/`, loaded only when the page shows that language; both are generated and not in git |
 | `functions/api/[[path]].ts` | The API router (Cloudflare Pages Functions) |
 | `server/*.ts` | The API code, one module per area: access (`access`), Potluck (`potluck`), groups and managing them (`groups`, `manage`), organizer (`organizer`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
-| `descaps-common` (dependency) | The group rules (members, managers and owner, couples, parents, families), the same as in Potluck, and Potluck's database schema (`node_modules/descaps-common/schema.sql`). Its refusals have their own French and English texts, returned with their key as `code`. It is the npm package of the [descaps-common](https://github.com/jocgir/descaps-common) repository, pinned to a version tag in `package.json`; to change it, change that repository, tag a version, then bump the tag here |
+| `descaps-common` (dependency) | The group rules (members, managers and owner, couples, parents, families), the same as in Potluck, and Potluck's database schema (`node_modules/descaps-common/schema.sql`). Its i18n runtime (`descaps-common/i18n`: language choice, ICU messages, dates and amounts through `Intl`) is the only one Pigeon uses, on the server and in the page. Its refusals have their own texts in every language, returned with their key as `code`. It is the npm package of the [descaps-common](https://github.com/jocgir/descaps-common) repository, pinned to a version tag in `package.json`; to change it, change that repository, tag a version, then bump the tag here |
 | `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`). The draw made elsewhere is described at the top of `server/draw.ts` |
-| `shared/i18n.ts`, `shared/locales/` | The languages: `fr.ts` and `en.ts` hold every text of the UI, the API errors and the draw notes, under the same keys (tsc checks that `en.ts` has them all). `t()` translates a key, `pickLang()` picks a request's language, and dates and amounts are formatted per language. The API answers errors as `{ error, code }`: `error` in the person's language, `code` the stable key |
+| `locales/server/<lang>.json`, `locales/ui/<lang>.json` | The catalogs, one JSON file per language, flat dotted keys, in ICU MessageFormat (`{name}`, `{n, plural, one {# idée} other {# idées}}`, `{drawn, select, yes {…} other {}}`, `<b>…</b>`). `server/` holds the API errors and the draw notes (`server/i18n.ts` gives `t()`); `ui/` holds the page's texts, the budget wording (`shared/budget.ts`) and the regions' names (`src/ui/lang.ts` gives `tx()` and `h()`). French is the source: its keys are the key types, and it fills any gap. The API answers errors as `{ error, code }`: `error` in the person's language, `code` the stable key |
 | `shared/api.ts` | The API response types, shared by the server (which produces them) and the UI (which reads them): tsc checks that both agree |
 | `migrations/*.sql` | The D1 database tables, one migration per change, in order. They are tracked in the `pigeon_migrations` table, so the database can be shared with another app |
 | `scripts/import-json.mjs` | Imports a group made elsewhere (for example extracted from Pikkado): participants, lists, links and pictures. See the top of the file |
@@ -56,8 +56,8 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year, personal exclusions.
-- `test/i18n.test.ts` checks the languages: both catalogs have the same keys and the same `{params}`, plurals, and the choice of language (cookie, browser, French).
-- `test/budget.test.ts` checks the budget wording in both languages, including the values saved before the code was in English.
+- `test/i18n.test.ts` checks the languages: `checkCatalogs` (descaps-common) finds nothing missing, extra or invalid in any catalog, every message formats in every language, plurals, and the choice of language (cookie, browser, French).
+- `test/budget.test.ts` checks the budget wording in several languages, including the values saved before the code was in English.
 - `test/potluck.test.mjs` checks the login with Potluck: a valid, expired or unknown session, a participant with no invitation, a manager of the group; and managing the group from Pigeon, on Potluck's real schema (descaps-common's `schema.sql`).
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
@@ -110,4 +110,10 @@ The API and the page addresses are in English (`/api/exchanges`, `/api/groups/:i
 
 ## Contributing
 
-Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text goes in both `shared/locales/fr.ts` and `shared/locales/en.ts`.
+Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text gets a key in every catalog of its side (`locales/server/` or `locales/ui/`), French first; `npm test` says what is missing.
+
+### Adding a language
+
+1. Add it to descaps-common (`LANGS`, `LANG_NAMES`, its locale, and its catalogs there), release a version and bump the tag in `package.json`.
+2. Add `locales/server/<lang>.json` and `locales/ui/<lang>.json` (copy `fr.json` and translate the values; keep the `{arguments}`, the plural and select forms and the `<b>` tags), import the server one in `server/i18n.ts` and `test/catalogs.ts`, and add the UI one to `LOADERS` in `src/ui/lang.ts`.
+3. `npm test` checks the new catalogs; the language menu lists the language by itself.

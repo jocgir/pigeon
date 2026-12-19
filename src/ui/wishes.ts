@@ -1,7 +1,7 @@
 // Drawing wish lists: someone else's (with « I'll get it ») and one's own (to edit, reorder and delete).
 import type { Wish } from '../../shared/api.ts';
 import { esc } from './dom.ts';
-import { h } from './i18n.ts';
+import { h } from './lang.ts';
 
 const host = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 /** The links, in order (local shops first), as short names; « suggested » when nobody confirmed them yet. */
