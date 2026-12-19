@@ -7,7 +7,7 @@
 // Errors are { error, code }: `error` in the request's language (shared/i18n.ts), `code` the message key.
 
 import { json, fail, HttpError } from '../../server/util.ts';
-import { Refusal } from '../../common/groups/utils.ts';
+import { Refusal } from 'descaps-common';
 import { pickLang, t } from '../../shared/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
