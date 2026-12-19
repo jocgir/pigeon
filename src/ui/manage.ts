@@ -6,7 +6,8 @@ import { $, $$, val, esc, app, toast, av, lastSeen } from './dom.ts';
 import { api } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
 import { go } from './nav.ts';
-import { h, tx } from './i18n.ts';
+import { formatList } from 'descaps-common/i18n';
+import { h, tx, lang } from './lang.ts';
 import { sortable } from './sortable.ts';
 
 const url = (gid: string, rest = ''): string => `/groups/${encodeURIComponent(gid)}${rest}`;
@@ -19,7 +20,7 @@ function tags(m: Member, v: ManagedGroup): string {
   if (m.memory) t.push(h('manage.inMemory'));
   else if (!m.active) t.push(h('manage.inactive'));
   if (m.partner && name(m.partner)) t.push(h('common.partnerOf', { name: name(m.partner) as string }));
-  if (m.parents.length) t.push(h('manage.childOf', { names: m.parents.map(name).filter(Boolean).join(tx('manage.and')) }));
+  if (m.parents.length) t.push(h('manage.childOf', { names: formatList(lang(), m.parents.map(name).filter(Boolean) as string[]) }));
   for (const f of m.families) { const fam = v.families.find(x => x.id === f); if (fam) t.push(esc(fam.name)); }
   if (!m.canLogin) t.push(h('common.noLogin'));
   else if (v.admin) t.push(m.lastSeen ? h('common.seen', { when: lastSeen(m.lastSeen) }) : h('common.neverLoggedIn'));

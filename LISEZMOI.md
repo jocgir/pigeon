@@ -2,8 +2,8 @@
 
 *[English version: README.md](README.md)*
 
-Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité, en français et en anglais :
-- la langue vient du témoin `lang` (`fr` ou `en`, partagé avec Potluck sur tout le domaine), sinon de la langue du navigateur, sinon le français ; le bouton FR/EN en haut la change ;
+Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité, en huit langues (français, anglais, espagnol, portugais, allemand, italien, chinois, japonais) :
+- la langue vient du témoin `lang` (partagé avec Potluck sur tout descaps.ca), sinon des langues du navigateur, sinon le français ; le menu des langues en haut la change ;
 - un lien d'invitation à usage unique par personne, ou un lien d'inscription pour tout le groupe ;
 - règles de pige : conjoints, pas de réciprocité, pas la même personne que l'an dernier, groupes d'exclusion ;
 - exclusions personnelles : chacun peut nommer des personnes à qui il préfère ne pas donner, jusqu'à la moitié des autres participants et au moins 2 (à sens unique, invisible même pour l'organisateur, qui n'en voit que le nombre ; verrouillées après la pige) ;
@@ -22,12 +22,12 @@ Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'insta
 |---|---|
 | `public/index.html` | La page (le cadre seulement ; les vues sont dessinées par `app.js`) |
 | `public/style.css` | Les styles |
-| `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `groups`, `manage`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `i18n`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js`, un fichier généré qui n'est pas dans git |
+| `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `groups`, `manage`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `lang`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js` (un module ES, avec le français dedans) et un morceau par autre langue dans `public/chunks/`, chargé seulement quand la page montre cette langue ; tous sont générés et ne sont pas dans git |
 | `functions/api/[[path]].ts` | Le routeur de l'API (Cloudflare Pages Functions) |
 | `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), Potluck (`potluck`), groupes et leur gestion (`groups`, `manage`), organisateur (`organizer`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
-| `descaps-common` (dépendance) | Les règles des groupes (membres, gestionnaires et propriétaire, couples, parents, familles), les mêmes que dans Potluck, et le schéma de la base de Potluck (`node_modules/descaps-common/schema.sql`). Ses refus ont leurs propres textes en français et en anglais, renvoyés avec leur clé dans `code`. C'est le paquet npm du dépôt [descaps-common](https://github.com/jocgir/descaps-common), fixé à une étiquette de version dans `package.json` ; pour le changer, on modifie ce dépôt, on étiquette une version, puis on change l'étiquette ici |
+| `descaps-common` (dépendance) | Les règles des groupes (membres, gestionnaires et propriétaire, couples, parents, familles), les mêmes que dans Potluck, et le schéma de la base de Potluck (`node_modules/descaps-common/schema.sql`). Son moteur de langues (`descaps-common/i18n` : choix de la langue, messages ICU, dates et montants par `Intl`) est le seul qu'utilise Pigeon, au serveur comme dans la page. Ses refus ont leurs propres textes dans chaque langue, renvoyés avec leur clé dans `code`. C'est le paquet npm du dépôt [descaps-common](https://github.com/jocgir/descaps-common), fixé à une étiquette de version dans `package.json` ; pour le changer, on modifie ce dépôt, on étiquette une version, puis on change l'étiquette ici |
 | `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`). La pige faite ailleurs est décrite en tête de `server/draw.ts` |
-| `shared/i18n.ts`, `shared/locales/` | Les langues : `fr.ts` et `en.ts` contiennent tous les textes de l'interface, des erreurs de l'API et des notes de pige, sous les mêmes clés (tsc vérifie que `en.ts` les a toutes). `t()` traduit une clé, `pickLang()` choisit la langue d'une requête, et les dates et montants sont formatés selon la langue. L'API répond aux erreurs par `{ error, code }` : `error` dans la langue de la personne, `code` la clé stable |
+| `locales/server/<langue>.json`, `locales/ui/<langue>.json` | Les catalogues, un fichier JSON par langue, clés plates à points, en ICU MessageFormat (`{name}`, `{n, plural, one {# idée} other {# idées}}`, `{drawn, select, yes {…} other {}}`, `<b>…</b>`). `server/` contient les erreurs de l'API et les notes de pige (`server/i18n.ts` donne `t()`) ; `ui/` contient les textes de la page, le texte du budget (`shared/budget.ts`) et les noms des régions (`src/ui/lang.ts` donne `tx()` et `h()`). Le français est la source : ses clés donnent les types des clés, et il comble tout manque. L'API répond aux erreurs par `{ error, code }` : `error` dans la langue de la personne, `code` la clé stable |
 | `shared/api.ts` | Les types des réponses de l'API, partagés par le serveur (qui les produit) et l'interface (qui les lit) : tsc vérifie que les deux s'accordent |
 | `migrations/*.sql` | Les tables de la base D1, une migration par changement, dans l'ordre. Leur suivi est dans la table `pigeon_migrations`, pour pouvoir partager la base avec une autre app |
 | `scripts/import-json.mjs` | Importe un groupe fait ailleurs (par exemple extrait de Pikkado) : participants, listes, liens et images. Voir l'en-tête du fichier |
@@ -56,8 +56,8 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier, exclusions personnelles.
-- `test/i18n.test.ts` vérifie les langues : les deux catalogues ont les mêmes clés et les mêmes `{paramètres}`, les pluriels, et le choix de la langue (témoin, navigateur, français).
-- `test/budget.test.ts` vérifie le texte du budget dans les deux langues, y compris les valeurs enregistrées avant que le code soit en anglais.
+- `test/i18n.test.ts` vérifie les langues : `checkCatalogs` (descaps-common) ne trouve rien de manquant, de trop ou d'invalide dans aucun catalogue, chaque message se formate dans chaque langue, les pluriels, et le choix de la langue (témoin, navigateur, français).
+- `test/budget.test.ts` vérifie le texte du budget en plusieurs langues, y compris les valeurs enregistrées avant que le code soit en anglais.
 - `test/potluck.test.mjs` vérifie la connexion avec Potluck : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; et la gestion du groupe depuis Pigeon, sur le vrai schéma de Potluck (le `schema.sql` de descaps-common).
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
 - `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
@@ -110,4 +110,10 @@ L'API et les adresses des pages sont en anglais (`/api/exchanges`, `/api/groups/
 
 ## Contribuer
 
-Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte va dans `shared/locales/fr.ts` et dans `shared/locales/en.ts`.
+Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte a une clé dans chaque catalogue de son côté (`locales/server/` ou `locales/ui/`), le français d'abord ; `npm test` dit ce qui manque.
+
+### Ajouter une langue
+
+1. Ajoutez-la à descaps-common (`LANGS`, `LANG_NAMES`, sa locale, et ses catalogues là-bas), publiez une version et changez l'étiquette dans `package.json`.
+2. Ajoutez `locales/server/<langue>.json` et `locales/ui/<langue>.json` (copiez `fr.json` et traduisez les valeurs ; gardez les `{arguments}`, les formes plural et select et les balises `<b>`), importez celui du serveur dans `server/i18n.ts` et `test/catalogs.ts`, et ajoutez celui de l'interface à `LOADERS` dans `src/ui/lang.ts`.
+3. `npm test` vérifie les nouveaux catalogues ; le menu des langues affiche la langue de lui-même.

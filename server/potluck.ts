@@ -4,7 +4,7 @@
 // Potluck group (members.is_admin) manage its exchanges (groups.pl_group).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid, placeholders } from './util.ts';
-import { pickLang } from '../shared/i18n.ts';
+import { pickLang } from 'descaps-common';
 import { myGroups } from './groups.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
 

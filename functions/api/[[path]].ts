@@ -4,11 +4,12 @@
 // (X-Me header), made when they open their invitation or sign up. Or, with Potluck, a logged-in account.
 //
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
-// Errors are { error, code }: `error` in the request's language (shared/i18n.ts), `code` the message key.
+// Errors are { error, code }: `error` in the request's language (server/i18n.ts, locales/server/), `code` the message key.
 
 import { json, fail, HttpError } from '../../server/util.ts';
 import { Refusal } from 'descaps-common';
-import { pickLang, t } from '../../shared/i18n.ts';
+import { pickLang } from 'descaps-common';
+import { t } from '../../server/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';

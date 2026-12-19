@@ -255,6 +255,7 @@ test('errors come in the language of the lang cookie, else Accept-Language, else
   assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en-CA,en;q=0.9' })).body.error, 'This organizer link does not exist');
   assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en', cookie: 'lang=fr' })).body.code, 'access.adminUnknown');
   assert.equal((await api('GET', '/nowhere', null, {}, { cookie: 'lang=en' })).body.error, 'Not found');
+  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'es-MX,es;q=0.9' })).body.error, 'Este enlace de organizador no existe');
 });
 
 test('the routes from before the code was in English still work', async () => {

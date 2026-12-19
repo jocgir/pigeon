@@ -4,7 +4,7 @@ import type { JoinInfo, TokenResponse } from '../../shared/api.ts';
 import { $, $$, val, esc, app, toast, fmtDate } from './dom.ts';
 import { api } from './api.ts';
 import { top, pigeon, fatal } from './layout.ts';
-import { h, lang } from './i18n.ts';
+import { h, tx, lang } from './lang.ts';
 import { viewMe } from './me.ts';
 
 /** Opens the participant's space with their new personal link, welcoming them. */
@@ -21,7 +21,7 @@ export async function viewJoin(code: string): Promise<void> {
   document.title = j.name + ' · Pigeon';
   app.innerHTML = top() + `<main class="wrap narrow stack">
    <div class="card center"><div style="max-width:200px;margin:0 auto">${pigeon()}</div><p class="hint">${h('join.invited')}</p><h1 style="font-size:clamp(30px,6vw,44px)">${esc(j.name)}</h1>
-   <div class="facts">${j.date ? `<span class="tag">${esc(fmtDate(j.date))}</span>` : ''}${j.budget ? `<span class="tag">${h('common.budgetOf', { budget: budgetShort(j.budget, j.rule || {}, lang()) })}</span>` : ''}</div></div>
+   <div class="facts">${j.date ? `<span class="tag">${esc(fmtDate(j.date))}</span>` : ''}${j.budget ? `<span class="tag">${h('common.budgetOf', { budget: budgetShort(j.budget, j.rule || {}, lang(), tx) })}</span>` : ''}</div></div>
    ${j.unclaimed.length ? `<div class="card"><h2>${h('join.who')}</h2><p class="hint">${h('join.whoHint')}</p><div class="row mt">${j.unclaimed.map(p => `<button class="btn ghost" data-claim="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>` : ''}
    ${j.drawn ? '' : `<form class="card" id="fJoin"><h2>${h(j.unclaimed.length ? 'join.notListed' : 'join.title')}</h2><label class="f" for="jName">${h('home.yourName')}</label><input type="text" id="jName" required maxlength="60"><p class="err" id="eJoin" role="alert"></p><button class="btn mt">${h('join.button')}</button></form>`}
   </main>`;

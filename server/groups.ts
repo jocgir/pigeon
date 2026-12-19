@@ -4,7 +4,8 @@
 // (managing the group itself is in manage.ts).
 import type { GroupExchange, GroupView, MyGroup, GroupMember, Opts } from '../shared/api.ts';
 import { cleanRule } from '../shared/budget.ts';
-import { t, pickLang, locale, type Lang } from '../shared/i18n.ts';
+import { pickLang, locale, refuse, type Lang } from 'descaps-common';
+import { t } from './i18n.ts';
 import { json, fail, now, rid, clip, placeholders } from './util.ts';
 import { plAccount, plMembers, type PlAccount } from './potluck.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
@@ -17,7 +18,7 @@ export async function needAccount(env: Env, req: Request): Promise<PlAccount> {
 }
 /** My membership in a Potluck group, or 403. */
 async function memberOf(env: Env, acc: PlAccount, gid: string): Promise<Mine> {
-  return (await plMembers(env, acc)).find(m => m.group_id === gid) || fail(403, 'group.notMember');
+  return (await plMembers(env, acc)).find(m => m.group_id === gid) || refuse(403, 'group.notMember');
 }
 /** The exchanges of these Potluck groups, with my tokens: personal when I take part, organizer when I manage. */
 async function exchangesOf(env: Env, gids: string[], mine: Mine[]): Promise<Map<string, GroupExchange[]>> {
@@ -60,7 +61,7 @@ export async function groupView(env: Env, req: Request, gid: string): Promise<Re
 async function readGroup(env: Env, acc: PlAccount, gid: string): Promise<GroupView> {
   const me = await memberOf(env, acc, gid);
   const PL = env.PL as D1Database;
-  const g = await PL.prepare('SELECT id, name FROM groups WHERE id=?').bind(gid).first<{ id: string; name: string }>() || fail(404, 'group.gone');
+  const g = await PL.prepare('SELECT id, name FROM groups WHERE id=?').bind(gid).first<{ id: string; name: string }>() || refuse(404, 'group.gone');
   const members = (await PL.prepare(`SELECT m.id, m.name, m.last_seen, (m.email IS NOT NULL OR m.account_id IS NOT NULL) account,
       (SELECT partner_id FROM partners WHERE member_id=m.id) partner, EXISTS(SELECT 1 FROM guardians WHERE child_id=m.id) child,
       (SELECT group_concat(family_id) FROM member_families WHERE member_id=m.id) fams

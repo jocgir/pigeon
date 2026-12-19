@@ -4,6 +4,7 @@ dist/
 .DS_Store
 .dev.vars
 public/app.js
+public/chunks/
 # Your deployment configuration: start from wrangler.example.toml
 wrangler.toml
 # Real data (Pikkado extraction, pictures): never in git

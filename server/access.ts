@@ -4,7 +4,7 @@
 import type { PublicGroup } from '../shared/api.ts';
 import type { DrawMap, AvoidSet } from '../shared/draw.ts';
 import { fail, parseOpts } from './util.ts';
-import type { MessageKey } from '../shared/i18n.ts';
+import type { MessageKey } from './i18n.ts';
 import type { Env, GroupRow, PersonRow, MeCtx } from './types.ts';
 
 export async function groupByAdmin(env: Env, req: Request): Promise<GroupRow> {
