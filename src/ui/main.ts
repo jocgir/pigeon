@@ -6,6 +6,7 @@ import { app, store } from './dom.ts';
 import { setRouter, redraw } from './nav.ts';
 import { isLang } from 'descaps-common/i18n';
 import { lang, setLang, useLang, tx } from './lang.ts';
+import { api } from './api.ts';
 import { viewHome } from './home.ts';
 import { viewAdmin } from './admin.ts';
 import { claim, viewJoin } from './join.ts';
@@ -37,10 +38,12 @@ addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
 const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
+// Logged in with Potluck, the choice is kept on the account too, so it follows the person to their other devices.
 app.addEventListener('change', async e => {
   const menu = (e.target as Element).closest<HTMLSelectElement>('select[data-lang]');
   if (!menu || !isLang(menu.value)) return;
   await setLang(menu.value);
+  api('PUT', '/lang', { lang: menu.value }).catch(() => {});
   describe();
   redraw();
 });

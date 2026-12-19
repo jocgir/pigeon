@@ -4,9 +4,9 @@
 // Potluck group (members.is_admin) manage its exchanges (groups.pl_group).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid, placeholders } from './util.ts';
-import { pickLang } from 'descaps-common';
+import { pickLang, setAccountLang, isLang, type Lang } from 'descaps-common';
 import { myGroups } from './groups.ts';
-import type { Env, GroupRow, PersonRow } from './types.ts';
+import type { Env, Body, GroupRow, PersonRow } from './types.ts';
 
 const COOKIE = 'pl_session', SESSION_DAYS = 180;
 
@@ -19,18 +19,35 @@ function sessionTokens(req: Request): string[] {
   return (req.headers.get('cookie') || '').split(';').map(p => p.trim()).filter(p => p.startsWith(COOKIE + '='))
     .map(p => { try { return decodeURIComponent(p.slice(COOKIE.length + 1)); } catch { return ''; } }).filter(Boolean);
 }
-export interface PlAccount { id: string; email: string | null }
+/** lang: the language chosen on the account (accounts.lang, shared by every app of the domain), or null. */
+export interface PlAccount { id: string; email: string | null; lang: string | null }
+/** One lookup per request, however many handlers ask (the account and its language). */
+const looked = new WeakMap<Request, Promise<PlAccount | null>>();
 /** The Potluck account of this browser, or null. */
-export async function plAccount(env: Env, req: Request): Promise<PlAccount | null> {
-  if (!env.PL) return null;
+export function plAccount(env: Env, req: Request): Promise<PlAccount | null> {
+  if (!env.PL) return Promise.resolve(null);
+  let found = looked.get(req);
   // Potluck unreachable (or, locally, a database without its tables): nobody is logged in, Pigeon works with its links.
-  try { return await findAccount(env, env.PL, req); } catch (e) { console.log('Potluck:', (e as Error).message); return null; }
+  if (!found) looked.set(req, found = findAccount(env, env.PL, req).catch(e => { console.log('Potluck:', (e as Error).message); return null; }));
+  return found;
+}
+/** The language of a request: the lang cookie, then the account's choice (when logged in), then the browser, then English. */
+export async function requestLang(env: Env, req: Request): Promise<Lang> {
+  return pickLang(req, (await plAccount(env, req))?.lang);
+}
+/** PUT /lang { lang }: a language picked in the menu, kept on the account when logged in (the cookie is the page's).
+ *  Anything but a language forgets the account's choice. */
+export async function saveLang(env: Env, req: Request, b: Body): Promise<Response> {
+  const lang = isLang(b.lang) ? b.lang : null; // anything else forgets the choice
+  const acc = await plAccount(env, req);
+  if (acc && env.PL) await setAccountLang(env.PL, acc.id, lang);
+  return json({ ok: true, saved: !!acc });
 }
 async function findAccount(env: Env, PL: D1Database, req: Request): Promise<PlAccount | null> {
   for (const t of sessionTokens(req)) {
     const s = await PL.prepare('SELECT account_id, seen FROM sessions WHERE hash=?').bind(await sha256(t)).first<{ account_id: string; seen: string }>();
     if (!s || Date.parse(s.seen) < Date.now() - SESSION_DAYS * 86400000) continue;
-    const a = await PL.prepare('SELECT id, email FROM accounts WHERE id=?').bind(s.account_id).first<PlAccount>();
+    const a = await PL.prepare('SELECT id, email, lang FROM accounts WHERE id=?').bind(s.account_id).first<PlAccount>();
     if (a) return a;
   }
   return null;
@@ -84,10 +101,11 @@ export async function lastSeenOf(env: Env, ids: (string | null)[]): Promise<Reco
 }
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
-  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, site: env.PIGEON_URL || null, email: null, exchanges: [], groups: [] };
+  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, site: env.PIGEON_URL || null, email: null, lang: null, exchanges: [], groups: [] };
   const acc = await plAccount(env, req);
   if (!acc) return json(out);
   out.email = acc.email;
+  out.lang = isLang(acc.lang) ? acc.lang : null;
   const members = await plMembers(env, acc);
   await touchMembers(env, members.map(m => m.id));
   const ids = members.map(m => m.id), managed = [...new Set(members.filter(m => m.is_admin).map(m => m.group_id))];
@@ -104,7 +122,7 @@ export async function sessionView(env: Env, req: Request): Promise<Response> {
     const gs = (await env.DB.prepare(`SELECT * FROM groups WHERE pl_group IN (${placeholders(managed.length)})`).bind(...managed).all<GroupRow>()).results;
     for (const g of gs) ex.set(g.id, { ...(ex.get(g.id) || { id: g.id, name: g.name, date: g.date }), admin: g.admin });
   }
-  out.groups = await myGroups(env, acc, pickLang(req));
+  out.groups = await myGroups(env, acc, await requestLang(env, req));
   out.exchanges = [...ex.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return json(out);
 }

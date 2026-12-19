@@ -6,7 +6,7 @@ import { api } from './api.ts';
 import { top, pigeon, footer } from './layout.ts';
 import { go } from './nav.ts';
 import { formatMoney } from 'descaps-common/i18n';
-import { h, tx, lang } from './lang.ts';
+import { h, tx, lang, choose, useLang } from './lang.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 
 /** Logging in goes through Potluck, which comes back here (with ?pl=0 when nobody is logged in); silent: just check,
@@ -46,6 +46,8 @@ export async function viewHome(): Promise<void> {
     else if (session?.enabled && session.login && !session.email && !sessionStorage.getItem('pigeon-pl')) {
       sessionStorage.setItem('pigeon-pl', '1'); location.replace(loginUrl(session, true)); return;
     }
+    // Logged in: without a lang cookie, the language chosen on the account (on another device) wins over the browser's.
+    if (session.email && choose(session.lang) !== lang()) { await useLang(choose(session.lang)); document.title = tx('home.title'); }
     // The account's exchanges: remembered on this device, like an opened link.
     for (const e of session?.exchanges || []) store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
     for (const g of session?.groups || []) remember(g.exchanges);

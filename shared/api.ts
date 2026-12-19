@@ -3,6 +3,7 @@
 
 /** Draw rules of a group (groups.opts, JSON). A missing key takes the default shown. */
 import type { BudgetRule } from './budget.ts';
+import type { Lang } from 'descaps-common/i18n';
 /** The group's settings. The budget's (taxes, taxRate, taxRegion) are in shared/budget.ts. */
 export interface Opts extends BudgetRule {
   noSpouse?: boolean;   // true: spouses do not draw each other
@@ -129,6 +130,7 @@ export interface SessionView {
   login: string | null;     // where to log in (Potluck)
   site: string | null;      // Pigeon's address where Potluck's login works
   email: string | null;     // null: nobody is logged in
+  lang: Lang | null;        // the language chosen on the account (null: none, or nobody logged in)
   exchanges: SessionExchange[];
   groups: MyGroup[];        // my Potluck groups and their exchanges
 }

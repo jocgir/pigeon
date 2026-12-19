@@ -8,7 +8,7 @@
 
 import { json, fail, HttpError } from '../../server/util.ts';
 import { Refusal } from 'descaps-common';
-import { pickLang } from 'descaps-common';
+import { sessionView, saveLang, requestLang } from '../../server/potluck.ts';
 import { t } from '../../server/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
@@ -16,7 +16,6 @@ import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
-import { sessionView } from '../../server/potluck.ts';
 import { groupView, createGroupExchange } from '../../server/groups.ts';
 import { manageView, newGroup, renameGroup, addMember, updateMember, removeMember, saveFamilies } from '../../server/manage.ts';
 import type { Env, Body } from '../../server/types.ts';
@@ -61,6 +60,7 @@ on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
 // ---------- Potluck groups (logged in with a Potluck account) ----------
 on('GET', '/session', (env, req) => sessionView(env, req));
+on('PUT', '/lang', (env, req, b) => saveLang(env, req, b));
 on('GET', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => groupView(env, req, gid));
 on('POST', ['/groups/:gid/exchanges', '/groupes/:gid/piges'], (env, req, b, { gid }) => createGroupExchange(env, req, gid, b));
 // Managing a group (the same as in Potluck, with the shared rules of descaps-common)
@@ -77,7 +77,6 @@ on('PUT', ['/groups/:gid/families', '/groupes/:gid/familles'], (env, req, b, { g
 // ---------- router ----------
 export async function onRequest({ request, env, params }: EventContext<Env, 'path', unknown>): Promise<Response> {
   const path = '/' + ([] as string[]).concat(params.path || []).join('/');
-  const lang = pickLang(request);
   try {
     for (const r of routes) {
       if (r.method !== request.method) continue;
@@ -95,6 +94,7 @@ export async function onRequest({ request, env, params }: EventContext<Env, 'pat
     }
     fail(404, 'request.notFound');
   } catch (e) {
+    const lang = await requestLang(env, request);
     if (e instanceof HttpError) return json({ error: t(lang, e.key, e.params), code: e.key } satisfies ErrorResponse, e.status);
     // A refusal of the shared group code: its own catalog, the same key in every app.
     if (e instanceof Refusal) return json({ error: e.text(lang), code: e.key } satisfies ErrorResponse, e.status);
