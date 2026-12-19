@@ -1,5 +1,7 @@
 // Small helpers: responses, errors, ids and validation.
 import type { Opts } from '../shared/api.ts';
+import { taxesOf } from '../shared/budget.ts';
+import type { MessageKey, Params } from '../shared/i18n.ts';
 import type { GroupRow } from './types.ts';
 
 export const now = (): string => new Date().toISOString();
@@ -10,14 +12,21 @@ export const rid = (n = 18): string => {
 export const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 });
-// Un refus du code commun des groupes (descaps-commun) est aussi un HttpError : le routeur les rend pareil.
-import { Refus } from '../commun/groupes/outils.ts';
-export { Refus };
-export class HttpError extends Refus {}
-export function fail(status: number, msg: string): never { throw new HttpError(status, msg); }
+/** A refusal to show the person: an HTTP status and a message key. The router sends it in the request's language. */
+export class HttpError extends Error {
+  status: number; key: MessageKey; params: Params;
+  constructor(status: number, key: MessageKey, params: Params = {}) { super(key); this.status = status; this.key = key; this.params = params; }
+}
+export function fail(status: number, key: MessageKey, params?: Params): never { throw new HttpError(status, key, params); }
 export const clip = (s: unknown, n: number): string | null => (s == null ? null : String(s).trim().slice(0, n)) || null;
-export const parseOpts = (g: Pick<GroupRow, 'opts'>): Opts => { try { return JSON.parse(g.opts || '{}'); } catch { return {}; } };
-/** A web address: « exemple.com/x » becomes https://exemple.com/x ; anything else (javascript:, data:…) is dropped. */
+/** A group's settings. Values stored before the code was in English are read as their English names. */
+export const parseOpts = (g: Pick<GroupRow, 'opts'>): Opts => {
+  let o: Opts;
+  try { o = JSON.parse(g.opts || '{}') || {}; } catch { return {}; }
+  if (o.taxes !== undefined) { const taxes = taxesOf(o.taxes); if (taxes) o.taxes = taxes; else delete o.taxes; }
+  return o;
+};
+/** A web address: « example.com/x » becomes https://example.com/x ; anything else (javascript:, data:…) is dropped. */
 export const safeUrl = (raw: unknown): string | null => {
   let u = clip(raw, 600);
   if (!u) return null;
@@ -25,5 +34,5 @@ export const safeUrl = (raw: unknown): string | null => {
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
   try { const x = new URL(u); return x.hostname.includes('.') ? x.href : null; } catch { return null; }
 };
-/** `?,?,?` for an IN (…) list. */
-export const marks = (a: unknown[]): string => a.map(() => '?').join(',');
+/** `?,?,?` for an IN (…) list of n values. */
+export const placeholders = (n: number): string => Array(n).fill('?').join(',');

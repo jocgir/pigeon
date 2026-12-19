@@ -1,5 +1,5 @@
 // One login with Potluck: Pigeon reads Potluck's session in its database (binding PL).
-// A throwaway local database for each; Potluck's is created from its real schema (commun/schema.sql).
+// A throwaway local database for each; Potluck's is created from its real schema (common/schema.sql).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const recent = new Date().toISOString(), old = new Date(Date.now() - 200 * 86400
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
   // The real database of the groups (Potluck's schema, shipped with the shared code), with a small group.
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'commun/schema.sql'], { stdio: 'pipe' });
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'common/schema.sql'], { stdio: 'pipe' });
   const C = `'${recent}'`;
   sql('PL', `INSERT INTO groups (id,name,created,created_by) VALUES ('PG','Famille',${C},'acc-jules'), ('AUTRE','Bureau',${C},NULL);
     INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});
@@ -51,7 +51,7 @@ const session = async cookie => (await get('/session', cookie ? { cookie } : {})
 const G = {};
 
 test('setting up: an exchange of the Potluck group, its people linked to members', async () => {
-  const r = await fetch(BASE + '/api/groups', { method: 'POST', headers: { 'content-type': 'application/json' },
+  const r = await fetch(BASE + '/api/exchanges', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'Noël', organizer: 'Organisateur', plays: false, people: ['Fanny', 'Luc', 'Sam'] }) });
   const c = await r.json();
   G.id = c.id; G.admin = c.admin;
@@ -63,7 +63,7 @@ test('setting up: an exchange of the Potluck group, its people linked to members
 test('nobody logged in: Pigeon says where to log in', async () => {
   assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', site: 'https://pigeon.descaps.ca', email: null, exchanges: [], groups: [] });
   assert.equal((await session('pl_session=inconnu')).email, null);
-  assert.equal((await session('pl_session=jeton-vieux')).email, null); // session de plus de 180 jours
+  assert.equal((await session('pl_session=jeton-vieux')).email, null); // a session older than 180 days
 });
 
 test('a participant finds their exchange without an invitation, and the link they never opened stops working', async () => {
@@ -88,7 +88,7 @@ test('a member logged in by a personal link (no email) is found too; a stale coo
 test("a manager of the Potluck group manages its exchanges, without taking part; another group's exchanges stay hidden", async () => {
   const s = await session('pl_session=jeton-jules');
   assert.deepEqual(s.exchanges.map(e => [e.id, e.admin, e.me]), [[G.id, G.admin, undefined]]);
-  const other = await fetch(BASE + '/api/groups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Bureau', organizer: 'X', people: ['Y'] }) });
+  const other = await fetch(BASE + '/api/exchanges', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Bureau', organizer: 'X', people: ['Y'] }) });
   const o = await other.json();
   sql('DB', `UPDATE groups SET pl_group='ENCORE-UN-AUTRE' WHERE id='${o.id}'`);
   assert.equal((await session('pl_session=jeton-jules')).exchanges.length, 1);
@@ -97,19 +97,19 @@ test("a manager of the Potluck group manages its exchanges, without taking part;
 
 const post = async (path, body, cookie) => { const r = await fetch(BASE + '/api' + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
 
-test('my groups: each Potluck group I am in, with its piges', async () => {
+test('my groups: each Potluck group I am in, with its exchanges', async () => {
   const jules = await session('pl_session=jeton-jules');
   assert.deepEqual(jules.groups.map(g => [g.id, g.name, g.admin]), [['AUTRE', 'Bureau', true], ['PG', 'Famille', true]]);
-  assert.deepEqual(jules.groups.find(g => g.id === 'PG').piges.map(p => [p.name, !!p.admin, !!p.me]), [['Noël', true, false]]);
+  assert.deepEqual(jules.groups.find(g => g.id === 'PG').exchanges.map(p => [p.name, !!p.admin, !!p.me]), [['Noël', true, false]]);
   const fan = await session('pl_session=jeton-fan');
   assert.deepEqual(fan.groups.map(g => [g.id, g.admin]), [['PG', false]]);
-  assert.ok(fan.groups[0].piges[0].me && !fan.groups[0].piges[0].admin);
+  assert.ok(fan.groups[0].exchanges[0].me && !fan.groups[0].exchanges[0].admin);
 });
 
 test("a group's page: its members (not the departed nor those who left), couples, families, children", async () => {
-  assert.equal((await get('/groupes/PG')).status, 401);
-  assert.equal((await get('/groupes/AUTRE', { cookie: 'pl_session=jeton-fan' })).status, 403);
-  const v = (await get('/groupes/PG', { cookie: 'pl_session=jeton-jules' })).body;
+  assert.equal((await get('/groups/PG')).status, 401);
+  assert.equal((await get('/groups/AUTRE', { cookie: 'pl_session=jeton-fan' })).status, 403);
+  const v = (await get('/groups/PG', { cookie: 'pl_session=jeton-jules' })).body;
   assert.equal(v.admin, true); assert.equal(v.me, 'm-jules');
   assert.deepEqual(v.members.map(m => m.name), ['Fanny', 'Guy', 'Jules', 'Kim', 'Luc']);
   const jules = v.members.find(m => m.id === 'm-jules');
@@ -118,13 +118,13 @@ test("a group's page: its members (not the departed nor those who left), couples
   assert.deepEqual(v.families.map(f => f.name), ['Tremblay', 'Gagnon']);
 });
 
-test('a manager creates a pige by ticking members: couples and families shown as they are in Potluck, never copied', async () => {
-  assert.equal((await post('/groupes/PG/piges', { name: 'Pige à 20 $', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-fan')).status, 403);
-  assert.equal((await post('/groupes/PG/piges', { name: 'Trop petite', members: ['m-jules'] }, 'pl_session=jeton-jules')).status, 400);
-  const c = (await post('/groupes/PG/piges', { name: 'Pige à 20 $', budget: '20 $', taxes: 'incluses', families: ['f-gag', 'f-autre'],
+test('a manager creates an exchange by ticking members: couples and families shown as they are in Potluck, never copied', async () => {
+  assert.equal((await post('/groups/PG/exchanges', { name: 'Pige à 20 $', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-fan')).status, 403);
+  assert.equal((await post('/groups/PG/exchanges', { name: 'Trop petite', members: ['m-jules'] }, 'pl_session=jeton-jules')).status, 400);
+  const c = (await post('/groups/PG/exchanges', { name: 'Pige à 20 $', budget: '20 $', taxes: 'included', families: ['f-gag', 'f-autre'],
     members: ['m-jules', 'm-kim', 'm-fan', 'm-guy', 'm-ailleurs', 'm-mamie'] }, 'pl_session=jeton-jules')).body;
   const v = (await get('/admin', { 'x-admin': c.admin })).body;
-  assert.equal(v.group.opts.taxes, 'incluses'); assert.equal(v.group.opts.noSpouse, true);
+  assert.equal(v.group.opts.taxes, 'included'); assert.equal(v.group.opts.noSpouse, true);
   const by = n => v.people.find(p => p.name === n);
   assert.deepEqual(v.people.map(p => p.name).sort(), ['Fanny', 'Guy', 'Jules', 'Kim']); // not another group's member, not the departed
   assert.deepEqual(v.group.opts.families, ['f-gag']); // only the group's own families
@@ -132,24 +132,24 @@ test('a manager creates a pige by ticking members: couples and families shown as
   assert.deepEqual(by('Fanny').families, ['f-gag']); assert.deepEqual(v.families.map(f => f.name), ['Tremblay', 'Gagnon']);
   assert.ok(v.people.every(p => p.spouse === null && p.excl === null)); // no copy
   assert.equal(by('Jules').is_admin, true);
-  // Couples and families are the group's: the pige doesn't change them.
+  // Couples and families are the group's: the exchange doesn't change them.
   const r = await fetch(BASE + '/api/admin/people/' + by('Fanny').id, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-admin': c.admin }, body: JSON.stringify({ excl: 'Autre' }) });
   assert.equal(r.status, 409);
-  // Fanny sees it right away, without an invitation; both piges are in the group.
+  // Fanny sees it right away, without an invitation; both exchanges are in the group.
   const fan = await session('pl_session=jeton-fan');
-  const piges = fan.groups[0].piges;
-  assert.equal(piges.length, 2);
-  assert.equal((await get('/me', { 'x-me': piges.find(p => p.name === 'Pige à 20 $').me })).body.me.name, 'Fanny');
+  const exchanges = fan.groups[0].exchanges;
+  assert.equal(exchanges.length, 2);
+  assert.equal((await get('/me', { 'x-me': exchanges.find(p => p.name === 'Pige à 20 $').me })).body.me.name, 'Fanny');
   // A manager who does not take part is its organizer anyway.
-  const d = (await post('/groupes/PG/piges', { name: 'Les jeunes', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-jules')).body;
+  const d = (await post('/groups/PG/exchanges', { name: 'Les jeunes', members: ['m-fan', 'm-guy'] }, 'pl_session=jeton-jules')).body;
   const w = (await get('/admin', { 'x-admin': d.admin })).body;
   assert.deepEqual(w.people.filter(p => p.active).map(p => p.name).sort(), ['Fanny', 'Guy']);
   assert.equal(w.people.find(p => !p.active).name, 'Jules');
 });
 
 
-test('a pige of a group has no links: adding someone means choosing a member of the group, shown with their couple', async () => {
-  const c = (await post('/groupes/PG/piges', { name: 'Sans liens', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
+test('an exchange of a group has no links: adding someone means choosing a member of the group, shown with their couple', async () => {
+  const c = (await post('/groups/PG/exchanges', { name: 'Sans liens', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
   let v = (await get('/admin', { 'x-admin': c.admin })).body;
   assert.equal(v.group.potluck, true);
   assert.ok(v.people.every(p => !p.invite)); // nobody has an invitation link
@@ -161,33 +161,33 @@ test('a pige of a group has no links: adding someone means choosing a member of 
   const by = n => v.people.find(p => p.name === n);
   assert.equal(by('Kim').partner, 'Jules'); assert.equal(by('Jules').partner, 'Kim');
   assert.deepEqual(v.candidates.map(m => m.name), ['Luc']);
-  // Kim has no account in this test; Fanny sees the pige by logging in, nothing else.
-  assert.ok((await session('pl_session=jeton-fan')).groups[0].piges.some(p => p.name === 'Sans liens' && p.me));
+  // Kim has no account in this test; Fanny sees the exchange by logging in, nothing else.
+  assert.ok((await session('pl_session=jeton-fan')).groups[0].exchanges.some(p => p.name === 'Sans liens' && p.me));
 });
 
 test('last login: shared with Potluck, to the minute, shown to managers only', async () => {
   await session('pl_session=jeton-fan');
   const t = Date.now();
-  const jules = (await get('/groupes/PG', { cookie: 'pl_session=jeton-jules' })).body;
+  const jules = (await get('/groups/PG', { cookie: 'pl_session=jeton-jules' })).body;
   const fan = jules.members.find(m => m.name === 'Fanny');
   assert.ok(fan.lastSeen && Math.abs(Date.parse(fan.lastSeen) - t) < 60000);
   // Fanny is not a manager: she doesn't see when the others came.
-  const seenByFlo = (await get('/groupes/PG', { cookie: 'pl_session=jeton-fan' })).body;
+  const seenByFlo = (await get('/groups/PG', { cookie: 'pl_session=jeton-fan' })).body;
   assert.ok(seenByFlo.members.every(m => !('lastSeen' in m)));
-  // The organizer of a pige sees it too, next to each participant.
-  const c = (await post('/groupes/PG/piges', { name: 'Vu quand', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
+  // The organizer of an exchange sees it too, next to each participant.
+  const c = (await post('/groups/PG/exchanges', { name: 'Vu quand', members: ['m-fan', 'm-guy', 'm-jules'] }, 'pl_session=jeton-jules')).body;
   const v = (await get('/admin', { 'x-admin': c.admin })).body;
   assert.equal(v.people.find(p => p.name === 'Fanny').seen, fan.lastSeen);
 });
 
-test('the draw of a group pige follows the couples and families of Potluck, read at draw time', async () => {
+test('the draw of a group exchange follows the couples and families of Potluck, read at draw time', async () => {
   const draw = async admin => (await fetch(BASE + '/api/admin/draw', { method: 'POST', headers: { 'x-admin': admin } })).status;
   const patch = (admin, opts) => fetch(BASE + '/api/admin', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-admin': admin }, body: JSON.stringify({ opts }) });
   // Jules and Kim are a couple in Potluck: with Fanny, there is no draw where they don't give to each other.
-  const a = (await post('/groupes/PG/piges', { name: 'Couple', members: ['m-jules', 'm-kim', 'm-fan'] }, 'pl_session=jeton-jules')).body;
+  const a = (await post('/groups/PG/exchanges', { name: 'Couple', members: ['m-jules', 'm-kim', 'm-fan'] }, 'pl_session=jeton-jules')).body;
   assert.equal(await draw(a.admin), 409);
   // Fanny, Guy and Luc are all in the Gagnon family: fine, until that family counts.
-  const b = (await post('/groupes/PG/piges', { name: 'Gagnon', members: ['m-fan', 'm-guy', 'm-kid'] }, 'pl_session=jeton-jules')).body;
+  const b = (await post('/groups/PG/exchanges', { name: 'Gagnon', members: ['m-fan', 'm-guy', 'm-kid'] }, 'pl_session=jeton-jules')).body;
   assert.equal(await draw(b.admin), 200);
   await fetch(BASE + '/api/admin/draw', { method: 'DELETE', headers: { 'x-admin': b.admin } });
   await patch(b.admin, { families: ['f-gag'] });
@@ -198,7 +198,7 @@ test('the draw of a group pige follows the couples and families of Potluck, read
   assert.equal((await patch(b.admin, { families: ['f-gag'] })).status, 409);
 });
 
-// ---------- managing the group from Pigeon: the same group, the same rules as in Potluck (descaps-commun) ----------
+// ---------- managing the group from Pigeon: the same group, the same rules as in Potluck (descaps-common) ----------
 const call = async (method, path, body, cookie) => {
   const r = await fetch(BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', cookie }, body: body && JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
@@ -207,53 +207,67 @@ const JULES = 'pl_session=jeton-jules', FAN = 'pl_session=jeton-fan';
 const plRows = q => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--json', '--command', q], { stdio: 'pipe' }).toString())[0].results;
 
 test('managing the group: the owner, the managers, couples, parents and families, written in Potluck', async () => {
-  const v = (await call('GET', '/groupes/PG/gestion', undefined, JULES)).body;
+  const v = (await call('GET', '/groups/PG/manage', undefined, JULES)).body;
   assert.equal(v.owner, 'm-jules');
   assert.ok(v.admin);
   assert.equal(v.members.find(m => m.id === 'm-kid').parents[0], 'm-fan');
   assert.equal(v.members.find(m => m.id === 'm-fan').email, 'fan@exemple.test');
   // Fanny isn't a manager: she sees the group, without emails, and can't change it.
-  const f = (await call('GET', '/groupes/PG/gestion', undefined, FAN)).body;
+  const f = (await call('GET', '/groups/PG/manage', undefined, FAN)).body;
   assert.ok(!f.admin && !('email' in f.members[0]));
-  assert.equal((await call('POST', '/groupes/PG/membres', { name: 'Intrus' }, FAN)).status, 403);
+  assert.equal((await call('POST', '/groups/PG/members', { name: 'Intrus' }, FAN)).status, 403);
   // Jules adds a baby, gives it parents, makes Fanny a manager and Guy Fanny's partner.
-  const baby = (await call('POST', '/groupes/PG/membres', { name: 'Bébé' }, JULES)).body.id;
-  assert.equal((await call('PATCH', `/groupes/PG/membres/${baby}`, { parents: ['m-jules', 'm-fan'] }, JULES)).status, 200);
-  assert.equal((await call('PATCH', '/groupes/PG/membres/m-fan', { admin: true, partner: 'm-guy' }, JULES)).status, 200);
+  const baby = (await call('POST', '/groups/PG/members', { name: 'Bébé' }, JULES)).body.id;
+  assert.equal((await call('PATCH', `/groups/PG/members/${baby}`, { parents: ['m-jules', 'm-fan'] }, JULES)).status, 200);
+  assert.equal((await call('PATCH', '/groups/PG/members/m-fan', { admin: true, partner: 'm-guy' }, JULES)).status, 200);
   assert.deepEqual(plRows("SELECT partner_id FROM partners WHERE member_id='m-guy'"), [{ partner_id: 'm-fan' }]);
   assert.equal(plRows(`SELECT COUNT(*) n FROM guardians WHERE child_id='${baby}'`)[0].n, 2);
   // Fanny, now a manager, can't take away the owner's role.
-  assert.equal((await call('PATCH', '/groupes/PG/membres/m-jules', { admin: false }, FAN)).status, 403);
-  assert.equal((await call('DELETE', '/groupes/PG/membres/m-jules', undefined, FAN)).status, 403);
+  assert.equal((await call('PATCH', '/groups/PG/members/m-jules', { admin: false }, FAN)).status, 403);
+  assert.equal((await call('DELETE', '/groups/PG/members/m-jules', undefined, FAN)).status, 403);
   // Families: rename one, add one with the baby.
   const fams = v.families.map(fm => fm.id === 'f-tre' ? { ...fm, name: 'Tremblay-Gagnon' } : fm);
-  assert.equal((await call('PUT', '/groupes/PG/familles', { families: [...fams, { name: 'Bébés', members: [baby] }] }, JULES)).status, 200);
-  const after = (await call('GET', '/groupes/PG', undefined, JULES)).body;
+  assert.equal((await call('PUT', '/groups/PG/families', { families: [...fams, { name: 'Bébés', members: [baby] }] }, JULES)).status, 200);
+  const after = (await call('GET', '/groups/PG', undefined, JULES)).body;
   assert.deepEqual(after.families.map(fm => fm.name), ['Tremblay-Gagnon', 'Gagnon', 'Bébés']);
-  assert.ok(after.members.some(m => m.name === 'Bébé'), 'the new member can take part in a pige');
+  assert.ok(after.members.some(m => m.name === 'Bébé'), 'the new member can take part in an exchange');
   // Back as they were, for the other tests.
-  await call('PATCH', '/groupes/PG/membres/m-fan', { admin: false, partner: null }, JULES);
-  await call('PUT', '/groupes/PG/familles', { families: v.families }, JULES);
+  await call('PATCH', '/groups/PG/members/m-fan', { admin: false, partner: null }, JULES);
+  await call('PUT', '/groups/PG/families', { families: v.families }, JULES);
 });
 
-test('renaming a member follows into the piges; removing someone who took part in a pige keeps them, inactive', async () => {
-  assert.equal((await call('PATCH', '/groupes/PG/membres/m-guy', { name: 'Guy C.' }, JULES)).status, 200);
-  const p = (await post('/groupes/PG/piges', { name: 'Avec Guy', members: ['m-guy', 'm-fan'] }, JULES)).body;
+test('renaming a member follows into the exchanges; removing someone who took part in an exchange keeps them, inactive', async () => {
+  assert.equal((await call('PATCH', '/groups/PG/members/m-guy', { name: 'Guy C.' }, JULES)).status, 200);
+  const p = (await post('/groups/PG/exchanges', { name: 'Avec Guy', members: ['m-guy', 'm-fan'] }, JULES)).body;
   assert.ok((await get('/admin', { 'x-admin': p.admin })).body.people.some(x => x.name === 'Guy C.'));
-  assert.deepEqual((await call('DELETE', '/groupes/PG/membres/m-guy', undefined, JULES)).body, { kept: true });
+  assert.deepEqual((await call('DELETE', '/groups/PG/members/m-guy', undefined, JULES)).body, { kept: true });
   assert.deepEqual(plRows("SELECT active FROM members WHERE id='m-guy'"), [{ active: 0 }]);
-  const tmp = (await call('POST', '/groupes/PG/membres', { name: 'De passage' }, JULES)).body.id;
-  assert.deepEqual((await call('DELETE', `/groupes/PG/membres/${tmp}`, undefined, JULES)).body, { kept: false });
+  const tmp = (await call('POST', '/groups/PG/members', { name: 'De passage' }, JULES)).body.id;
+  assert.deepEqual((await call('DELETE', `/groups/PG/members/${tmp}`, undefined, JULES)).body, { kept: false });
   assert.deepEqual(plRows(`SELECT id FROM members WHERE id='${tmp}'`), []);
 });
 
 test('creating a group from Pigeon: its owner manages it, it is ready for Potluck, and it is renamed here', async () => {
-  assert.equal((await call('POST', '/groupes', { name: 'Cousins', memberName: 'Fanny' })).status, 401);
-  const c = (await call('POST', '/groupes', { name: 'Cousins', memberName: 'Fanny' }, FAN)).body;
+  assert.equal((await call('POST', '/groups', { name: 'Cousins', memberName: 'Fanny' })).status, 401);
+  const c = (await call('POST', '/groups', { name: 'Cousins', memberName: 'Fanny' }, FAN)).body;
   const mine = (await session(FAN)).groups.find(g => g.id === c.id);
   assert.ok(mine && mine.admin);
   assert.equal(plRows(`SELECT COUNT(*) n FROM categories WHERE group_id='${c.id}'`)[0].n, 7);
-  assert.equal((await call('PUT', `/groupes/${c.id}`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
-  assert.equal((await call('PUT', `/groupes/${c.id}`, { name: 'Pas à toi' }, JULES)).status, 403);
-  assert.equal((await call('GET', `/groupes/${c.id}/gestion`, undefined, FAN)).body.owner, c.member);
+  assert.equal((await call('PUT', `/groups/${c.id}`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
+  assert.equal((await call('PUT', `/groups/${c.id}`, { name: 'Pas à toi' }, JULES)).status, 403);
+  assert.equal((await call('GET', `/groups/${c.id}/manage`, undefined, FAN)).body.owner, c.member);
+});
+
+test('the group routes from before the code was in English still work; refusals are in the request language', async () => {
+  const v = (await call('GET', '/groupes/PG', undefined, JULES)).body;
+  assert.equal(v.id, 'PG');
+  assert.ok(Array.isArray(v.exchanges));
+  assert.equal((await call('GET', '/groupes/PG/gestion', undefined, JULES)).body.owner, 'm-jules');
+  const p = (await call('POST', '/groupes/PG/piges', { name: 'Vieille route', members: ['m-fan', 'm-jules'] }, JULES)).body;
+  assert.ok(p.admin);
+  const en = await call('GET', '/groups/AUTRE', undefined, FAN + '; lang=en');
+  assert.deepEqual([en.status, en.body.code, en.body.error], [403, 'group.notMember', 'You are not a member of this group.']);
+  // A refusal of the shared group code: its key, in the request language.
+  const shared = await call('PUT', '/groups/PG', { name: 'Pas à toi' }, FAN + '; lang=en');
+  assert.deepEqual([shared.status, shared.body.code, shared.body.error], [403, 'group.adminOnly', "Only the group's organizers can do this"]);
 });

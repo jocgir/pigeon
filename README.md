@@ -2,14 +2,15 @@
 
 *[Version française : LISEZMOI.md](LISEZMOI.md)*
 
-A Secret Santa organizer with no passwords and no ads. The app itself is in French.
+A Secret Santa organizer with no passwords and no ads, in French and English:
+- the language comes from the `lang` cookie (`fr` or `en`, shared with Potluck across the domain), else from the browser's language, else French; the FR/EN button at the top switches it;
 - one single-use invite link per person, or one sign-up link for the whole group;
 - draw rules: spouses, no reciprocity, not the same person as last year, exclusion groups;
 - personal exclusions: everyone may name people they would rather not give to, up to half of the other participants and at least 2 (one-way, hidden even from the organizer, who only sees how many there are; locked once the draw is made);
 - adding or removing someone after the draw without redoing it (only one person's name changes);
 - wish lists: up to 5 links per idea (local bookshops and stores first, if you like), a picture always shown whole, never cropped, a price and details; reserving an idea, hidden from its owner;
 - anonymous messages both ways between a person and their secret Santa;
-- a clear budget: the organizer says whether the amount includes taxes, and picks their region. Everyone also sees the other amount, as a guide: « 70 $ avant taxes, soit environ 80,48 $ taxes incluses au Québec ». The rates are in `shared/budget.ts`;
+- a clear budget: the organizer says whether the amount includes taxes, and picks their region. Everyone also sees the other amount, as a guide: “$70 before taxes, that is about $80.48 taxes included in Quebec”. The rates are in `shared/budget.ts`;
 - successive editions of the same group;
 - **a draw made elsewhere** (Pikkado, a hat…): each person says whom they drew, once. Pigeon checks that nobody is drawn twice and says the draw is complete once everyone has answered; the organizer sees who answered, never who drew whom, and can clear an answer made by mistake. If someone drops out, whoever drew them takes the person they had drawn, so the chain stays complete.
 
@@ -21,11 +22,12 @@ Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propos
 |---|---|
 | `public/index.html` | The page (the frame only; the views are drawn by `app.js`) |
 | `public/style.css` | The styles |
-| `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `groupes`, `gerer`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js`, a generated file that is not in git |
+| `src/ui/*.ts` | The UI code (TypeScript), one module per view (`home`, `groups`, `manage`, `admin`, `join`, `me`) and per tool (`dom`, `api`, `i18n`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` reads the address and shows the matching view. `npm run build:ui` bundles them with esbuild into `public/app.js`, a generated file that is not in git |
 | `functions/api/[[path]].ts` | The API router (Cloudflare Pages Functions) |
-| `server/*.ts` | The API code, one module per area: access (`access`), Potluck (`potluck`), groups and managing them (`groupes`, `gestion`), organizer (`groups`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
-| `commun/groupes/`, `commun/schema.sql` | The group rules (members, managers and owner, couples, parents, families), the same as in Potluck, and its database schema. It is a **copy** of the `descaps-commun` repository: never edit it here; change `descaps-commun`, then copy again (`node ../descaps-commun/scripts/copier.mjs .`). `test/commun.test.ts` checks that the copy is up to date when that repository sits next to this one |
+| `server/*.ts` | The API code, one module per area: access (`access`), Potluck (`potluck`), groups and managing them (`groups`, `manage`), organizer (`organizer`), draw (`draw`), sign-up (`join`), participant space (`me`), wishes (`wishes`). Table and request types are in `server/types.ts` |
+| `common/groups/`, `common/schema.sql`, `common/ORIGIN` | The group rules (members, managers and owner, couples, parents, families), the same as in Potluck, and its database schema. Its refusals have their own French and English texts, returned with their key as `code`. It is a **copy** of the `descaps-common` repository (`common/ORIGIN` names the commit): never edit it here; change `descaps-common`, then copy again (`node ../descaps-common/scripts/copy.mjs .`). `test/common.test.ts` checks that the copy is up to date when that repository sits next to this one |
 | `shared/draw.ts` | The draw rules, with no database (tested in `test/draw.test.ts`). The draw made elsewhere is described at the top of `server/draw.ts` |
+| `shared/i18n.ts`, `shared/locales/` | The languages: `fr.ts` and `en.ts` hold every text of the UI, the API errors and the draw notes, under the same keys (tsc checks that `en.ts` has them all). `t()` translates a key, `pickLang()` picks a request's language, and dates and amounts are formatted per language. The API answers errors as `{ error, code }`: `error` in the person's language, `code` the stable key |
 | `shared/api.ts` | The API response types, shared by the server (which produces them) and the UI (which reads them): tsc checks that both agree |
 | `migrations/*.sql` | The D1 database tables, one migration per change, in order. They are tracked in the `pigeon_migrations` table, so the database can be shared with another app |
 | `scripts/import-json.mjs` | Imports a group made elsewhere (for example extracted from Pikkado): participants, lists, links and pictures. See the top of the file |
@@ -54,7 +56,9 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year, personal exclusions.
-- `test/potluck.test.mjs` checks the login with Potluck: a valid, expired or unknown session, a participant with no invitation, a manager of the group; and managing the group from Pigeon, on Potluck's real schema (`commun/schema.sql`).
+- `test/i18n.test.ts` checks the languages: both catalogs have the same keys and the same `{params}`, plurals, and the choice of language (cookie, browser, French).
+- `test/budget.test.ts` checks the budget wording in both languages, including the values saved before the code was in English.
+- `test/potluck.test.mjs` checks the login with Potluck: a valid, expired or unknown session, a participant with no invitation, a manager of the group; and managing the group from Pigeon, on Potluck's real schema (`common/schema.sql`).
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
@@ -90,16 +94,20 @@ Cloudflare's free tier (Pages, Functions and D1) is plenty for family use.
 
 ## One login with Potluck (optional)
 
-If your family also uses [Potluck](https://github.com/jocgir/potluck), the two apps share accounts and groups. Once logged in, Pigeon opens on « Mes groupes »: each group with its exchanges. A group's managers create an exchange by ticking the members who take part. The group's couples never draw each other, and families can be kept apart too. There is no link to send: everyone sees their exchanges by logging in.
+If your family also uses [Potluck](https://github.com/jocgir/potluck), the two apps share accounts and groups. Once logged in, Pigeon opens on “My groups”: each group with its exchanges. A group's managers create an exchange by ticking the members who take part. The group's couples never draw each other, and families can be kept apart too. There is no link to send: everyone sees their exchanges by logging in.
 
-The group is managed in Pigeon just as in Potluck (« Gérer le groupe »): its members, their role, couples, responsible parents, families and its name. A group can also be created from « Mes groupes ». The rules are Potluck's, in the shared code `commun/groupes/`: a group has an owner (who created it) and managers; at least one manager always remains; a member who took part in an exchange or brought a dish becomes inactive instead of being erased. A group created in Pigeon has no meal: in Potluck, its managers create the first one when they open it.
+The group is managed in Pigeon just as in Potluck (“Manage the group”): its members, their role, couples, responsible parents, families and its name. A group can also be created from “My groups”. The rules are Potluck's, in the shared code `common/groups/`: a group has an owner (who created it) and managers; at least one manager always remains; a member who took part in an exchange or brought a dish becomes inactive instead of being erased. A group created in Pigeon has no meal: in Potluck, its managers create the first one when they open it.
 
 - `wrangler.toml` binds Potluck's database (`PL`). Pigeon reads its sessions and accounts there, and reads and changes the groups (with the shared rules) and the members' last login. `POTLUCK_URL` says where to log in.
 - Potluck must set `COOKIE_DOMAIN`: its session cookie then covers the whole domain, and both apps must be on that domain.
 - An exchange is linked to a Potluck group by `groups.pl_group`, and each participant to a member by `people.member_id` (`migrations/0003_potluck_members.sql`).
-- On arrival, the page checks once, without showing anything, whether the person is already logged in to Potluck. If not, the « Me connecter » button goes through Potluck's login page, which brings them back to Pigeon.
+- On arrival, the page checks once, without showing anything, whether the person is already logged in to Potluck. If not, the “Log in” button goes through Potluck's login page, which brings them back to Pigeon.
 - Without Potluck, remove the `PL` block and `POTLUCK_URL`: Pigeon works with its personal links.
+
+## Addresses from before
+
+The API and the page addresses are in English (`/api/exchanges`, `/api/groups/:id/manage`, `#group=`, `#new=`, `#manage=`). The former French ones still work (`/api/groupes/:id/gestion`, `#groupe=`, `#nouvelle=`, `#gerer=`…), like the links already sent (`#me=`, `#admin=`, `#invite=`, `#join=`, `#g=`) and the data the browser kept (`localStorage` key `pigeon`).
 
 ## Contributing
 
-Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data.
+Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text goes in both `shared/locales/fr.ts` and `shared/locales/en.ts`.

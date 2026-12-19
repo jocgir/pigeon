@@ -6,9 +6,9 @@ export type { Opts };
 /** Bindings of the Pages project (wrangler.toml). */
 export interface Env {
   DB: D1Database;
-  PL?: D1Database;        // la base de Potluck (comptes, sessions, groupes, membres), en lecture seulement
-  POTLUCK_URL?: string;   // ex. https://potluck.descaps.ca : où se connecter
-  PIGEON_URL?: string;    // ex. https://pigeon.descaps.ca : l'adresse de Pigeon sur ce domaine
+  PL?: D1Database;        // Potluck's database (accounts, sessions, groups, members)
+  POTLUCK_URL?: string;   // e.g. https://potluck.descaps.ca: where to log in
+  PIGEON_URL?: string;    // e.g. https://pigeon.descaps.ca: Pigeon's address on that domain
 }
 
 // ---------- D1 rows (one interface per table) ----------
@@ -46,7 +46,7 @@ export interface WishRow {
   id: string;
   person: string;
   title: string;
-  links: string;           // JSON : WishLink[]
+  links: string;           // JSON: WishLink[]
   image: string | null;
   image_suggested: number;
   price: string | null;
@@ -73,7 +73,8 @@ export interface MeCtx {
 }
 
 // ---------- request bodies (untrusted JSON: every field may be missing or of another type) ----------
-export interface CreateGroupBody {
+/** A new exchange, organized with links (POST /api/exchanges). */
+export interface CreateExchangeBody {
   name?: unknown;
   organizer?: unknown;
   plays?: unknown;
@@ -82,23 +83,23 @@ export interface CreateGroupBody {
   budget?: unknown;
   message?: unknown;
   noMutual?: unknown;
-  taxes?: unknown;        // budget : 'incluses' ou 'avant'
+  taxes?: unknown;        // budget: 'included' or 'before' (the old 'incluses' and 'avant' still work)
   taxRegion?: unknown;
   taxRate?: unknown;
 }
-export interface GroupBody {
+export interface ExchangeBody {
   name?: unknown;
   date?: unknown;
   budget?: unknown;
   message?: unknown;
   opts?: unknown;
 }
-export interface DeleteGroupBody {
-  confirm?: unknown;       // le nom de la pige, retapé par l'organisateur
+export interface DeleteExchangeBody {
+  confirm?: unknown;       // the exchange's name, typed again by the organizer
 }
 export interface PersonBody {
   name?: unknown;
-  member?: unknown;        // pige d'un groupe : l'id du membre à ajouter
+  member?: unknown;        // exchange of a group: the id of the member to add
   spouse?: unknown;
   excl?: unknown;
   active?: unknown;
@@ -112,17 +113,17 @@ export interface JoinBody {
 }
 export interface WishBody {
   title?: unknown;
-  links?: unknown;         // tableau d'adresses, ou texte avec une adresse par ligne
-  url?: unknown;           // un seul lien (anciennes versions de la page)
-  image?: unknown;         // adresse https://…, ou null pour l'enlever
-  confirm?: unknown;       // le propriétaire a revu l'idée : les liens et l'image ne sont plus « suggérés »
+  links?: unknown;         // an array of addresses, or text with one address per line
+  url?: unknown;           // a single link (older versions of the page)
+  image?: unknown;         // an https://… address, or null to remove it
+  confirm?: unknown;       // the owner checked the idea: its links and picture are no longer « suggested »
   price?: unknown;
   note?: unknown;
 }
 export interface IdsBody {
   ids?: unknown;
 }
-/** « J'ai pigé… » (pige manuelle). */
+/** « I drew… » (a draw made elsewhere). */
 export interface ReceiverBody {
   receiver?: unknown;
 }

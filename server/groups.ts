@@ -1,183 +1,116 @@
-// The organizer's side: creating a group, its settings and its participants.
+// Pigeon starts from Potluck's groups: whoever is logged in sees their groups (members, couples, families,
+// read in Potluck's database) and each group's exchanges. The managers of a group (members.is_admin) create
+// and delete its exchanges, choosing who takes part among its members. Potluck's tables are only read here
+// (managing the group itself is in manage.ts).
+import type { GroupExchange, GroupView, MyGroup, GroupMember, Opts } from '../shared/api.ts';
 import { cleanRule } from '../shared/budget.ts';
-import type { AdminView, CreateGroupResponse, Opts } from '../shared/api.ts';
-import { now, rid, json, fail, clip, parseOpts } from './util.ts';
-import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
-import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete } from './draw.ts';
-import { lastSeenOf, plTies } from './potluck.ts';
-import type { Env, GroupRow, CreateGroupBody, GroupBody, PersonBody, DeleteGroupBody } from './types.ts';
+import { t, pickLang, locale, type Lang } from '../shared/i18n.ts';
+import { json, fail, now, rid, clip, placeholders } from './util.ts';
+import { plAccount, plMembers, type PlAccount } from './potluck.ts';
+import type { Env, GroupRow, PersonRow } from './types.ts';
 
-export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
-  const people = await peopleOf(env, g.id);
-  const counts = await env.DB.prepare('SELECT person, COUNT(*) n FROM wishes WHERE person IN (SELECT id FROM people WHERE group_id=?) GROUP BY person').bind(g.id).all<{ person: string; n: number }>();
-  const wc = Object.fromEntries(counts.results.map(c => [c.person, c.n]));
-  // L'organisateur ne voit que le nombre d'exclusions personnelles, jamais qui exclut qui.
-  const av = await env.DB.prepare('SELECT COUNT(*) n FROM avoid a JOIN people p ON p.id=a.person JOIN people o ON o.id=a.other WHERE p.group_id=? AND p.active=1 AND o.active=1').bind(g.id).first<{ n: number }>();
-  // Pige manuelle : qui a indiqué sa pige, jamais qui il a pigé.
-  const manual = isManual(g);
-  const givers = manual ? new Set((await env.DB.prepare('SELECT giver FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).all<{ giver: string }>()).results.map(r => r.giver)) : null;
-  // Pige d'un groupe : on ajoute quelqu'un parmi les membres du groupe qui n'y sont pas encore.
-  const inPige = new Set(people.map(p => p.member_id).filter(Boolean));
-  const candidates = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM members WHERE group_id=? AND active=1 AND in_memory=0 ORDER BY name')
-    .bind(g.pl_group).all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results.filter(m => !inPige.has(m.id)) : undefined;
-  // Dernière connexion : la plus récente entre Pigeon et Potluck (les deux apps la notent sur le membre).
-  const pl = g.pl_group ? await lastSeenOf(env, people.map(p => p.member_id)) : {};
-  // Couples et familles : ceux de Potluck, lus maintenant. Rien n'est copié dans la pige.
-  const ties = g.pl_group ? await plTies(env, people.map(p => p.member_id)) : null;
-  const names = new Map(people.filter(p => p.member_id).map(p => [p.member_id as string, p.name]));
-  const families = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(g.pl_group)
-    .all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results : undefined;
-  const plNames = ties && env.PL ? new Map((await env.PL.prepare('SELECT id, name FROM members WHERE group_id=?').bind(g.pl_group).all<{ id: string; name: string }>()).results.map(m => [m.id, m.name])) : new Map<string, string>();
-  const latest = (a: string | null, b?: string) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
+type Mine = { id: string; group_id: string; is_admin: number };
+
+/** The logged-in account, or 401 with where to log in. */
+export async function needAccount(env: Env, req: Request): Promise<PlAccount> {
+  return await plAccount(env, req) || fail(401, 'account.loginRequired');
+}
+/** My membership in a Potluck group, or 403. */
+async function memberOf(env: Env, acc: PlAccount, gid: string): Promise<Mine> {
+  return (await plMembers(env, acc)).find(m => m.group_id === gid) || fail(403, 'group.notMember');
+}
+/** The exchanges of these Potluck groups, with my tokens: personal when I take part, organizer when I manage. */
+async function exchangesOf(env: Env, gids: string[], mine: Mine[]): Promise<Map<string, GroupExchange[]>> {
+  const out = new Map<string, GroupExchange[]>(gids.map(g => [g, []]));
+  if (!gids.length) return out;
+  const gs = (await env.DB.prepare(`SELECT * FROM groups WHERE pl_group IN (${placeholders(gids.length)}) ORDER BY COALESCE(date, created) DESC`).bind(...gids).all<GroupRow>()).results;
+  if (!gs.length) return out;
+  const ids = mine.map(m => m.id);
+  const people = ids.length ? (await env.DB.prepare(`SELECT * FROM people WHERE group_id IN (${placeholders(gs.length)}) AND member_id IN (${placeholders(ids.length)})`)
+    .bind(...gs.map(g => g.id), ...ids).all<PersonRow>()).results : [];
+  for (const g of gs) {
+    const p = people.find(x => x.group_id === g.id);
+    const manages = mine.some(m => m.group_id === g.pl_group && m.is_admin) || !!p?.is_admin;
+    let token = p?.token || null;
+    // No invitation to open: the Potluck account is enough. The personal link is made on the first visit.
+    if (p && p.active && !token) {
+      token = rid();
+      await env.DB.prepare('UPDATE people SET token=?, invite=NULL, joined=COALESCE(joined,?) WHERE id=?').bind(token, now(), p.id).run();
+    }
+    out.get(g.pl_group as string)?.push({ id: g.id, name: g.name, date: g.date, budget: g.budget, edition: g.edition,
+      ...(p && p.active && token ? { me: token } : {}), ...(manages ? { admin: g.admin } : {}) });
+  }
+  return out;
+}
+/** My Potluck groups and their exchanges. */
+export async function myGroups(env: Env, acc: PlAccount, lang: Lang): Promise<MyGroup[]> {
+  const mine = await plMembers(env, acc);
+  if (!mine.length || !env.PL) return [];
+  const gids = [...new Set(mine.map(m => m.group_id))];
+  const names = (await env.PL.prepare(`SELECT id, name FROM groups WHERE id IN (${placeholders(gids.length)})`).bind(...gids).all<{ id: string; name: string }>()).results;
+  const exchanges = await exchangesOf(env, gids, mine);
+  return names.map(g => ({ id: g.id, name: g.name, admin: mine.some(m => m.group_id === g.id && m.is_admin), exchanges: exchanges.get(g.id) || [] }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale(lang)));
+}
+
+/** GET /api/groups/:gid: the group's members, couples and families (from Potluck), and its exchanges. */
+export async function groupView(env: Env, req: Request, gid: string): Promise<Response> {
+  return json(await readGroup(env, await needAccount(env, req), gid));
+}
+async function readGroup(env: Env, acc: PlAccount, gid: string): Promise<GroupView> {
+  const me = await memberOf(env, acc, gid);
+  const PL = env.PL as D1Database;
+  const g = await PL.prepare('SELECT id, name FROM groups WHERE id=?').bind(gid).first<{ id: string; name: string }>() || fail(404, 'group.gone');
+  const members = (await PL.prepare(`SELECT m.id, m.name, m.last_seen, (m.email IS NOT NULL OR m.account_id IS NOT NULL) account,
+      (SELECT partner_id FROM partners WHERE member_id=m.id) partner, EXISTS(SELECT 1 FROM guardians WHERE child_id=m.id) child,
+      (SELECT group_concat(family_id) FROM member_families WHERE member_id=m.id) fams
+    FROM members m WHERE m.group_id=? AND m.active=1 AND m.in_memory=0 ORDER BY m.name`).bind(gid)
+    .all<{ id: string; name: string; last_seen: string | null; account: number; partner: string | null; child: number; fams: string | null }>()).results;
+  const families = (await PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(gid).all<{ id: string; name: string }>()).results;
+  const all = await plMembers(env, acc);
   return {
-    ...(candidates ? { candidates } : {}),
-    ...(families ? { families } : {}),
-    group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
-    people: people.map(p => ({
-      id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
-      invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
-      ...(givers ? { declared: givers.has(p.id) } : {}),
-      ...(ties ? { spouse: null, excl: null, partner: p.member_id && ties.partner[p.member_id] ? names.get(ties.partner[p.member_id]) || plNames.get(ties.partner[p.member_id]) || null : null,
-        families: p.member_id ? ties.families[p.member_id] || [] : [] } : {})
-    }))
+    id: g.id, name: g.name, admin: !!me.is_admin, me: me.id, families,
+    members: members.map((m): GroupMember => ({ id: m.id, name: m.name, partner: m.partner, families: m.fams ? m.fams.split(',') : [], child: !!m.child, account: !!m.account, ...(me.is_admin ? { lastSeen: m.last_seen } : {}) })),
+    exchanges: (await exchangesOf(env, [gid], all)).get(gid) || []
   };
 }
-/** The organizer's view read again after a change, with the note about the draw if there is one. */
-const refreshed = async (env: Env, req: Request, note: string | null): Promise<Response> =>
-  json({ ...(await adminView(env, await groupByAdmin(env, req))), note });
 
-export async function createGroup(env: Env, body: CreateGroupBody): Promise<Response> {
-  const name = clip(body.name, 80) || fail(400, 'Donnez un nom au groupe');
-  const org = clip(body.organizer, 60) || fail(400, 'Indiquez votre prénom');
+export interface GroupExchangeBody {
+  name?: unknown; date?: unknown; budget?: unknown; message?: unknown;
+  members?: unknown;        // ids of the members who take part
+  manualDraw?: unknown;     // the draw was made elsewhere
+  noMutual?: unknown;       // no reciprocity
+  reserveFrom?: unknown;    // YYYY-MM-DD: before it, one reserves only in the list of the person one drew
+  families?: unknown;       // the group's families whose members do not draw each other
+  hideLists?: unknown;
+  taxes?: unknown; taxRegion?: unknown; taxRate?: unknown;
+}
+/** POST /api/groups/:gid/exchanges: a manager creates an exchange; its people are members of the group.
+ *  Couples and families are never copied: the draw reads them from Potluck (Potluck's partners never draw each other,
+ *  nor do members of the families chosen here). */
+export async function createGroupExchange(env: Env, req: Request, gid: string, b: GroupExchangeBody): Promise<Response> {
+  const acc = await needAccount(env, req);
+  const view = await readGroup(env, acc, gid);
+  if (!view.admin) fail(403, 'group.managersCreate');
+  const name = clip(b.name, 80) || fail(400, 'exchange.nameRequired');
+  const ids = new Set(Array.isArray(b.members) ? b.members.map(String) : []);
+  const chosen = view.members.filter(m => ids.has(m.id));
+  if (chosen.length < 2) fail(400, 'exchange.needTwo');
+  const opts: Opts = { noSpouse: true, noMutual: !!b.noMutual, noRepeat: false, hideLists: !!b.hideLists, openJoin: false, selfExcl: true,
+    manualDraw: !!b.manualDraw, reserveFrom: /^\d{4}-\d{2}-\d{2}$/.test(String(b.reserveFrom ?? '')) ? String(b.reserveFrom) : null, families: (Array.isArray(b.families) ? b.families.map(String) : []).filter(f => view.families.some(x => x.id === f)), ...cleanRule(b) };
   const g = { id: rid(9), admin: rid(), join_code: rid(9) };
-  const opts: Opts = { noSpouse: true, noMutual: !!body.noMutual, noRepeat: true, hideLists: false, openJoin: true, selfExcl: true, ...cleanRule(body) };
-  const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created) VALUES (?,?,?,?,?,?,?,?,?)')
-    .bind(g.id, g.admin, g.join_code, name, clip(body.date, 10), clip(body.budget, 30), clip(body.message, 500), JSON.stringify(opts), now())];
-  const meToken = rid();
-  const plays = body.plays !== false;
-  stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,token,is_admin,active,joined,pos) VALUES (?,?,?,?,1,?,?,0)')
-    .bind(rid(9), g.id, org, meToken, plays ? 1 : 0, now()));
-  const list = Array.isArray(body.people) ? body.people : [];
-  const names = [...new Set(list.map(x => clip(x, 60)).filter((x): x is string => !!x))].slice(0, 200);
-  names.forEach((n, i) => stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(rid(9), g.id, n, rid(12), i + 1)));
+  const pid = new Map(chosen.map(m => [m.id, rid(9)]));
+  const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created,pl_group) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(g.id, g.admin, g.join_code, name, clip(b.date, 10), clip(b.budget, 30), clip(b.message, 500), JSON.stringify(opts), now(), gid)];
+  // Whoever creates the exchange organizes it; if they do not take part, they are in it anyway, inactive.
+  if (!pid.has(view.me)) {
+    const me = (await env.PL?.prepare('SELECT name FROM members WHERE id=?').bind(view.me).first<{ name: string }>())?.name || t(pickLang(req), 'person.organizer');
+    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,0,1,?,0)').bind(rid(9), g.id, me, view.me));
+  }
+  chosen.forEach((m, i) => {
+    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,1,?,?,?)')
+      .bind(pid.get(m.id), g.id, m.name, m.id === view.me ? 1 : 0, m.id, i + 1));
+  });
   await env.DB.batch(stmts);
-  return json({ admin: g.admin, me: meToken, id: g.id, name } satisfies CreateGroupResponse);
-}
-export async function getAdmin(env: Env, req: Request): Promise<Response> {
-  return json(await adminView(env, await groupByAdmin(env, req)));
-}
-export async function updateGroup(env: Env, req: Request, b: GroupBody): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const before = parseOpts(g);
-  const asked = (b.opts && typeof b.opts === 'object' ? b.opts : {}) as Record<string, unknown>;
-  const opts: Opts = { ...before, ...asked };
-  if ('reserveFrom' in asked) opts.reserveFrom = /^\d{4}-\d{2}-\d{2}$/.test(String(asked.reserveFrom ?? '')) ? String(asked.reserveFrom) : null;
-  if ('families' in asked) opts.families = Array.isArray(asked.families) ? [...new Set(asked.families.map(String))].slice(0, 50) : [];
-  if (g.drawn && !before.manualDraw && 'families' in asked && JSON.stringify(opts.families) !== JSON.stringify(before.families || [])) fail(409, 'Annulez la pige avant de changer les familles qui comptent : sinon la pige ne les respecterait plus.');
-  // Le budget : ses réglages sont vérifiés, et remplacés ensemble quand l'organisateur en change un.
-  if (['taxes', 'taxRate', 'taxRegion'].some(k => k in asked)) {
-    delete opts.taxes; delete opts.taxRate; delete opts.taxRegion;
-    Object.assign(opts, cleanRule(asked));
-  }
-  const switching = !!opts.manualDraw !== !!before.manualDraw;
-  if (switching && g.drawn) fail(409, 'La pige de cette édition est faite : annulez-la avant de changer la façon de piger.');
-  // Passer de la pige manuelle à la pige par Pigeon efface les réponses déjà données.
-  if (switching && !opts.manualDraw) await env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).run();
-  await env.DB.prepare('UPDATE groups SET name=?, date=?, budget=?, message=?, opts=? WHERE id=?')
-    .bind(clip(b.name ?? g.name, 80) || g.name, b.date !== undefined ? clip(b.date, 10) : g.date, b.budget !== undefined ? clip(b.budget, 30) : g.budget,
-      b.message !== undefined ? clip(b.message, 500) : g.message, JSON.stringify(opts), g.id).run();
-  return json(await adminView(env, await groupByAdmin(env, req)));
-}
-export async function addPerson(env: Env, req: Request, b: PersonBody): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const id = rid(9);
-  if (g.pl_group) {
-    // Pige d'un groupe : un membre du groupe, qui y entrera en se connectant. Son conjoint, s'il participe, ne le pigera pas.
-    const m = env.PL && await env.PL.prepare('SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1')
-      .bind(String(b.member || ''), g.pl_group).first<{ id: string; name: string; partner: string | null }>() || fail(400, 'Choisissez un membre du groupe.');
-    if (await env.DB.prepare('SELECT 1 FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.id).first()) fail(409, `${m.name} participe déjà.`);
-    await env.DB.prepare('INSERT INTO people (id,group_id,name,member_id,pos) VALUES (?,?,?,?,?)').bind(id, g.id, m.name, m.id, await nextPos(env, g.id)).run();
-  } else {
-    const name = clip(b.name, 60) || fail(400, 'Prénom manquant');
-    await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
-  }
-  let note = null;
-  if (g.drawn) note = await insertIntoDraw(env, g, id);
-  return json({ ...(await adminView(env, g)), note });
-}
-export async function updatePerson(env: Env, req: Request, id: string, b: PersonBody): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const p = await personOf(env, g, id);
-  let note = null;
-  if (g.pl_group && ('spouse' in b || 'excl' in b)) fail(409, 'Les couples et les familles sont ceux du groupe : on les change dans le groupe, pas dans la pige.');
-  if (g.drawn && ('spouse' in b || 'excl' in b)) fail(409, 'Annulez la pige avant de changer les conjoints ou les exclusions : sinon la pige ne les respecterait plus.');
-  if ('spouse' in b) {
-    const s = b.spouse ? String(b.spouse) : null;
-    // lien réciproque
-    if (p.spouse) await env.DB.prepare('UPDATE people SET spouse=NULL WHERE id=? AND spouse=?').bind(p.spouse, p.id).run();
-    if (s) {
-      const other = await personOf(env, g, s, 'Conjoint introuvable');
-      if (other.spouse && other.spouse !== p.id) await env.DB.prepare('UPDATE people SET spouse=NULL WHERE id=?').bind(other.spouse).run();
-      await env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(p.id, s).run();
-    }
-    await env.DB.prepare('UPDATE people SET spouse=? WHERE id=?').bind(s, p.id).run();
-  }
-  if ('excl' in b) await env.DB.prepare('UPDATE people SET excl=? WHERE id=?').bind(clip(b.excl, 40), p.id).run();
-  if ('name' in b) await env.DB.prepare('UPDATE people SET name=? WHERE id=?').bind(clip(b.name, 60) || p.name, p.id).run();
-  if ('active' in b && !!b.active !== !!p.active) {
-    if (isManual(g)) {
-      if (!b.active) note = await leaveDeclared(env, g, p.id);
-      await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
-      if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
-      await refreshComplete(env, g);
-    } else {
-      if (g.drawn) note = b.active ? null : await removeFromDraw(env, g, p.id);
-      await env.DB.prepare('UPDATE people SET active=? WHERE id=?').bind(b.active ? 1 : 0, p.id).run();
-      if (g.drawn && b.active) note = await insertIntoDraw(env, g, p.id);
-    }
-  }
-  return refreshed(env, req, note);
-}
-export async function removePerson(env: Env, req: Request, id: string): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const p = await personOf(env, g, id);
-  if (p.is_admin) fail(400, 'L\'organisateur ne peut pas être supprimé ; décochez plutôt « participe ».');
-  let note = null;
-  if (isManual(g)) { if (p.active) note = await leaveDeclared(env, g, p.id); }
-  else if (g.drawn && p.active) note = await removeFromDraw(env, g, p.id);
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=? AND (giver=? OR receiver=?)').bind(g.id, g.edition, p.id, p.id),
-    env.DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(p.id),
-    env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=?').bind(p.id),
-    env.DB.prepare('DELETE FROM wishes WHERE person=?').bind(p.id),
-    env.DB.prepare('DELETE FROM avoid WHERE person=? OR other=?').bind(p.id, p.id),
-    env.DB.prepare('DELETE FROM people WHERE id=?').bind(p.id)
-  ]);
-  if (isManual(g)) await refreshComplete(env, g);
-  return refreshed(env, req, note);
-}
-/** Deletes the whole exchange, for good: its people, lists, draws, messages and exclusions, every edition.
- *  The organizer types its name again, so a slip cannot do it. */
-export async function deleteGroup(env: Env, req: Request, b: DeleteGroupBody): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const same = (s: unknown) => String(s ?? '').trim().toLocaleLowerCase('fr');
-  if (same(b.confirm) !== same(g.name)) fail(400, `Pour confirmer, tapez le nom exact de la pige : « ${g.name} ».`);
-  const people = 'SELECT id FROM people WHERE group_id=?1';
-  await env.DB.batch([
-    env.DB.prepare(`DELETE FROM wishes WHERE person IN (${people})`).bind(g.id),
-    env.DB.prepare(`DELETE FROM avoid WHERE person IN (${people}) OR other IN (${people})`).bind(g.id),
-    env.DB.prepare('DELETE FROM messages WHERE group_id=?').bind(g.id),
-    env.DB.prepare('DELETE FROM draws WHERE group_id=?').bind(g.id),
-    env.DB.prepare('DELETE FROM people WHERE group_id=?').bind(g.id),
-    env.DB.prepare('DELETE FROM groups WHERE id=?').bind(g.id)
-  ]);
-  return json({ ok: true });
-}
-/** A new invite link for someone: the old link and their personal link stop working. */
-export async function reinvite(env: Env, req: Request, id: string): Promise<Response> {
-  const g = await groupByAdmin(env, req);
-  const p = await personOf(env, g, id);
-  if (p.is_admin) fail(400, 'Votre propre lien est dans « Mon espace ».');
-  await env.DB.prepare('UPDATE people SET invite=?, token=NULL, joined=NULL WHERE id=?').bind(rid(12), p.id).run();
-  return json(await adminView(env, g));
+  return json({ id: g.id, admin: g.admin, name });
 }

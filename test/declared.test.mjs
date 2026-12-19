@@ -1,4 +1,4 @@
-// Declared draw (« pige manuelle »): the draw was made elsewhere (Pikkado…) and each person says whom they drew.
+// Declared draw (a draw made elsewhere, « pige manuelle »): the draw was made elsewhere (Pikkado…) and each person says whom they drew.
 // Same setup as api.test.mjs: a throwaway local database and the app run by wrangler. Run: npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +44,7 @@ const me = n => ok('GET', '/me', null, G[n]);
 const declare = (from, to) => api('PUT', '/me/draw', { receiver: ID[to] }, G[from]);
 
 test('setting up: the organizer says the draw was made elsewhere', async () => {
-  const d = await ok('POST', '/groups', { name: 'Pige Pikkado', organizer: 'Ana', people: NAMES });
+  const d = await ok('POST', '/exchanges', { name: 'Pige Pikkado', organizer: 'Ana', people: NAMES });
   G.admin = { admin: d.admin }; G.Ana = { me: d.me };
   const v = await admin();
   for (const p of v.people) {
@@ -73,7 +73,8 @@ test('nobody can declare themselves, an unknown person, or someone already decla
   assert.equal((await api('PUT', '/me/draw', { receiver: 'nope' }, G.Ben)).status, 404);
   const r = await declare('Cam', 'Ben');
   assert.equal(r.status, 409);
-  assert.match(r.body.error, /déjà indiqué/);
+  assert.equal(r.body.code, 'draw.receiverTaken');
+  assert.match(r.body.error, /Ben/);
   assert.equal((await me('Cam')).recipient, null, 'the refused declaration is not kept');
 });
 
@@ -102,7 +103,7 @@ test('Maude\'s case: someone leaves, and whoever drew them takes the person they
   for (const [a, b] of [['Ben', 'Cam'], ['Dom', 'Eve'], ['Eve', 'Ana'], ['Fay', 'Gus']]) assert.equal((await declare(a, b)).status, 200);
   // Dom (drawn by Cam, who drew Eve) leaves the exchange before Gus answers.
   const v = await ok('PATCH', `/admin/people/${ID.Dom}`, { active: false }, G.admin);
-  assert.match(v.note, /donne maintenant/);
+  assert.match(v.note, /donne maintenant/); // the notes are in the request's language: French by default
   const cam = await me('Cam');
   assert.equal(cam.recipient.name, 'Eve');
   assert.equal(cam.me.changed, true, 'Cam is told');

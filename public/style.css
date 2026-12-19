@@ -1,4 +1,4 @@
-/* Pigeon : les styles */
+/* Pigeon: the styles */
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#1a0c13);--card:light-dark(#fff,#26131d);--tint:light-dark(#fbf0f3,#321926);
 --ink:light-dark(#2b1220,#f8eaf0);--soft:light-dark(#7a5d6a,#c7a9b6);--line:light-dark(#efdde4,#43233355);
@@ -122,7 +122,7 @@ footer{color:var(--soft);font-size:14px;text-align:center;padding:24px 18px 40px
 .wing{transform-origin:118px 120px;animation:flap 1.6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:760px){.hero{grid-template-columns:1fr;padding-bottom:50px}.hero .art{order:-1;max-width:300px;margin:0 auto}.cols,.feat{grid-template-columns:1fr}.more{margin-left:0}.card{padding:18px;border-radius:16px}}
-/* Souhaits : l'image toujours entière (jamais coupée), les liens en pastilles */
+/* Wishes: the picture always whole (never cropped), the links as chips */
 .wl .pic{width:76px;height:76px;flex:none;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:4px}
 .wl .pic img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .wl .lk{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;align-items:center}
@@ -130,15 +130,15 @@ footer{color:var(--soft);font-size:14px;text-align:center;padding:24px 18px 40px
 .wl .sg{font-size:11px;font-weight:800;border-radius:99px;padding:1px 7px;background:color-mix(in srgb,var(--gold) 25%,transparent);color:light-dark(#7a5200,#f6d27a);margin-left:-6px}
 .wl .sgn{font-size:13px;margin-top:6px;color:var(--soft)}
 @media(max-width:760px){.wl .pic{width:60px;height:60px}}
-/* Supprimer une pige : replié par défaut, bien distinct du reste */
+/* Deleting an exchange: folded by default, set apart from the rest */
 details.danger{border-color:color-mix(in srgb,#d33 45%,var(--line))}
 details.danger summary{cursor:pointer;list-style-position:outside}
 details.danger h2{font-size:18px}
 .btn.danger{background:#b3261e}
-/* Mes groupes : les piges d'un groupe, et les membres à cocher */
-.piges{display:grid;gap:8px}
-.pige{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
-.pige small{display:block;color:var(--soft);font-size:13px}
+/* My groups: a group's exchanges, and the members to tick */
+.exchanges{display:grid;gap:8px}
+.exchange{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.exchange small{display:block;color:var(--soft);font-size:13px}
 .people{list-style:none;padding:0;display:grid;gap:8px}
 .people li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 12px}
@@ -146,10 +146,10 @@ details.danger h2{font-size:18px}
 .ties{display:block;font-weight:500;font-size:12px;color:var(--soft);margin-top:2px}
 fieldset.fams{border:0;padding:0;margin:12px 0 0}
 fieldset.fams legend{font-weight:700;margin-bottom:6px}
-/* La personne pigée : ses idées sous un titre neutre, repliées comme les autres listes */
-details.lst[data-lst="pige"]{border-top:0;padding:0}
-details.lst[data-lst="pige"] summary{font:600 22px Fredoka}
-/* Gérer le groupe */
+/* The person drawn: their ideas under a neutral title, folded like the other lists */
+details.lst[data-lst="drawn"]{border-top:0;padding:0}
+details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
+/* Managing the group */
 .people li .edit{flex:1 1 100%;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px}
 .people li [data-open]{margin-left:auto}
 .btn.ghost.danger{background:transparent;color:light-dark(#b3261e,#ff8a80);border-color:color-mix(in srgb,#d33 45%,var(--line))}
@@ -158,4 +158,7 @@ details.lst[data-lst="pige"] summary{font:600 22px Fredoka}
 .fam .famName{flex:1;min-width:140px}
 .fam .checks{margin-top:8px}
 #newGroup summary{cursor:pointer}
-.wl .ib[data-delw]{margin-left:12px} /* loin du ✏️ : moins de suppressions par erreur */
+.wl .ib[data-delw]{margin-left:12px} /* away from the ✏️: fewer deletions by mistake */
+/* The language switch, in the top bar */
+.nav .lang{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:99px;padding:4px 10px;font-weight:800;font-size:13px;letter-spacing:.04em}
+.nav .lang:hover{background:rgba(255,255,255,.14)}

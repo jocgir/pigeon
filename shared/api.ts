@@ -5,15 +5,15 @@
 import type { BudgetRule } from './budget.ts';
 /** The group's settings. The budget's (taxes, taxRate, taxRegion) are in shared/budget.ts. */
 export interface Opts extends BudgetRule {
-  noSpouse?: boolean;   // true : les conjoints ne se pigent pas
-  noMutual?: boolean;   // false : pas de réciprocité
-  noRepeat?: boolean;   // true : pas la même personne que l'an dernier
-  hideLists?: boolean;  // false : chacun ne voit que la liste de sa personne pigée
-  openJoin?: boolean;   // true : lien d'inscription ouvert
-  selfExcl?: boolean;   // true : exclusions personnelles permises
-  manualDraw?: boolean; // false : la pige a été faite ailleurs (ex. Pikkado) ; chacun indique qui il a pigé
-  families?: string[];  // pige d'un groupe : les familles de Potluck dont les membres ne se pigent pas entre eux
-  reserveFrom?: string | null; // AAAA-MM-JJ : avant cette date, on ne réserve que dans la liste de sa personne pigée
+  noSpouse?: boolean;   // true: spouses do not draw each other
+  noMutual?: boolean;   // false: no reciprocity
+  noRepeat?: boolean;   // true: not the same person as last year
+  hideLists?: boolean;  // false: each person only sees the list of the person they drew
+  openJoin?: boolean;   // true: the sign-up link is open
+  selfExcl?: boolean;   // true: personal exclusions allowed
+  manualDraw?: boolean; // false: the draw was made elsewhere (e.g. Pikkado); each person declares whom they drew
+  families?: string[];  // exchange of a group: the Potluck families whose members do not draw each other
+  reserveFrom?: string | null; // YYYY-MM-DD: before that date, one reserves only in the list of the person one drew
 }
 /** A group as every participant sees it. */
 export interface PublicGroup {
@@ -25,7 +25,7 @@ export interface PublicGroup {
   edition: number;
   drawn: boolean;
   opts: Opts;
-  potluck: boolean;      // pige d'un groupe : on y entre en se connectant, sans lien
+  potluck: boolean;      // exchange of a group: people get in by logging in, without a link
 }
 /** A link of a wish. suggested: found by someone else (an import), not yet confirmed by the list's owner. */
 export interface WishLink {
@@ -37,8 +37,8 @@ export const MAX_LINKS = 5;
 export interface Wish {
   id: string;
   title: string;
-  links: WishLink[];      // dans l'ordre : les commerces locaux d'abord
-  image: string | null;   // https://… ou une petite image importée (data:image/…)
+  links: WishLink[];      // in order: local shops first
+  image: string | null;   // https://… or a small imported picture (data:image/…)
   imageSuggested?: boolean;
   price: string | null;
   note: string | null;
@@ -54,10 +54,12 @@ export interface Message {
 export interface Ok {
   ok: true;
 }
+/** An error: the message in the request's language, and its key (shared/locales/). */
 export interface ErrorResponse {
   error: string;
+  code?: string;
 }
-export interface CreateGroupResponse {
+export interface CreateExchangeResponse {
   admin: string;
   me: string;
   id: string;
@@ -74,17 +76,17 @@ export interface AdminPerson {
   joined: string | null;
   seen: string | null;
   wishes: number;
-  token?: string;       // seulement celui de l'organisateur
-  declared?: boolean;   // pige manuelle : a indiqué sa personne pigée (jamais laquelle)
-  partner?: string | null;  // pige d'un groupe : le conjoint, tel que dans Potluck (son nom)
-  families?: string[];      // pige d'un groupe : ses familles, telles que dans Potluck (leurs ids)
+  token?: string;       // only the organizer's
+  declared?: boolean;   // draw made elsewhere: declared whom they drew (never whom)
+  partner?: string | null;  // exchange of a group: the partner, as in Potluck (their name)
+  families?: string[];      // exchange of a group: their families, as in Potluck (their ids)
 }
 export interface AdminView {
   group: PublicGroup & { join_code: string; avoidCount: number; declared: number };
   people: AdminPerson[];
-  note?: string | null; // après un ajout ou un retrait pendant la pige
-  candidates?: { id: string; name: string }[]; // pige d'un groupe : les membres qui n'y sont pas encore
-  families?: { id: string; name: string }[];   // pige d'un groupe : les familles du groupe, dans Potluck
+  note?: string | null; // after someone is added or removed once drawn, in the request's language
+  candidates?: { id: string; name: string }[]; // exchange of a group: the members not in it yet
+  families?: { id: string; name: string }[];   // exchange of a group: the group's families, in Potluck
 }
 export interface TokenResponse {
   token: string;
@@ -93,7 +95,7 @@ export interface JoinInfo {
   name: string;
   date: string | null;
   budget: string | null;
-  rule: BudgetRule;       // taxes incluses ou non, et le taux de la région
+  rule: BudgetRule;       // taxes included or not, and the region's rate
   drawn: boolean;
   unclaimed: { id: string; name: string }[];
 }
@@ -119,21 +121,21 @@ export interface SessionExchange {
   id: string;
   name: string;
   date: string | null;
-  me?: string;      // jeton personnel (participant)
-  admin?: string;   // jeton d'organisateur (gestionnaire du groupe Potluck, ou organisateur de l'échange)
+  me?: string;      // personal token (participant)
+  admin?: string;   // organizer token (manager of the Potluck group, or organizer of the exchange)
 }
 export interface SessionView {
-  enabled: boolean;         // false : ce Pigeon n'est pas relié à Potluck
-  login: string | null;     // où se connecter (Potluck)
-  site: string | null;      // l'adresse de Pigeon où la connexion de Potluck vaut
-  email: string | null;     // null : personne n'est connecté
+  enabled: boolean;         // false: this Pigeon is not linked to Potluck
+  login: string | null;     // where to log in (Potluck)
+  site: string | null;      // Pigeon's address where Potluck's login works
+  email: string | null;     // null: nobody is logged in
   exchanges: SessionExchange[];
-  groups: MyGroup[];        // mes groupes Potluck et leurs piges
+  groups: MyGroup[];        // my Potluck groups and their exchanges
 }
 
-// ---------- Groupes de Potluck ----------
-/** A pige of a Potluck group, as one of its members sees it. me / admin: tokens, when they take part / manage it. */
-export interface GroupPige {
+// ---------- Potluck groups ----------
+/** An exchange of a Potluck group, as one of its members sees it. me / admin: tokens, when they take part / manage it. */
+export interface GroupExchange {
   id: string;
   name: string;
   date: string | null;
@@ -142,29 +144,29 @@ export interface GroupPige {
   me?: string;
   admin?: string;
 }
-/** One of my Potluck groups, with its piges. admin: I manage the group (I can create and delete its piges). */
+/** One of my Potluck groups, with its exchanges. admin: I manage the group (I can create and delete its exchanges). */
 export interface MyGroup {
   id: string;
   name: string;
   admin: boolean;
-  piges: GroupPige[];
+  exchanges: GroupExchange[];
 }
-/** A member of a Potluck group, for choosing who takes part in a pige. */
+/** A member of a Potluck group, for choosing who takes part in an exchange. */
 export interface GroupMember {
   id: string;
   name: string;
-  partner: string | null;   // id du conjoint
-  families: string[];       // ids des familles
-  child: boolean;           // a un parent responsable (ne se connecte pas lui-même)
-  account: boolean;         // peut se connecter (courriel ou lien personnel)
-  lastSeen?: string | null; // dernière connexion, à Pigeon ou à Potluck (gestionnaires seulement)
+  partner: string | null;   // the partner's id
+  families: string[];       // the families' ids
+  child: boolean;           // has a responsible parent (does not log in themselves)
+  account: boolean;         // can log in (email or personal link)
+  lastSeen?: string | null; // last login, to Pigeon or Potluck (managers only)
 }
 export interface GroupView {
   id: string;
   name: string;
   admin: boolean;
-  me: string;               // mon id de membre
+  me: string;               // my member id
   members: GroupMember[];
   families: { id: string; name: string }[];
-  piges: GroupPige[];
+  exchanges: GroupExchange[];
 }

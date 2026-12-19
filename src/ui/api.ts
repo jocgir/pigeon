@@ -1,6 +1,7 @@
 // Calls to the API. auth: the organizer link ({ admin }) or a personal link ({ me }), sent as X-Admin / X-Me.
-// Response types are in shared/api.ts.
+// Response types are in shared/api.ts. The server answers in the language of the `lang` cookie, which the browser sends.
 import type { ErrorResponse, Ok } from '../../shared/api.ts';
+import { tx } from './i18n.ts';
 
 export interface Auth {
   admin?: string;
@@ -12,6 +13,6 @@ export async function api<T = Ok>(method: string, path: string, body?: unknown, 
   if (auth.me) h['x-me'] = auth.me;
   const r = await fetch('/api' + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   let d: unknown = {}; try { d = await r.json(); } catch {}
-  if (!r.ok) throw new Error((d as ErrorResponse).error || 'Le serveur ne répond pas. Réessayez dans un instant.');
+  if (!r.ok) throw new Error((d as ErrorResponse).error || tx('common.serverDown'));
   return d as T;
 }

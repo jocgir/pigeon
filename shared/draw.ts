@@ -6,7 +6,7 @@ export interface Drawee {
   id: string;
   spouse: string | null;
   excl: string | null;
-  families?: string[];  // pige d'un groupe : ses familles de Potluck qui comptent pour la pige
+  families?: string[];  // exchange of a group: their Potluck families that count for the draw
 }
 /** giver id → receiver id */
 export type DrawMap = Record<string, string>;
@@ -50,7 +50,7 @@ export function solveDraw(people: Drawee[], opts: Opts, lastYear: DrawMap | null
   if (n < 2) return null;
   for (let attempt = 0; attempt < 30; attempt++) {
     const givers = shuffle([...ids]);
-    // les plus contraints d'abord
+    // the most constrained first
     givers.sort((a, b) => ids.filter(x => allowed(a, x)).length - ids.filter(x => allowed(b, x)).length);
     const res: DrawMap = {}, used = new Set<string>();
     let steps = 0;

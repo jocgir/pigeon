@@ -2,7 +2,8 @@
 
 *[English version: README.md](README.md)*
 
-Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
+Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité, en français et en anglais :
+- la langue vient du témoin `lang` (`fr` ou `en`, partagé avec Potluck sur tout le domaine), sinon de la langue du navigateur, sinon le français ; le bouton FR/EN en haut la change ;
 - un lien d'invitation à usage unique par personne, ou un lien d'inscription pour tout le groupe ;
 - règles de pige : conjoints, pas de réciprocité, pas la même personne que l'an dernier, groupes d'exclusion ;
 - exclusions personnelles : chacun peut nommer des personnes à qui il préfère ne pas donner, jusqu'à la moitié des autres participants et au moins 2 (à sens unique, invisible même pour l'organisateur, qui n'en voit que le nombre ; verrouillées après la pige) ;
@@ -11,7 +12,7 @@ Organisateur de pige (échange de cadeaux) sans mot de passe ni publicité :
 - messages anonymes dans les deux sens entre le pigé et son père Noël secret ;
 - un budget clair : l'organisateur dit si le montant comprend les taxes, et choisit sa région. Chacun voit aussi l'autre montant, à titre indicatif : « 70 $ avant taxes, soit environ 80,48 $ taxes incluses au Québec ». Les taux sont dans `shared/budget.ts` ;
 - éditions successives du même groupe ;
-- **pige faite ailleurs** (Pikkado, chapeau…) : chacun indique la personne qu'il a pigée, une seule fois. Pigeon vérifie que personne n'est pigé deux fois et annonce que la pige est complète quand tout le monde a répondu ; l'organisateur voit qui a répondu, jamais qui a pigé qui, et peut effacer une réponse en cas d'erreur. Si quelqu'un se retire, la personne qui l'avait pigé reprend la personne qu'il avait pigée, pour garder la gagîne complète.
+- **pige faite ailleurs** (Pikkado, chapeau…) : chacun indique la personne qu'il a pigée, une seule fois. Pigeon vérifie que personne n'est pigé deux fois et annonce que la pige est complète quand tout le monde a répondu ; l'organisateur voit qui a répondu, jamais qui a pigé qui, et peut effacer une réponse en cas d'erreur. Si quelqu'un se retire, la personne qui l'avait pigé reprend la personne qu'il avait pigée, pour garder la chaîne complète.
 
 Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'installer chez vous ou proposer des améliorations. Si vous mettez en ligne une version modifiée, la licence vous demande d'en publier le code.
 
@@ -21,11 +22,12 @@ Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'insta
 |---|---|
 | `public/index.html` | La page (le cadre seulement ; les vues sont dessinées par `app.js`) |
 | `public/style.css` | Les styles |
-| `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `groupes`, `gerer`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `layout`, `nav`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js`, un fichier généré qui n'est pas dans git |
+| `src/ui/*.ts` | Le code de l'interface (TypeScript), un module par vue (`home`, `groups`, `manage`, `admin`, `join`, `me`) et par outil (`dom`, `api`, `i18n`, `budget`, `layout`, `nav`, `sortable`, `wishes`). `main.ts` lit l'adresse et affiche la bonne vue. `npm run build:ui` les assemble avec esbuild dans `public/app.js`, un fichier généré qui n'est pas dans git |
 | `functions/api/[[path]].ts` | Le routeur de l'API (Cloudflare Pages Functions) |
-| `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), Potluck (`potluck`), groupes et leur gestion (`groupes`, `gestion`), organisateur (`groups`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
-| `commun/groupes/`, `commun/schema.sql` | Les règles des groupes (membres, gestionnaires et propriétaire, couples, parents, familles), les mêmes que dans Potluck, et le schéma de sa base. C'est une **copie** du dépôt `descaps-commun` : on ne la modifie pas ici, on modifie `descaps-commun` puis on recopie (`node ../descaps-commun/scripts/copier.mjs .`). `test/commun.test.ts` vérifie que la copie est à jour quand ce dépôt est à côté |
+| `server/*.ts` | Le code de l'API, un module par domaine : accès (`access`), Potluck (`potluck`), groupes et leur gestion (`groups`, `manage`), organisateur (`organizer`), pige (`draw`), inscription (`join`), espace du participant (`me`), souhaits (`wishes`). Les types des tables et des requêtes sont dans `server/types.ts` |
+| `common/groups/`, `common/schema.sql`, `common/ORIGIN` | Les règles des groupes (membres, gestionnaires et propriétaire, couples, parents, familles), les mêmes que dans Potluck, et le schéma de sa base. Ses refus ont leurs propres textes en français et en anglais, renvoyés avec leur clé dans `code`. C'est une **copie** du dépôt `descaps-common` (`common/ORIGIN` donne le commit) : on ne la modifie pas ici, on modifie `descaps-common` puis on recopie (`node ../descaps-common/scripts/copy.mjs .`). `test/common.test.ts` vérifie que la copie est à jour quand ce dépôt est à côté |
 | `shared/draw.ts` | Les règles de la pige, sans base de données (testées dans `test/draw.test.ts`). La pige faite ailleurs est décrite en tête de `server/draw.ts` |
+| `shared/i18n.ts`, `shared/locales/` | Les langues : `fr.ts` et `en.ts` contiennent tous les textes de l'interface, des erreurs de l'API et des notes de pige, sous les mêmes clés (tsc vérifie que `en.ts` les a toutes). `t()` traduit une clé, `pickLang()` choisit la langue d'une requête, et les dates et montants sont formatés selon la langue. L'API répond aux erreurs par `{ error, code }` : `error` dans la langue de la personne, `code` la clé stable |
 | `shared/api.ts` | Les types des réponses de l'API, partagés par le serveur (qui les produit) et l'interface (qui les lit) : tsc vérifie que les deux s'accordent |
 | `migrations/*.sql` | Les tables de la base D1, une migration par changement, dans l'ordre. Leur suivi est dans la table `pigeon_migrations`, pour pouvoir partager la base avec une autre app |
 | `scripts/import-json.mjs` | Importe un groupe fait ailleurs (par exemple extrait de Pikkado) : participants, listes, liens et images. Voir l'en-tête du fichier |
@@ -54,7 +56,9 @@ npm run typecheck
 ```
 
 - `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier, exclusions personnelles.
-- `test/potluck.test.mjs` vérifie la connexion avec Potluck : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; et la gestion du groupe depuis Pigeon, sur le vrai schéma de Potluck (`commun/schema.sql`).
+- `test/i18n.test.ts` vérifie les langues : les deux catalogues ont les mêmes clés et les mêmes `{paramètres}`, les pluriels, et le choix de la langue (témoin, navigateur, français).
+- `test/budget.test.ts` vérifie le texte du budget dans les deux langues, y compris les valeurs enregistrées avant que le code soit en anglais.
+- `test/potluck.test.mjs` vérifie la connexion avec Potluck : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; et la gestion du groupe depuis Pigeon, sur le vrai schéma de Potluck (`common/schema.sql`).
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
 - `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
@@ -92,7 +96,7 @@ Le palier gratuit de Cloudflare (Pages, Functions et D1) suffit largement pour u
 
 Si votre famille utilise aussi [Potluck](https://github.com/jocgir/potluck), les deux apps partagent les comptes et les groupes. Une fois connecté, Pigeon s'ouvre sur « Mes groupes » : chaque groupe avec ses piges. Les gestionnaires d'un groupe créent une pige en cochant les membres qui y participent. Les couples du groupe ne se pigent pas, et on peut aussi séparer les familles. Il n'y a aucun lien à envoyer : chacun voit ses piges en se connectant.
 
-On gère le groupe dans Pigeon comme dans Potluck (« Gérer le groupe ») : ses membres, leur rôle, les couples, les parents responsables, les familles et son nom. On crée aussi un groupe depuis « Mes groupes ». Les règles sont celles de Potluck, dans le code commun `commun/groupes/` : un groupe a un propriétaire (celui qui l'a créé) et des gestionnaires ; il reste toujours au moins un gestionnaire ; un membre qui a pris part à une pige ou apporté un plat devient inactif au lieu d'être effacé. Un groupe créé dans Pigeon n'a pas de repas : dans Potluck, ses gestionnaires créent le premier en l'ouvrant.
+On gère le groupe dans Pigeon comme dans Potluck (« Gérer le groupe ») : ses membres, leur rôle, les couples, les parents responsables, les familles et son nom. On crée aussi un groupe depuis « Mes groupes ». Les règles sont celles de Potluck, dans le code commun `common/groups/` : un groupe a un propriétaire (celui qui l'a créé) et des gestionnaires ; il reste toujours au moins un gestionnaire ; un membre qui a pris part à une pige ou apporté un plat devient inactif au lieu d'être effacé. Un groupe créé dans Pigeon n'a pas de repas : dans Potluck, ses gestionnaires créent le premier en l'ouvrant.
 
 - `wrangler.toml` relie la base de Potluck (binding `PL`). Pigeon y lit les sessions et les comptes, et y lit et modifie les groupes (avec les règles communes) et la dernière connexion des membres. `POTLUCK_URL` dit où se connecter.
 - Potluck doit avoir `COOKIE_DOMAIN` : son témoin de session vaut alors pour tout le domaine, et les deux apps doivent être sur ce domaine.
@@ -100,6 +104,10 @@ On gère le groupe dans Pigeon comme dans Potluck (« Gérer le groupe ») : ses
 - En arrivant sur Pigeon, la page vérifie une fois, sans rien montrer, si la personne est déjà connectée dans Potluck. Sinon, le bouton « Me connecter » passe par la page de connexion de Potluck, qui ramène ensuite à Pigeon.
 - Sans Potluck, supprimez le bloc `PL` et `POTLUCK_URL` : Pigeon fonctionne avec ses liens personnels.
 
+## Les adresses d'avant
+
+L'API et les adresses des pages sont en anglais (`/api/exchanges`, `/api/groups/:id/manage`, `#group=`, `#new=`, `#manage=`). Les anciennes, en français, fonctionnent toujours (`/api/groupes/:id/gestion`, `#groupe=`, `#nouvelle=`, `#gerer=`…), comme les liens déjà envoyés (`#me=`, `#admin=`, `#invite=`, `#join=`, `#g=`) et les données gardées par le navigateur (clé `pigeon` du `localStorage`).
+
 ## Contribuer
 
-Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives.
+Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte va dans `shared/locales/fr.ts` et dans `shared/locales/en.ts`.
