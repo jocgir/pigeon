@@ -5,7 +5,7 @@ import * as rules from 'descaps-common';
 import { type GroupView as ManagedGroup } from 'descaps-common';
 import { json, fail } from './util.ts';
 import { needAccount } from './groups.ts';
-import { lastSeenOf, requestLang } from './potluck.ts';
+import { lastSeenOf, memberImages, requestLang } from './potluck.ts';
 import type { Env, Body } from './types.ts';
 
 function pl(env: Env): D1Database {
@@ -19,7 +19,10 @@ async function ctxOf(env: Env, req: Request, gid: string): Promise<rules.Ctx> {
 /** GET /api/groups/:gid/manage: the group as it is managed (members, roles, couples, parents, families). */
 export async function manageView(env: Env, req: Request, gid: string): Promise<Response> {
   const ctx = await ctxOf(env, req, gid);
-  const v: ManagedGroup = await rules.readGroup(pl(env), ctx);
+  const v: ManagedGroup & { members: { image?: string | null }[] } = await rules.readGroup(pl(env), ctx);
+  // Each member's image in Pigeon: their account's (« My account »), when they have one.
+  const images = await memberImages(env, gid);
+  for (const m of v.members) m.image = images[m.id] || null;
   if (v.admin) {
     // The last login is shared by both apps (members.last_seen); Pigeon keeps it up to date too.
     const seen = await lastSeenOf(env, v.members.map(m => m.id));

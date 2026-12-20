@@ -2,7 +2,7 @@
 //
 // No passwords: the organizer has an organizer link (X-Admin header), each participant a personal link
 // (X-Me header), made when they open their invitation or sign up. Or a descaps.ca account, signed up and in here
-// (server/accounts.ts), shared with Potluck and the other apps.
+// (server/accounts.ts, /auth and /account), shared with Potluck and the other apps.
 //
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
 // Errors are { error, code }: `error` in the request's language (server/i18n.ts, locales/server/), `code` the message key.
@@ -60,19 +60,12 @@ on('POST', '/wishes/:id/reserve', (env, req, b, { id }) => reserve(env, req, id)
 on('GET', '/wishes/:id/image', (env, req, b, { id }) => wishImage(env, id));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
-// ---------- accounts: signing up and in, the account page (the shared accounts of descaps.ca) ----------
-on('POST', '/account/start', (env, req, b) => accounts.start(env, req, b));
-on('POST', '/account/code', (env, req, b) => accounts.enterCode(env, req, b));
-on('POST', '/account/signin', (env, req, b) => accounts.signInWithPassword(env, req, b));
-on('POST', '/account/signout', (env, req) => accounts.signOut(env, req));
-on('POST', '/account/reset', (env, req, b) => accounts.reset(env, req, b));
-on('POST', '/account/reset/finish', (env, req, b) => accounts.finishPasswordReset(env, req, b));
-on('GET', '/account', (env, req) => accounts.accountView(env, req));
-on('POST', '/account/emails', (env, req, b) => accounts.addEmail(env, req, b));
-on('POST', '/account/emails/confirm', (env, req, b) => accounts.confirmEmail(env, req, b));
-on('POST', '/account/emails/remove', (env, req, b) => accounts.dropEmail(env, req, b));
-on('POST', '/account/emails/primary', (env, req, b) => accounts.primaryEmail(env, req, b));
-on('PUT', '/account/password', (env, req, b) => accounts.changePassword(env, req, b));
+// ---------- accounts (the shared accounts of descaps.ca): see the router below ----------
+// /auth/… is signing up and in, a forgotten password and signing out (descaps-common's signInApi and its shared form);
+// /account/… is « My account » (descaps-common's accountApi). The sign-in paths of before (/account/start, /account/code,
+// /account/signin, /account/signout, /account/reset, /account/reset/finish) still work, for a page loaded before.
+const OLD_SIGN_IN: Record<string, string> = { '/account/start': '/start', '/account/code': '/code', '/account/signin': '/password',
+  '/account/signout': '/signout', '/account/reset': '/reset', '/account/reset/finish': '/reset/finish' };
 
 // ---------- groups (signed in with a descaps.ca account) ----------
 on('GET', '/session', (env, req) => sessionView(env, req));
@@ -91,6 +84,18 @@ on('DELETE', ['/groups/:gid/members/:mid', '/groupes/:gid/membres/:mid'], (env, 
 on('PUT', ['/groups/:gid/families', '/groupes/:gid/familles'], (env, req, b, { gid }) => saveFamilies(env, req, gid, b));
 
 // ---------- router ----------
+/** Untrusted JSON: each handler declares the fields it reads (server/types.ts) and checks them. */
+async function readBody(request: Request, max = 20000): Promise<Body> {
+  if (request.method === 'GET' || request.method === 'HEAD') return {};
+  // Protects against other sites' forms (they cannot send JSON without a CORS preflight): only JSON is accepted,
+  // DELETE included. Imported images travel inside the JSON, as data: addresses.
+  if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) fail(415, 'request.jsonExpected');
+  const text = request.method === 'DELETE' ? '' : await request.text();
+  if (text.length > max) fail(413, 'request.tooBig');
+  let body: Body = {};
+  try { body = text ? JSON.parse(text) : {}; } catch { fail(400, 'request.badJson'); }
+  return body && typeof body === 'object' ? body : {};
+}
 export async function onRequest(ctx: EventContext<Env, 'path', unknown>): Promise<Response> {
   // A session read by this request and due for its daily extension: its cookie is set again too.
   return accounts.refreshCookie(ctx.env, ctx.request, await handle(ctx), lookedUp(ctx.request));
@@ -102,18 +107,22 @@ async function handle({ request, env, params }: EventContext<Env, 'path', unknow
       if (r.method !== request.method) continue;
       const m = path.match(r.re);
       if (!m) continue;
-      // Untrusted JSON: each handler declares the fields it reads (server/types.ts) and checks them.
-      let body: Body = {};
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        // Protects against other sites' forms (they cannot send JSON without a CORS preflight): only JSON is accepted,
-        // DELETE included. Imported images travel inside the JSON, as data: addresses.
-        if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) fail(415, 'request.jsonExpected');
-        const text = request.method === 'DELETE' ? '' : await request.text();
-        if (text.length > 20000) fail(413, 'request.tooBig');
-        try { body = text ? JSON.parse(text) : {}; } catch { fail(400, 'request.badJson'); }
-        if (!body || typeof body !== 'object') body = {};
-      }
-      return await r.fn(env, request, body, m.groups || {});
+      return await r.fn(env, request, await readBody(request), m.groups || {});
+    }
+    // Signing in (descaps-common): /auth/start, /auth/code… and the older /account/start… Null: not one of its routes.
+    const auth = /^\/auth(\/.*)$/.exec(path)?.[1] ?? OLD_SIGN_IN[path];
+    if (auth && request.method === 'POST') {
+      const res = await accounts.signIn(env, request, auth, await readBody(request));
+      if (res) return res;
+    }
+    // « My account » (descaps-common): /account, /account/emails…, /account/images/:id. Null: not one of its routes.
+    const mine = /^\/account(\/.*)?$/.exec(path);
+    if (mine && ['GET', 'POST', 'PUT'].includes(request.method)) {
+      const rest = mine[1] || '';
+      // An image added travels as a data: address (48 KB at most, so about 65,000 characters).
+      const body = request.method === 'GET' ? undefined : await readBody(request, rest === '/images' ? 70000 : 20000);
+      const res = await accounts.accountPage(env, request, rest, body);
+      if (res) return res;
     }
     fail(404, 'request.notFound');
   } catch (e) {

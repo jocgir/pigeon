@@ -1,22 +1,18 @@
-// Accounts, served by Pigeon itself in its own look: signing up and in (a password, or a code sent by email), a
-// forgotten password, signing out, and the account page (addresses, password). The rules and the tables are
-// descaps-common's (one account for every app of descaps.ca, in the shared database, binding PL); Pigeon never changes
-// their schema. The personal and organizer links need no account: they do not go through here.
-import {
-  accountsConfig, openSession, signOut as sharedSignOut, sessionCookies, startSignIn, finishSignIn, passwordSignIn,
-  startReset, finishReset, setPassword, accountEmails, startAddEmail, finishAddEmail, removeEmail, makePrimary, needsEmail,
-  accountMail, sendAccountMail, type AccountsConfig, type CodePurpose
-} from 'descaps-common';
-import type { AccountView, CodeSent, StartSignIn } from '../shared/api.ts';
-import { json } from './util.ts';
-import { needAccount } from './groups.ts';
-import { requestLang } from './potluck.ts';
+// Accounts, served by Pigeon itself in its own look, with descaps-common's handlers: signing up and in (a password, or a
+// code sent by email), a forgotten password and signing out (signInApi, under /api/auth), and « My account »
+// (accountApi, under /api/account). Pigeon gives them its email frame. The rules and the tables are descaps-common's
+// (one account for every app of descaps.ca, in the shared database, binding PL); Pigeon never changes their schema. The personal and organizer links need no account: they do not go through here.
+import { accountsConfig, sessionCookies, signInApi, accountApi, accountMail, sendAccountMail, type AccountsConfig, type CodePurpose } from 'descaps-common';
+import { plAccount, requestLang, IMAGE_BASE } from './potluck.ts';
 import type { Env, Body } from './types.ts';
 
 const APP = 'Pigeon';
 
 function cfgOf(env: Env): AccountsConfig {
-  return accountsConfig(env.PL, env.ACCOUNTS_SECRET, env.DEV === '1');
+  // Locally (DEV=1, which also shows the codes on the page) new passwords are not checked against Have I Been Pwned,
+  // so the local server and the tests work offline. Never so in production.
+  const dev = env.DEV === '1';
+  return accountsConfig(env.PL, env.ACCOUNTS_SECRET, dev, { breachCheck: !dev });
 }
 const ipOf = (req: Request): string | null => req.headers.get('cf-connecting-ip');
 
@@ -43,93 +39,38 @@ async function sendCode(env: Env, req: Request, cfg: AccountsConfig, purpose: Co
   const r = await sendAccountMail(cfg, to, { ...mail, html: frame(mail.html, host) }, APP);
   return r.simulated ? code : undefined;
 }
-/** Opens a session for an account and answers with its cookie. */
-async function signIn(env: Env, req: Request, accountId: string, extra: Record<string, unknown> = {}): Promise<Response> {
-  const s = await openSession(cfgOf(env).db, req, accountId);
-  await s.stmt.run();
-  return withSession(env, req, json({ ok: true, ...extra }), s.token);
-}
 
-// ---------- signing up, signing in, signing out ----------
+// ---------- signing up, signing in, a forgotten password, signing out ----------
 
-/** POST /api/account/start { email }: the password field, or a code sent to the address (known or new). */
-export async function start(env: Env, req: Request, b: Body): Promise<Response> {
+/** /api/auth/…: descaps-common's sign-in handler (the routes of its shared form): /start, /code, /password, /reset,
+ *  /reset/finish, /signout. `path` is the rest after /auth. Null for a path it does not own. */
+export function signIn(env: Env, req: Request, path: string, body: Body | undefined): Promise<Response | null> {
   const cfg = cfgOf(env);
-  const r = await startSignIn(cfg, { email: b.email, ip: ipOf(req) });
-  if (r.method === 'password') return json({ method: 'password' } satisfies StartSignIn);
-  const devCode = await sendCode(env, req, cfg, 'signin', r.email, r.code);
-  return json({ method: 'code', email: r.email, known: r.known, ...(devCode ? { devCode } : {}) } satisfies StartSignIn);
-}
-/** POST /api/account/code { email, code, password? }: signs in, or signs up (a new account may choose a password). */
-export async function enterCode(env: Env, req: Request, b: Body): Promise<Response> {
-  const r = await finishSignIn(cfgOf(env), { email: b.email, code: b.code, password: b.password });
-  return signIn(env, req, r.accountId, { created: r.created });
-}
-/** POST /api/account/signin { email, password } */
-export async function signInWithPassword(env: Env, req: Request, b: Body): Promise<Response> {
-  const r = await passwordSignIn(cfgOf(env), { email: b.email, password: b.password, ip: ipOf(req) });
-  return signIn(env, req, r.accountId);
-}
-/** POST /api/account/signout: descaps-common's shared handler. This browser's sessions end, and pl_session is removed
- *  for the whole domain and for the host: signed out of every app of descaps.ca. */
-export function signOut(env: Env, req: Request): Promise<Response> {
-  return sharedSignOut(env.PL, req, env.COOKIE_DOMAIN);
+  return signInApi(cfg, req, {
+    path, body, domain: env.COOKIE_DOMAIN, ip: ipOf(req),
+    sendCode: async (purpose, to, code) => {
+      const devCode = await sendCode(env, req, cfg, purpose, to, code);
+      return devCode ? { devCode } : {};
+    }
+  });
 }
 
-// ---------- a forgotten password ----------
+// ---------- « My account » ----------
 
-/** POST /api/account/reset { email }: a code to choose a new password. The same answer whether the account exists or not
- *  (only locally, the code shows). */
-export async function reset(env: Env, req: Request, b: Body): Promise<Response> {
+/** /api/account/…: « My account », descaps-common's handler (addresses, password, language, images, sign out of every
+ *  device), the same in every app. `path` is the rest after /account ('' for the view). Null for a path it does not own.
+ *  The image GET needs no session; any other route reads the session once (so its cookie is refreshed as elsewhere). */
+export async function accountPage(env: Env, req: Request, path: string, body: Body | undefined): Promise<Response | null> {
   const cfg = cfgOf(env);
-  const r = await startReset(cfg, { email: b.email, ip: ipOf(req) });
-  const devCode = r ? await sendCode(env, req, cfg, 'reset', r.email, r.code) : undefined;
-  return json({ ok: true, ...(devCode ? { devCode } : {}) } satisfies CodeSent);
-}
-/** POST /api/account/reset/finish { email, code, password }: the new password. Never signs in: the person then signs in with it. */
-export async function finishPasswordReset(env: Env, req: Request, b: Body): Promise<Response> {
-  await finishReset(cfgOf(env), { email: b.email, code: b.code, password: b.password });
-  return json({ ok: true });
-}
-
-// ---------- the account page ----------
-
-/** GET /api/account: the addresses (primary first), those waiting for their code, and whether it has a password. */
-export async function accountView(env: Env, req: Request): Promise<Response> {
-  const acc = await needAccount(env, req), db = cfgOf(env).db;
-  const e = await accountEmails(db, acc.id);
-  return json({ ...e, needsEmail: await needsEmail(db, acc.id) } satisfies AccountView);
-}
-/** POST /api/account/emails { email }: a code is sent to the new address. */
-export async function addEmail(env: Env, req: Request, b: Body): Promise<Response> {
-  const acc = await needAccount(env, req), cfg = cfgOf(env);
-  const r = await startAddEmail(cfg, acc.id, { email: b.email, ip: ipOf(req) });
-  const devCode = await sendCode(env, req, cfg, 'add', r.email, r.code);
-  return json({ ok: true, ...(devCode ? { devCode } : {}) } satisfies CodeSent);
-}
-/** POST /api/account/emails/confirm { email, code }: the address counts from now on (groups by that address too). */
-export async function confirmEmail(env: Env, req: Request, b: Body): Promise<Response> {
-  const acc = await needAccount(env, req);
-  await finishAddEmail(cfgOf(env), acc.id, { email: b.email, code: b.code });
-  return json({ ok: true });
-}
-/** POST /api/account/emails/remove { email } (not the primary one). */
-export async function dropEmail(env: Env, req: Request, b: Body): Promise<Response> {
-  const acc = await needAccount(env, req);
-  await removeEmail(cfgOf(env).db, acc.id, b.email);
-  return json({ ok: true });
-}
-/** POST /api/account/emails/primary { email } */
-export async function primaryEmail(env: Env, req: Request, b: Body): Promise<Response> {
-  const acc = await needAccount(env, req);
-  await makePrimary(cfgOf(env).db, acc.id, b.email);
-  return json({ ok: true });
-}
-/** PUT /api/account/password { current?, password }: sets or changes it; the account's other sessions end, this one stays. */
-export async function changePassword(env: Env, req: Request, b: Body): Promise<Response> {
-  const acc = await needAccount(env, req);
-  await setPassword(cfgOf(env), acc.id, { current: b.current, password: b.password }, acc.hash);
-  return json({ ok: true });
+  const image = req.method === 'GET' && path.startsWith('/images/');
+  return accountApi(cfg, req, {
+    app: 'pigeon', path, body, domain: env.COOKIE_DOMAIN, imageBase: IMAGE_BASE, ip: ipOf(req),
+    ...(image ? {} : { account: await plAccount(env, req) }),
+    sendCode: async (purpose, to, code) => {
+      const devCode = await sendCode(env, req, cfg, purpose, to, code);
+      return devCode ? { devCode } : {};
+    }
+  });
 }
 
 /** The session is extended once a day: the cookie is set again with it, on whatever answer read the account. */

@@ -13,8 +13,9 @@ export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c
 export const app = $('#app');
 
 let tt: ReturnType<typeof setTimeout> | undefined;
-export const toast = (m: string, ms = 2400): void => {
-  const t = $('#toast'); t.textContent = m; t.classList.add('on');
+/** A short message at the bottom of the page; error: in red. */
+export const toast = (m: string, ms = 2400, error = false): void => {
+  const t = $('#toast'); t.textContent = m; t.classList.add('on'); t.classList.toggle('bad', error);
   clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms);
 };
 
@@ -34,8 +35,10 @@ export const store = {
 /** The page's address without the hash: links are base() + '#…'. */
 export const base = (): string => location.origin + location.pathname;
 const COLORS = ['#a3123a', '#1f8a63', '#d9822b', '#3d5bd9', '#8b3fb5', '#0f8a9c', '#c2410c', '#b8326b'];
-/** A round avatar: the initial on a color picked from the id. */
-export const av = (name: string, id?: string): string => {
+/** A round avatar: the person's account image in Pigeon (« My account ») when they have one, else the initial on a
+ *  color picked from the id. */
+export const av = (name: string, id?: string, image?: string | null): string => {
+  if (image) return `<img class="av" src="${esc(image)}" alt="" loading="lazy" width="36" height="36">`;
   let h = 0; for (const c of String(id || name)) h = (h * 31 + c.charCodeAt(0)) | 0;
   return `<span class="av" style="background:${COLORS[Math.abs(h) % COLORS.length]}" aria-hidden="true">${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
 };

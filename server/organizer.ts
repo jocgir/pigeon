@@ -6,7 +6,7 @@ import { t } from './i18n.ts';
 import { now, rid, json, fail, clip, parseOpts, throttle } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';
-import { lastSeenOf, plTies, requestLang } from './potluck.ts';
+import { lastSeenOf, plTies, memberImages, requestLang } from './potluck.ts';
 import type { Env, GroupRow, CreateExchangeBody, ExchangeBody, PersonBody, DeleteExchangeBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
@@ -30,6 +30,8 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   const families = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(g.pl_group)
     .all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results : undefined;
   const plNames = ties && env.PL ? new Map((await env.PL.prepare('SELECT id, name FROM members WHERE group_id=?').bind(g.pl_group).all<{ id: string; name: string }>()).results.map(m => [m.id, m.name])) : new Map<string, string>();
+  // Exchange of a group: each person's image, their account's (« My account »), when they have one.
+  const images = await memberImages(env, g.pl_group);
   const latest = (a: string | null, b?: string) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
   return {
     ...(candidates ? { candidates } : {}),
@@ -37,7 +39,7 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
     group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.map(p => ({
       id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
-      invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, token: p.is_admin ? (p.token ?? undefined) : undefined,
+      invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, image: (p.member_id && images[p.member_id]) || null, token: p.is_admin ? (p.token ?? undefined) : undefined,
       ...(givers ? { declared: givers.has(p.id) } : {}),
       ...(ties ? { spouse: null, excl: null, partner: p.member_id && ties.partner[p.member_id] ? names.get(ties.partner[p.member_id]) || plNames.get(ties.partner[p.member_id]) || null : null,
         families: p.member_id ? ties.families[p.member_id] || [] : [] } : {})

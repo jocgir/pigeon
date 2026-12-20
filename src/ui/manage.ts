@@ -1,7 +1,9 @@
 // « Manage the group »: a group's members, their roles, couples and parents, and its families. These are
 // Potluck's groups, with the same rules (descaps-common): what is changed here shows in Potluck too.
 // And « Create a group », from « My groups ».
-import type { GroupView as ManagedGroup, GroupMemberView as Member } from 'descaps-common';
+import type { GroupView as ManagedGroup, GroupMemberView } from 'descaps-common';
+/** A member as Pigeon's server gives it: with their account's image in Pigeon, if any. */
+type Member = GroupMemberView & { image?: string | null };
 import { $, $$, val, esc, app, toast, av, lastSeen } from './dom.ts';
 import { api, type ApiError } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
@@ -67,7 +69,7 @@ export async function viewManage(gid: string, open?: string): Promise<void> {
   try { v = await api<ManagedGroup>('GET', url(gid, '/manage')); } catch (e) { return fatal((e as Error).message); }
   document.title = tx('manage.docTitle', { name: v.name }) + ' · Pigeon';
   const active = v.members.filter(m => m.active), gone = v.members.filter(m => !m.active);
-  const li = (m: Member) => `<li data-mid="${esc(m.id)}">${av(m.name, m.id)}<b>${esc(m.name)}</b>${tags(m, v)}
+  const li = (m: Member) => `<li data-mid="${esc(m.id)}">${av(m.name, m.id, m.image)}<b>${esc(m.name)}</b>${tags(m, v)}
     ${v.admin ? `<button type="button" class="btn sm ghost" data-open="${esc(m.id)}">${h('manage.edit')}</button>` : ''}
     ${v.admin && open === m.id ? editor(m, v) : ''}</li>`;
   app.innerHTML = top(`<a class="l" href="#group=${esc(v.id)}">← ${esc(v.name)}</a>`) + `<main class="wrap stack">

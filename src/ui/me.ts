@@ -89,7 +89,7 @@ function renderMe(welcome?: boolean): void {
 
    ${avoidCard(m)}
 
-   ${others.length ? `<section class="card"><h2>${h('me.allLists')}</h2><p class="hint">${h('me.allListsHint')}${locked ? ' ' + h('me.allListsLocked', { date: locked }) : ''}</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id)}${esc(l.name)}<span class="tag">${h('me.ideas', { n: l.wishes.length })}</span></summary>${wishList(l.wishes, l.name, locked)}</details>`).join('')}</section>` : ''}
+   ${others.length ? `<section class="card"><h2>${h('me.allLists')}</h2><p class="hint">${h('me.allListsHint')}${locked ? ' ' + h('me.allListsLocked', { date: locked }) : ''}</p>${others.map(l => `<details class="lst" data-lst="${esc(l.id)}"><summary>${av(l.name, l.id, l.image)}${esc(l.name)}<span class="tag">${h('me.ideas', { n: l.wishes.length })}</span></summary>${wishList(l.wishes, l.name, locked)}</details>`).join('')}</section>` : ''}
 
    ${g.potluck ? '' : `<section class="card"><h2>${h('me.otherDevice')}</h2><p class="hint">${h('me.otherDeviceHint')}</p>
     <div class="copy mt"><input type="text" readonly value="${esc(base() + '#me=' + meTok)}" aria-label="${h('me.personalLink')}"><button class="btn ghost" id="cpMe">${h('common.copy')}</button></div></section>`}

@@ -77,6 +77,7 @@ export interface AdminPerson {
   joined: string | null;
   seen: string | null;
   wishes: number;
+  image: string | null; // exchange of a group: the image of their account in Pigeon (« My account »), if any
   token?: string;       // only the organizer's
   declared?: boolean;   // draw made elsewhere: declared whom they drew (never whom)
   partner?: string | null;  // exchange of a group: the partner, as in Potluck (their name)
@@ -106,7 +107,7 @@ export interface MeView {
   people: { id: string; name: string; joined: boolean }[];
   mine: Wish[];
   recipient: { id: string; name: string | undefined } | null;
-  lists: { id: string; name: string; wishes: Wish[] }[];
+  lists: { id: string; name: string; image: string | null; wishes: Wish[] }[]; // image: their account's, if any
   toRecipient: Message[];
   fromSanta: Message[];
   hasSanta: boolean;
@@ -129,27 +130,11 @@ export interface SessionView {
   enabled: boolean;         // false: this Pigeon has no accounts (no PL database or no ACCOUNTS_SECRET): links only
   signedIn: boolean;        // someone is signed in (an old link-only account has no email)
   email: string | null;     // the account's primary address (null: nobody signed in, or an old account without one)
+  image: string | null;     // the image the account shows in Pigeon (« My account »), as an address, or null
   needsEmail: boolean;      // an old account made by a personal link: ask the person to add an address
   lang: Lang | null;        // the language chosen on the account (null: none, or nobody signed in)
   exchanges: SessionExchange[];
   groups: MyGroup[];        // my Potluck groups and their exchanges
-}
-
-// ---------- accounts (signed up and in on Pigeon itself, shared by every app of descaps.ca) ----------
-/** POST /api/account/start: an account with a password signs in with it; any other address gets a code by email.
- *  devCode: locally (DEV=1, no mail key), the code, shown on the page. */
-export type StartSignIn = { method: 'password' } | { method: 'code'; email: string; known: boolean; devCode?: string };
-/** A code sent by email (adding an address, resetting a password). */
-export interface CodeSent {
-  ok: true;
-  devCode?: string;
-}
-/** GET /api/account: the signed-in account's addresses and whether it has a password. */
-export interface AccountView {
-  emails: { email: string; primary: boolean }[];
-  pending: string[];        // addresses waiting for their code
-  password: boolean;
-  needsEmail: boolean;
 }
 
 // ---------- Potluck groups ----------
@@ -178,6 +163,7 @@ export interface GroupMember {
   families: string[];       // the families' ids
   child: boolean;           // has a responsible parent (does not log in themselves)
   account: boolean;         // can log in (email or personal link)
+  image: string | null;     // the image of their account in Pigeon (« My account »), if any
   lastSeen?: string | null; // last login, to Pigeon or Potluck (managers only)
 }
 export interface GroupView {
