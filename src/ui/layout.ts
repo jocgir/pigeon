@@ -1,7 +1,7 @@
 // The page frame: the drawings, the top bar (with the language menu), the footer, and the error page.
 import { app, esc } from './dom.ts';
-import { LANGS, LANG_NAMES, locale } from 'descaps-common/i18n';
-import { h, lang } from './lang.ts';
+import { langPicker } from 'descaps-common/ui';
+import { h, tx, lang } from './lang.ts';
 import { accountSlot, appsSlot } from './menu.ts';
 
 export const pigeon = (): string => `<svg viewBox="0 0 260 220" role="img" aria-label="${h('layout.pigeonArt')}">
@@ -20,9 +20,8 @@ export const pigeon = (): string => `<svg viewBox="0 0 260 220" role="img" aria-
 <circle cx="40" cy="40" r="5" fill="#fff" opacity=".8"/><circle cx="222" cy="30" r="4" fill="#fff" opacity=".7"/><circle cx="214" cy="150" r="6" fill="#fff" opacity=".5"/><circle cx="26" cy="150" r="3" fill="#fff" opacity=".7"/>
 </svg>`;
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#fff" opacity=".16"/><rect x="14" y="30" width="36" height="22" rx="4" fill="#f6b928"/><rect x="29" y="30" width="6" height="22" fill="#fff"/><path d="M32 30c-6-10-16-6-10 0M32 30c6-10 16-6 10 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
-/** The language menu: every language, named in itself (main.ts handles the change). */
-const langMenu = (): string => `<select class="lang" data-lang aria-label="${h('layout.language')}">${LANGS.map(l =>
-  `<option value="${l}" lang="${locale(l)}" ${l === lang() ? 'selected' : ''}>${esc(LANG_NAMES[l])}</option>`).join('')}</select>`;
+/** The language menu: every language with its flag, named in itself (descaps-common/ui; main.ts handles the choice). */
+const langMenu = (): string => langPicker(lang(), { label: tx('layout.language'), className: 'lang' });
 /** The red top bar, with links or buttons on the right and, on the home page, the hero below it. */
 export const top = (inner = '', hero = ''): string => `<header class="top"><nav class="nav"><a class="brand" href="#">${LOGO}Pigeon</a>${inner}${accountSlot()}${langMenu()}</nav>${hero}</header>`;
 export const footer = (): string => `<footer>${h('layout.footer')}${appsSlot()}</footer>`;

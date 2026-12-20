@@ -161,8 +161,8 @@ details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
 .wl .ib[data-delw]{margin-left:12px} /* away from the ✏️: fewer deletions by mistake */
 /* The language switch, in the top bar */
 .nav .lang{width:auto;min-height:0;flex:none;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:99px;padding:4px 10px;font-weight:800;font-size:13px;letter-spacing:.04em}
-.nav .lang:hover{background:rgba(255,255,255,.14)}
-.nav .lang option{color:#222;background:#fff}
+.nav .lang:hover,.nav .lang[aria-expanded=true]{background:rgba(255,255,255,.14)}
+.nav .lp{--lp-bg:var(--card);--lp-ink:var(--ink);--lp-line:var(--line);--lp-active:var(--tint)}
 /* The account menu of the top bar (signed in), and the other descaps.ca apps in it or in the footer (signed out).
    The top bar hides its overflow (the scalloped edge), so the menu opens fixed, under the bar. */
 .acct summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.5);border-radius:99px;padding:4px 12px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,7 +1,7 @@
 // The budget of an exchange: an amount, what it includes (taxes or not), and the sales tax rate of the
 // organizer's region, used only to show the other amount as a guide (« about »): some items are taxed
 // differently (books, food), so the rule is what the organizer chose, never the computed amount.
-import { formatMoney, formatPercent, type Lang, type Params } from 'descaps-common/i18n';
+import { formatMoney, formatPercent, type LangChoice, type Params } from 'descaps-common/i18n';
 
 /** 'included': the total paid at the till; 'before': the price on the tag. */
 export type Taxes = 'included' | 'before';
@@ -50,7 +50,7 @@ const ruleWords = (t: BudgetText, taxes: Taxes): string => t(taxes === 'included
 const otherWords = (t: BudgetText, taxes: Taxes): string => t(taxes === 'included' ? 'budget.before' : 'budget.included');
 
 /** What participants read: « 70 $ avant taxes », and the other amount as a guide when the rate is known. */
-export function budgetLines(budget: string | null | undefined, rule: BudgetRule, lang: Lang, t: BudgetText): { main: string; guide: string } | null {
+export function budgetLines(budget: string | null | undefined, rule: BudgetRule, lang: LangChoice, t: BudgetText): { main: string; guide: string } | null {
   if (!budget) return null;
   const n = amountOf(budget), taxes = taxesOf(rule.taxes);
   if (!taxes || n === null) return { main: budget, guide: '' };
@@ -63,7 +63,7 @@ export function budgetLines(budget: string | null | undefined, rule: BudgetRule,
 }
 /** Short form for a tag, with the other amount so nobody wonders about the total:
  *  « 70 $ avant taxes (environ 80 $ taxes incluses) ». */
-export function budgetShort(budget: string | null | undefined, rule: BudgetRule, lang: Lang, t: BudgetText): string {
+export function budgetShort(budget: string | null | undefined, rule: BudgetRule, lang: LangChoice, t: BudgetText): string {
   const l = budgetLines(budget, rule, lang, t); if (!l) return '';
   const n = amountOf(budget as string), taxes = taxesOf(rule.taxes);
   if (!taxes || !rule.taxRate || n === null) return l.main;
