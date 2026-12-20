@@ -209,7 +209,7 @@ const call = async (method, path, body, cookie) => {
 const JULES = 'pl_session=jeton-jules', FAN = 'pl_session=jeton-fan';
 const plRows = q => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--json', '--command', q], { stdio: 'pipe' }).toString())[0].results;
 
-test('managing the group: the owner, the managers, couples, parents and families, written in Potluck', async () => {
+test("managing the group (descaps-common's manageApi): the owner, the managers, couples, parents and families, written in Potluck", async () => {
   const v = (await call('GET', '/groups/PG/manage', undefined, JULES)).body;
   assert.equal(v.owner, 'm-jules');
   assert.ok(v.admin);
@@ -218,35 +218,47 @@ test('managing the group: the owner, the managers, couples, parents and families
   // Fanny isn't a manager: she sees the group, without emails, and can't change it.
   const f = (await call('GET', '/groups/PG/manage', undefined, FAN)).body;
   assert.ok(!f.admin && !('email' in f.members[0]));
-  assert.equal((await call('POST', '/groups/PG/members', { name: 'Intrus' }, FAN)).status, 403);
-  // Jules adds a baby, gives it parents, makes Fanny a manager and Guy Fanny's partner.
-  const baby = (await call('POST', '/groups/PG/members', { name: 'Bébé' }, JULES)).body.id;
-  assert.equal((await call('PATCH', `/groups/PG/members/${baby}`, { parents: ['m-jules', 'm-fan'] }, JULES)).status, 200);
-  assert.equal((await call('PATCH', '/groups/PG/members/m-fan', { admin: true, partner: 'm-guy' }, JULES)).status, 200);
+  // Only managers change anything: Fanny is refused everywhere, with the shared refusal.
+  for (const [path, body] of [['/members', { name: 'Intrus' }], ['/name', { name: 'À moi' }], ['/members/m-kim', { name: 'K' }],
+    ['/members/m-kim/remove', {}], ['/families', { families: [] }]]) {
+    const r = await call('POST', '/groups/PG/manage' + path, body, FAN);
+    assert.deepEqual([r.status, r.body.code], [403, 'group.adminOnly'], path);
+  }
+  // Someone outside the group sees nothing of it; nobody signed in either.
+  assert.equal((await call('GET', '/groups/AUTRE/manage', undefined, FAN)).status, 403);
+  assert.equal((await call('GET', '/groups/PG/manage', undefined, undefined)).status, 401);
+  // Jules adds a baby, gives it parents, makes Fanny a manager and Guy Fanny's partner. Every answer is the view.
+  const added = (await call('POST', '/groups/PG/manage/members', { name: 'Bébé' }, JULES)).body, baby = added.added;
+  assert.ok(added.members.some(m => m.id === baby && m.name === 'Bébé'));
+  assert.equal((await call('POST', `/groups/PG/manage/members/${baby}`, { parents: ['m-jules', 'm-fan'] }, JULES)).status, 200);
+  assert.equal((await call('POST', '/groups/PG/manage/members/m-fan', { admin: true, partner: 'm-guy' }, JULES)).status, 200);
   assert.deepEqual(plRows("SELECT partner_id FROM partners WHERE member_id='m-guy'"), [{ partner_id: 'm-fan' }]);
   assert.equal(plRows(`SELECT COUNT(*) n FROM guardians WHERE child_id='${baby}'`)[0].n, 2);
   // Fanny, now a manager, can't take away the owner's role.
-  assert.equal((await call('PATCH', '/groups/PG/members/m-jules', { admin: false }, FAN)).status, 403);
-  assert.equal((await call('DELETE', '/groups/PG/members/m-jules', undefined, FAN)).status, 403);
+  assert.equal((await call('POST', '/groups/PG/manage/members/m-jules', { admin: false }, FAN)).status, 403);
+  assert.equal((await call('POST', '/groups/PG/manage/members/m-jules/remove', {}, FAN)).status, 403);
   // Families: rename one, add one with the baby.
   const fams = v.families.map(fm => fm.id === 'f-tre' ? { ...fm, name: 'Tremblay-Gagnon' } : fm);
-  assert.equal((await call('PUT', '/groups/PG/families', { families: [...fams, { name: 'Bébés', members: [baby] }] }, JULES)).status, 200);
+  assert.equal((await call('POST', '/groups/PG/manage/families', { families: [...fams, { name: 'Bébés', members: [baby] }] }, JULES)).status, 200);
   const after = (await call('GET', '/groups/PG', undefined, JULES)).body;
   assert.deepEqual(after.families.map(fm => fm.name), ['Tremblay-Gagnon', 'Gagnon', 'Bébés']);
   assert.ok(after.members.some(m => m.name === 'Bébé'), 'the new member can take part in an exchange');
   // Back as they were, for the other tests.
-  await call('PATCH', '/groups/PG/members/m-fan', { admin: false, partner: null }, JULES);
-  await call('PUT', '/groups/PG/families', { families: v.families }, JULES);
+  await call('POST', '/groups/PG/manage/members/m-fan', { admin: false, partner: null }, JULES);
+  await call('POST', '/groups/PG/manage/families', { families: v.families }, JULES);
 });
 
 test('renaming a member follows into the exchanges; removing someone who took part in an exchange keeps them, inactive', async () => {
-  assert.equal((await call('PATCH', '/groups/PG/members/m-guy', { name: 'Guy C.' }, JULES)).status, 200);
   const p = (await post('/groups/PG/exchanges', { name: 'Avec Guy', members: ['m-guy', 'm-fan'] }, JULES)).body;
+  // Renamed after the exchange was made: the name follows into it (people.name, in Pigeon's database).
+  assert.equal((await call('POST', '/groups/PG/manage/members/m-guy', { name: 'Guy C.' }, JULES)).status, 200);
   assert.ok((await get('/admin', { 'x-admin': p.admin })).body.people.some(x => x.name === 'Guy C.'));
-  assert.deepEqual((await call('DELETE', '/groups/PG/members/m-guy', undefined, JULES)).body, { kept: true });
+  const kept = (await call('POST', '/groups/PG/manage/members/m-guy/remove', {}, JULES)).body;
+  assert.equal(kept.kept, true);
+  assert.ok(kept.members.some(m => m.id === 'm-guy' && !m.active));
   assert.deepEqual(plRows("SELECT active FROM members WHERE id='m-guy'"), [{ active: 0 }]);
-  const tmp = (await call('POST', '/groups/PG/members', { name: 'De passage' }, JULES)).body.id;
-  assert.deepEqual((await call('DELETE', `/groups/PG/members/${tmp}`, undefined, JULES)).body, { kept: false });
+  const tmp = (await call('POST', '/groups/PG/manage/members', { name: 'De passage' }, JULES)).body.added;
+  assert.equal((await call('POST', `/groups/PG/manage/members/${tmp}/remove`, {}, JULES)).body.kept, false);
   assert.deepEqual(plRows(`SELECT id FROM members WHERE id='${tmp}'`), []);
 });
 
@@ -259,8 +271,8 @@ test('creating a group from Pigeon: its owner manages it, it is ready for Potluc
   const mine = (await session(FAN)).groups.find(g => g.id === c.id);
   assert.ok(mine && mine.admin);
   assert.equal(plRows(`SELECT COUNT(*) n FROM categories WHERE group_id='${c.id}'`)[0].n, 7);
-  assert.equal((await call('PUT', `/groups/${c.id}`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
-  assert.equal((await call('PUT', `/groups/${c.id}`, { name: 'Pas à toi' }, JULES)).status, 403);
+  assert.equal((await call('POST', `/groups/${c.id}/manage/name`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
+  assert.equal((await call('POST', `/groups/${c.id}/manage/name`, { name: 'Pas à toi' }, JULES)).status, 403);
   assert.equal((await call('GET', `/groups/${c.id}/manage`, undefined, FAN)).body.owner, c.member);
 });
 
@@ -274,7 +286,7 @@ test('the group routes from before the code was in English still work; refusals 
   const en = await call('GET', '/groups/AUTRE', undefined, FAN + '; lang=en');
   assert.deepEqual([en.status, en.body.code, en.body.error], [403, 'group.notMember', 'You are not part of this group. Ask its organizer for an invitation.']);
   // A refusal of the shared group code: its key, in the request language.
-  const shared = await call('PUT', '/groups/PG', { name: 'Pas à toi' }, FAN + '; lang=en');
+  const shared = await call('POST', '/groups/PG/manage/name', { name: 'Pas à toi' }, FAN + '; lang=en');
   assert.deepEqual([shared.status, shared.body.code, shared.body.error], [403, 'group.adminOnly', "Only the group's organizers can do this"]);
 });
 
