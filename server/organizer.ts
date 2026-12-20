@@ -4,7 +4,7 @@ import { cleanRule } from '../shared/budget.ts';
 import type { AdminView, CreateExchangeResponse, Opts } from '../shared/api.ts';
 import { pickLang } from 'descaps-common';
 import { t } from './i18n.ts';
-import { now, rid, json, fail, clip, parseOpts } from './util.ts';
+import { now, rid, json, fail, clip, parseOpts, throttle } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';
 import { lastSeenOf, plTies } from './potluck.ts';
@@ -49,9 +49,11 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
 const refreshed = async (env: Env, req: Request, note: Note | null): Promise<Response> =>
   json({ ...(await adminView(env, await groupByAdmin(env, req))), note: note ? t(pickLang(req), note.key, note.params) : null });
 
-export async function createExchange(env: Env, body: CreateExchangeBody): Promise<Response> {
+export async function createExchange(env: Env, req: Request, body: CreateExchangeBody): Promise<Response> {
   const name = clip(body.name, 80) || fail(400, 'exchange.nameRequired');
   const org = clip(body.organizer, 60) || fail(400, 'person.yourNameRequired');
+  // No credential is needed to create one, and each writes up to 200 people: at most 10 an hour from one address.
+  await throttle(env, 'create-exchange:' + (req.headers.get('cf-connecting-ip') || 'local'), 10, 3600000, 'exchange.tooMany');
   const g = { id: rid(9), admin: rid(), join_code: rid(9) };
   const opts: Opts = { noSpouse: true, noMutual: !!body.noMutual, noRepeat: true, hideLists: false, openJoin: true, selfExcl: true, ...cleanRule(body) };
   const stmts = [env.DB.prepare('INSERT INTO groups (id,admin,join_code,name,date,budget,message,opts,created) VALUES (?,?,?,?,?,?,?,?,?)')

@@ -60,7 +60,7 @@ npm run typecheck
 - `test/budget.test.ts` checks the budget wording in several languages, including the values saved before the code was in English.
 - `test/potluck.test.mjs` checks the login with Potluck: a valid, expired or unknown session, a participant with no invitation, a manager of the group; and managing the group from Pigeon, on Potluck's real schema (descaps-common's `schema.sql`).
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
-- `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
+- `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition, and the protections (JSON only, at most 10 exchanges an hour from one address).
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 
 The tests also run on GitHub for every PR, including those from forks.
@@ -103,6 +103,11 @@ The group is managed in Pigeon just as in Potluck (“Manage the group”): its 
 - An exchange is linked to a Potluck group by `groups.pl_group`, and each participant to a member by `people.member_id` (`migrations/0003_potluck_members.sql`).
 - On arrival, the page checks once, without showing anything, whether the person is already logged in to Potluck. If not, the “Log in” button goes through Potluck's login page, which brings them back to Pigeon.
 - Without Potluck, remove the `PL` block and `POTLUCK_URL`: Pigeon works with its personal links.
+
+## Protections
+
+- Every write (any method but `GET` and `HEAD`) must be sent as `content-type: application/json`, or the API answers 415 (`request.jsonExpected`): another site's form cannot write without a CORS preflight. Imported pictures travel inside the JSON, as `data:` addresses.
+- Creating an exchange with links (`POST /api/exchanges`, or the older `POST /api/groups` with an `organizer`) needs no credential, so one address (`cf-connecting-ip`) creates at most 10 an hour, then gets 429 (`exchange.tooMany`). The counters are in the `pigeon_throttle` table (`migrations/0004_throttle.sql`).
 
 ## Addresses from before
 

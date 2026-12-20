@@ -2,7 +2,7 @@
 import type { Opts } from '../shared/api.ts';
 import { taxesOf } from '../shared/budget.ts';
 import type { MessageKey, Params } from './i18n.ts';
-import type { GroupRow } from './types.ts';
+import type { Env, GroupRow } from './types.ts';
 
 export const now = (): string => new Date().toISOString();
 export const rid = (n = 18): string => {
@@ -36,3 +36,14 @@ export const safeUrl = (raw: unknown): string | null => {
 };
 /** `?,?,?` for an IN (…) list of n values. */
 export const placeholders = (n: number): string => Array(n).fill('?').join(',');
+/** Fixed-window counter (as in Potluck): past `limit` calls in `windowMs` for `key`, a 429 with the message `key`. */
+export async function throttle(env: Env, key: string, limit: number, windowMs: number, msg: MessageKey): Promise<void> {
+  const t = Date.now();
+  const row = await env.DB.prepare('SELECT n, start FROM pigeon_throttle WHERE key=?').bind(key).first<{ n: number; start: number }>();
+  if (row && row.start > t - windowMs) {
+    if (row.n >= limit) fail(429, msg);
+    await env.DB.prepare('UPDATE pigeon_throttle SET n=n+1 WHERE key=?').bind(key).run();
+  } else {
+    await env.DB.prepare('INSERT INTO pigeon_throttle (key,n,start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET n=1, start=excluded.start').bind(key, t).run();
+  }
+}

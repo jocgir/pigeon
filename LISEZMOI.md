@@ -60,7 +60,7 @@ npm run typecheck
 - `test/budget.test.ts` vérifie le texte du budget en plusieurs langues, y compris les valeurs enregistrées avant que le code soit en anglais.
 - `test/potluck.test.mjs` vérifie la connexion avec Potluck : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; et la gestion du groupe depuis Pigeon, sur le vrai schéma de Potluck (le `schema.sql` de descaps-common).
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
-- `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
+- `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition, et les protections (JSON seulement, au plus 10 piges par heure d'une même adresse).
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
 
 Les tests roulent aussi sur GitHub à chaque PR, y compris celles qui viennent d'un fork.
@@ -103,6 +103,11 @@ On gère le groupe dans Pigeon comme dans Potluck (« Gérer le groupe ») : ses
 - Une pige est reliée à un groupe Potluck par `groups.pl_group`, et chaque participant à un membre par `people.member_id` (`migrations/0003_potluck_members.sql`).
 - En arrivant sur Pigeon, la page vérifie une fois, sans rien montrer, si la personne est déjà connectée dans Potluck. Sinon, le bouton « Me connecter » passe par la page de connexion de Potluck, qui ramène ensuite à Pigeon.
 - Sans Potluck, supprimez le bloc `PL` et `POTLUCK_URL` : Pigeon fonctionne avec ses liens personnels.
+
+## Protections
+
+- Toute écriture (toute méthode sauf `GET` et `HEAD`) doit être envoyée en `content-type: application/json`, sinon l'API répond 415 (`request.jsonExpected`) : le formulaire d'un autre site ne peut pas écrire sans requête CORS préalable. Les images importées voyagent dans le JSON, en adresses `data:`.
+- Créer une pige avec des liens (`POST /api/exchanges`, ou l'ancien `POST /api/groups` avec un `organizer`) ne demande aucun identifiant : une même adresse (`cf-connecting-ip`) en crée donc au plus 10 par heure, puis reçoit 429 (`exchange.tooMany`). Les compteurs sont dans la table `pigeon_throttle` (`migrations/0004_throttle.sql`).
 
 ## Les adresses d'avant
 

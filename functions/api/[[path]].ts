@@ -30,7 +30,7 @@ const on = (method: string, pattern: string | string[], fn: Handler): void => {
 };
 
 // ---------- organizer (an exchange with links) ----------
-on('POST', '/exchanges', (env, req, b) => createExchange(env, b));
+on('POST', '/exchanges', (env, req, b) => createExchange(env, req, b));
 on('GET', '/admin', (env, req) => getAdmin(env, req));
 on('PATCH', '/admin', (env, req, b) => updateExchange(env, req, b));
 on('POST', ['/admin/delete', '/admin/supprimer'], (env, req, b) => deleteExchange(env, req, b)); // POST: the name typed again is in the body
@@ -65,7 +65,7 @@ on('GET', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => groupView
 on('POST', ['/groups/:gid/exchanges', '/groupes/:gid/piges'], (env, req, b, { gid }) => createGroupExchange(env, req, gid, b));
 // Managing a group (the same as in Potluck, with the shared rules of descaps-common)
 // POST /groups used to create an exchange with links (now POST /exchanges): a body with `organizer` still does.
-on('POST', '/groups', (env, req, b) => 'organizer' in b ? createExchange(env, b) : newGroup(env, req, b));
+on('POST', '/groups', (env, req, b) => 'organizer' in b ? createExchange(env, req, b) : newGroup(env, req, b));
 on('POST', '/groupes', (env, req, b) => newGroup(env, req, b));
 on('GET', ['/groups/:gid/manage', '/groupes/:gid/gestion'], (env, req, b, { gid }) => manageView(env, req, gid));
 on('PUT', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => renameGroup(env, req, gid, b));
@@ -85,8 +85,11 @@ export async function onRequest({ request, env, params }: EventContext<Env, 'pat
       if (!m) continue;
       // Untrusted JSON: each handler declares the fields it reads (server/types.ts) and checks them.
       let body: Body = {};
-      if (request.method !== 'GET' && request.method !== 'DELETE') {
-        const text = await request.text();
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        // Protects against other sites' forms (they cannot send JSON without a CORS preflight): only JSON is accepted,
+        // DELETE included. Imported images travel inside the JSON, as data: addresses.
+        if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) fail(415, 'request.jsonExpected');
+        const text = request.method === 'DELETE' ? '' : await request.text();
         if (text.length > 20000) fail(413, 'request.tooBig');
         try { body = text ? JSON.parse(text) : {}; } catch { fail(400, 'request.badJson'); }
         if (!body || typeof body !== 'object') body = {};
