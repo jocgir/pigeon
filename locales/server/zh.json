@@ -8,7 +8,7 @@
   "access.meMissing": "缺少个人链接",
   "access.meUnknown": "这个个人链接已失效。请向组织者索取新链接。",
   "access.exchangeGone": "这个交换礼物活动已不存在",
-  "account.loginRequired": "请用你的 Potluck 账号登录。",
+  "account.loginRequired": "请先登录。",
   "group.unavailable": "群组暂时无法使用。",
   "group.managersCreate": "只有群组的管理员可以创建交换礼物活动。",
   "exchange.nameRequired": "给交换礼物活动起个名字",

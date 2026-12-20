@@ -8,7 +8,7 @@
   "access.meMissing": "Нет личной ссылки",
   "access.meUnknown": "Эта личная ссылка больше не действует. Попроси новую у организатора.",
   "access.exchangeGone": "Этой группы больше нет",
-  "account.loginRequired": "Войди со своим аккаунтом Potluck.",
+  "account.loginRequired": "Войди, чтобы продолжить.",
   "group.unavailable": "Группы сейчас недоступны.",
   "group.managersCreate": "Создавать жеребьёвку могут только организаторы группы.",
   "exchange.nameRequired": "Дай название жеребьёвке",

@@ -1,0 +1,182 @@
+// Accounts served by Pigeon itself (descaps-common's shared accounts, in Potluck's database, binding PL): signing up by
+// code, passwords, resets, addresses, membership by confirmed address, signing out; and the personal and organizer
+// links, which keep working without any account. Locally (DEV=1, no mail key) the codes come back in the answers.
+// A throwaway local database for each; Potluck's is created from its real schema (descaps-common's schema.sql).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+
+const PORT = 9291 + Math.floor(Math.random() * 100);
+const BASE = `http://127.0.0.1:${PORT}`;
+const DIR = mkdtempSync(join(tmpdir(), 'pigeon-accounts-'));
+let server;
+const sql = command => execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--command', command], { stdio: 'pipe' });
+const rows = q => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--json', '--command', q], { stdio: 'pipe' }).toString())[0].results;
+const hash = t => createHash('sha256').update(t).digest('hex');
+
+before(async () => {
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'node_modules/descaps-common/schema.sql'], { stdio: 'pipe' });
+  const C = `'${new Date().toISOString()}'`;
+  // A group whose members are known by their email (the managers wrote it), and an old account made by a personal link.
+  sql(`INSERT INTO groups (id,name,created,created_by) VALUES ('FAM','Famille',${C},NULL);
+    INSERT INTO members (id,group_id,name,email,account_id,is_admin,active,in_memory,created) VALUES
+      ('m-ana','FAM','Ana','ana.travail@exemple.test',NULL,0,1,0,${C}), ('m-old','FAM','Vieux',NULL,'acc-old',0,1,0,${C});
+    INSERT INTO accounts (id,email,created) VALUES ('acc-old',NULL,${C});
+    INSERT INTO sessions (hash,account_id,created,seen,agent) VALUES ('${hash('jeton-old')}','acc-old',${C},${C},NULL);`);
+  server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
+    '--binding', 'ACCOUNTS_SECRET=test-secret', '--binding', 'DEV=1', '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
+  for (let i = 0; i < 120; i++) {
+    try { if ((await fetch(BASE + '/')).ok) return; } catch {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error('Test server did not start');
+});
+after(() => {
+  try { process.kill(-server.pid); } catch {}
+  rmSync(DIR, { recursive: true, force: true });
+});
+
+/** A call the way the page makes it (JSON); cookie: the browser's. Returns the status, the body and the session cookie set. */
+async function call(method, path, body, cookie, headers = {}) {
+  const r = await fetch(BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: body && JSON.stringify(body) });
+  const set = r.headers.getSetCookie().find(c => c.startsWith('pl_session='));
+  return { status: r.status, body: await r.json(), set, cookie: set && set.split(';')[0] };
+}
+const ok = async (...a) => { const r = await call(...a); assert.equal(r.status, 200, JSON.stringify(r.body)); return r; };
+const session = async cookie => (await ok('GET', '/session', undefined, cookie)).body;
+const A = {};
+
+test('signing up by code: the code creates the account, its address confirmed, and signs in', async () => {
+  const s = (await ok('POST', '/account/start', { email: ' Ana@Exemple.test ' })).body;
+  assert.equal(s.method, 'code'); assert.equal(s.email, 'ana@exemple.test'); assert.equal(s.known, false);
+  assert.match(s.devCode, /^\d{6}$/); // locally, no email: the page shows the code
+  const wrong = await call('POST', '/account/code', { email: s.email, code: s.devCode === '000000' ? '111111' : '000000' });
+  assert.deepEqual([wrong.status, wrong.body.code, wrong.cookie], [400, 'account.wrongCode', undefined]);
+  const r = await ok('POST', '/account/code', { email: s.email, code: s.devCode });
+  assert.equal(r.body.created, true);
+  assert.match(r.set, /HttpOnly; Secure; SameSite=Lax; Max-Age=\d+$/); // not on the shared domain here: no Domain
+  A.ana = r.cookie;
+  const me = await session(A.ana);
+  assert.deepEqual([me.signedIn, me.email, me.needsEmail], [true, 'ana@exemple.test', false]);
+  assert.deepEqual(rows("SELECT email FROM account_emails"), [{ email: 'ana@exemple.test' }]);
+});
+
+test('without a password, the account keeps signing in by code (a password is refused)', async () => {
+  const s = (await ok('POST', '/account/start', { email: 'ana@exemple.test' })).body;
+  assert.deepEqual([s.method, s.known], ['code', true]);
+  const r = await ok('POST', '/account/code', { email: 'ana@exemple.test', code: s.devCode });
+  assert.equal(r.body.created, false);
+  assert.equal((await session(r.cookie)).email, 'ana@exemple.test');
+  assert.equal((await call('POST', '/account/signin', { email: 'ana@exemple.test', password: 'nimportequoi' })).body.code, 'account.useCode');
+});
+
+test('a new account may choose its password at the code step; then no code is offered any more', async () => {
+  const s = (await ok('POST', '/account/start', { email: 'bob@exemple.test' })).body;
+  assert.equal((await call('POST', '/account/code', { email: 'bob@exemple.test', code: s.devCode, password: 'court' })).body.code, 'account.passwordTooShort');
+  const r = await ok('POST', '/account/code', { email: 'bob@exemple.test', code: s.devCode, password: 'mot-de-passe-bob' });
+  assert.equal(r.body.created, true); A.bob = r.cookie;
+  // From now on: the password field, and no code is made nor sent.
+  assert.deepEqual((await ok('POST', '/account/start', { email: 'bob@exemple.test' })).body, { method: 'password' });
+  assert.deepEqual(rows("SELECT COUNT(*) n FROM account_codes WHERE email='bob@exemple.test'"), [{ n: 0 }]);
+  const wrong = await call('POST', '/account/signin', { email: 'bob@exemple.test', password: 'pas-le-bon' });
+  assert.deepEqual([wrong.status, wrong.body.code, wrong.cookie], [400, 'account.wrongPassword', undefined]);
+  const good = await ok('POST', '/account/signin', { email: 'bob@exemple.test', password: 'mot-de-passe-bob' });
+  assert.equal((await session(good.cookie)).email, 'bob@exemple.test');
+  A.bob2 = good.cookie;
+});
+
+test('a forgotten password: the reset code only sets a new one, never signs in, and ends the sessions', async () => {
+  // The same answer for an address without an account (nothing is sent).
+  assert.deepEqual((await ok('POST', '/account/reset', { email: 'personne@exemple.test' })).body, { ok: true });
+  const r = (await ok('POST', '/account/reset', { email: 'bob@exemple.test' })).body;
+  assert.match(r.devCode, /^\d{6}$/);
+  // A reset code is not a sign-in code.
+  assert.equal((await call('POST', '/account/code', { email: 'bob@exemple.test', code: r.devCode })).body.code, 'account.usePassword');
+  const done = await ok('POST', '/account/reset/finish', { email: 'bob@exemple.test', code: r.devCode, password: 'nouveau-mot-bob' });
+  assert.deepEqual([done.body, done.cookie], [{ ok: true }, undefined]); // nobody signed in
+  assert.equal((await session(A.bob)).signedIn, false); // every session of the account ended
+  assert.equal((await session(A.bob2)).signedIn, false);
+  assert.equal((await call('POST', '/account/signin', { email: 'bob@exemple.test', password: 'mot-de-passe-bob' })).body.code, 'account.wrongPassword');
+  A.bob = (await ok('POST', '/account/signin', { email: 'bob@exemple.test', password: 'nouveau-mot-bob' })).cookie;
+});
+
+test('an added address counts only once confirmed: membership goes by confirmed addresses', async () => {
+  assert.deepEqual((await session(A.ana)).groups, []); // signing in never makes anyone a member
+  const add = (await ok('POST', '/account/emails', { email: 'ana.travail@exemple.test' }, A.ana)).body;
+  assert.match(add.devCode, /^\d{6}$/);
+  // Waiting for its code: not confirmed, no group yet.
+  const v = (await ok('GET', '/account', undefined, A.ana)).body;
+  assert.deepEqual(v, { emails: [{ email: 'ana@exemple.test', primary: true }], pending: ['ana.travail@exemple.test'], password: false, needsEmail: false });
+  assert.deepEqual((await session(A.ana)).groups, []);
+  await ok('POST', '/account/emails/confirm', { email: 'ana.travail@exemple.test', code: add.devCode }, A.ana);
+  assert.deepEqual((await session(A.ana)).groups.map(g => [g.id, g.name, g.admin]), [['FAM', 'Famille', false]]);
+  // An address belongs to one account.
+  assert.equal((await call('POST', '/account/emails', { email: 'ana.travail@exemple.test' }, A.bob)).body.code, 'account.emailTaken');
+  // Either address signs in; the primary one stays until another is made primary.
+  assert.equal((await call('POST', '/account/emails/remove', { email: 'ana@exemple.test' }, A.ana)).body.code, 'account.primaryStays');
+  await ok('POST', '/account/emails/primary', { email: 'ana.travail@exemple.test' }, A.ana);
+  await ok('POST', '/account/emails/remove', { email: 'ana@exemple.test' }, A.ana);
+  assert.deepEqual((await ok('GET', '/account', undefined, A.ana)).body.emails, [{ email: 'ana.travail@exemple.test', primary: true }]);
+  assert.equal((await session(A.ana)).email, 'ana.travail@exemple.test');
+  // The removed address is free again: it no longer signs in to Ana's account.
+  assert.equal((await ok('POST', '/account/start', { email: 'ana@exemple.test' })).body.known, false);
+});
+
+test('setting a password from the account page: the next sign-in asks for it, no code', async () => {
+  assert.equal((await call('PUT', '/account/password', { password: 'mot-de-passe-ana' })).status, 401);
+  await ok('PUT', '/account/password', { password: 'mot-de-passe-ana' }, A.ana);
+  assert.equal((await ok('GET', '/account', undefined, A.ana)).body.password, true); // this session stays
+  assert.deepEqual((await ok('POST', '/account/start', { email: 'ana.travail@exemple.test' })).body, { method: 'password' });
+  // Changing it asks for the current one.
+  assert.equal((await call('PUT', '/account/password', { current: 'faux-faux-faux', password: 'autre-mot-ana' }, A.ana)).body.code, 'account.wrongPassword');
+  await ok('PUT', '/account/password', { current: 'mot-de-passe-ana', password: 'autre-mot-ana' }, A.ana);
+});
+
+test('an old account made by a personal link is asked for an address; once confirmed, its member gets it', async () => {
+  const OLD = 'pl_session=jeton-old';
+  const s = await session(OLD);
+  assert.deepEqual([s.signedIn, s.email, s.needsEmail, s.groups.map(g => g.id)], [true, null, true, ['FAM']]);
+  // Creating a group needs a confirmed address: the shared refusal, in the request's language.
+  const g = await call('POST', '/groups', { name: 'Amis', memberName: 'Vieux' }, OLD + '; lang=fr');
+  assert.deepEqual([g.status, g.body.code, g.body.error], [403, 'account.confirmedEmailRequired', 'Il faut d\'abord confirmer une adresse courriel sur votre compte']);
+  const add = (await ok('POST', '/account/emails', { email: 'vieux@exemple.test' }, OLD)).body;
+  await ok('POST', '/account/emails/confirm', { email: 'vieux@exemple.test', code: add.devCode }, OLD);
+  const after = await session(OLD);
+  assert.deepEqual([after.email, after.needsEmail, after.groups.map(g => g.id)], ['vieux@exemple.test', false, ['FAM']]);
+  assert.deepEqual(rows("SELECT email FROM members WHERE id='m-old'"), [{ email: 'vieux@exemple.test' }]);
+  assert.equal((await call('POST', '/groups', { name: 'Amis', memberName: 'Vieux' }, OLD)).status, 200);
+});
+
+test('signing out ends this session only, and removes the cookie', async () => {
+  const other = (await ok('POST', '/account/signin', { email: 'bob@exemple.test', password: 'nouveau-mot-bob' })).cookie;
+  const r = await ok('POST', '/account/signout', undefined, A.bob);
+  assert.match(r.set, /^pl_session=; .*Max-Age=0/);
+  assert.equal((await session(A.bob)).signedIn, false);
+  assert.equal((await session(other)).email, 'bob@exemple.test');
+});
+
+test('the organizer, participant and invite links work without any account (and with a stale session cookie)', async () => {
+  for (const cookie of [undefined, 'pl_session=inconnu']) {
+    const c = (await ok('POST', '/exchanges', { name: 'Sans compte', organizer: 'Orga', people: ['Zoé', 'Yann', 'Xavier'] }, cookie)).body;
+    const admin = { 'x-admin': c.admin };
+    const v = (await ok('GET', '/admin', undefined, cookie, admin)).body;
+    assert.deepEqual(v.people.map(p => p.name), ['Orga', 'Zoé', 'Yann', 'Xavier']);
+    // An invitation opens once and gives a personal link.
+    const zoe = (await ok('POST', '/claim', { invite: v.people.find(p => p.name === 'Zoé').invite }, cookie)).body.token;
+    assert.equal((await ok('GET', '/me', undefined, cookie, { 'x-me': zoe })).body.me.name, 'Zoé');
+    await ok('POST', '/me/wishes', { title: 'Un livre' }, cookie, { 'x-me': zoe });
+    // The join link lets a newcomer in.
+    const w = (await ok('POST', '/join/' + v.group.join_code, { name: 'Walter' }, cookie)).body.token;
+    assert.equal((await ok('GET', '/me', undefined, cookie, { 'x-me': w })).body.me.name, 'Walter');
+    // The organizer link draws.
+    await ok('POST', '/admin/draw', undefined, cookie, admin);
+    assert.ok((await ok('GET', '/me', undefined, cookie, { 'x-me': c.me })).body.recipient);
+    // And the session says nobody is signed in: links need no account.
+    assert.equal((await session(cookie)).signedIn, false);
+  }
+});

@@ -1,5 +1,5 @@
 // Entry point: reads the address's hash and draws the matching view.
-//   #group=… a Potluck group · #manage=… managing it · #new=… a new exchange in a group · #admin=… organizer
+//   #account the account page · #group=… a group · #manage=… managing it · #new=… a new exchange in a group · #admin=… organizer
 //   #invite=… personal invite · #join=… sign-up link · #me=… personal link · #g=… an exchange known here
 // Links already sent keep working: the older French keys #groupe=, #gerer= and #nouvelle= are read too.
 import { app, store } from './dom.ts';
@@ -13,10 +13,12 @@ import { claim, viewJoin } from './join.ts';
 import { viewMe, onMeClick } from './me.ts';
 import { viewGroup } from './groups.ts';
 import { viewManage } from './manage.ts';
+import { viewAccount } from './account.ts';
 
 function route(): void {
   const h = new URLSearchParams(location.hash.slice(1));
   const key = (k: string, old?: string): string | null => h.get(k) || (old ? h.get(old) : null);
+  if (h.has('account')) { scrollTo(0, 0); viewAccount(); return; }
   const group = key('group', 'groupe'), fresh = key('new', 'nouvelle'), manage = key('manage', 'gerer');
   if (manage) { scrollTo(0, 0); viewManage(manage); return; }
   if (group) { viewGroup(group); return; }
@@ -38,7 +40,7 @@ addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
 const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
-// Logged in with Potluck, the choice is kept on the account too, so it follows the person to their other devices.
+// Signed in, the choice is kept on the account too, so it follows the person to their other devices.
 app.addEventListener('change', async e => {
   const menu = (e.target as Element).closest<HTMLSelectElement>('select[data-lang]');
   if (!menu || !isLang(menu.value)) return;

@@ -8,7 +8,7 @@
   "access.meMissing": "개인 링크가 없어요",
   "access.meUnknown": "이 개인 링크는 더 이상 유효하지 않아요. 주최자에게 새 링크를 요청하세요.",
   "access.exchangeGone": "이 그룹은 더 이상 존재하지 않아요",
-  "account.loginRequired": "Potluck 계정으로 로그인하세요.",
+  "account.loginRequired": "계속하려면 로그인하세요.",
   "group.unavailable": "지금은 그룹을 사용할 수 없어요.",
   "group.managersCreate": "추첨은 그룹 주최자만 만들 수 있어요.",
   "exchange.nameRequired": "추첨 이름을 정해 주세요",

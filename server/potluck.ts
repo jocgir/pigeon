@@ -1,41 +1,35 @@
-// One login for every app of the domain: Pigeon reads Potluck's session (cookie pl_session, set for
-// the whole domain) in Potluck's database (binding PL), never writing to it. A participant linked to a
-// Potluck member (people.member_id) finds their exchanges without an invitation link; the managers of the
-// Potluck group (members.is_admin) manage its exchanges (groups.pl_group).
+// One account for every app of descaps.ca: the shared accounts of descaps-common, in Potluck's database (binding PL).
+// Pigeon signs people up and in itself (server/accounts.ts); this module reads who is signed in (the pl_session cookie,
+// for the whole domain) and their groups. A participant linked to a member of a group (people.member_id) finds their
+// exchanges without an invitation link; the managers of the group (members.is_admin) manage its exchanges
+// (groups.pl_group). Membership goes by the account's confirmed addresses (descaps-common's MINE).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid, placeholders } from './util.ts';
-import { pickLang, setAccountLang, isLang, type Lang } from 'descaps-common';
+import { pickLang, setAccountLang, isLang, sessionAccount, accountMembers, needsEmail, type Lang, type SessionAccount, type MemberOfAccount } from 'descaps-common';
 import { myGroups } from './groups.ts';
 import type { Env, Body, GroupRow, PersonRow } from './types.ts';
 
-const COOKIE = 'pl_session', SESSION_DAYS = 180;
-
-async function sha256(s: string): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-/** Every pl_session value: while Potluck moves to a cookie for the whole domain, a browser may send two. */
-function sessionTokens(req: Request): string[] {
-  return (req.headers.get('cookie') || '').split(';').map(p => p.trim()).filter(p => p.startsWith(COOKIE + '='))
-    .map(p => { try { return decodeURIComponent(p.slice(COOKIE.length + 1)); } catch { return ''; } }).filter(Boolean);
-}
-/** lang: the language chosen on the account (accounts.lang, shared by every app of the domain), or null. */
-export interface PlAccount { id: string; email: string | null; lang: string | null }
+/** The signed-in account: its id, primary address (null for an old link-only account), language, and session. */
+export type PlAccount = SessionAccount;
 /** One lookup per request, however many handlers ask (the account and its language). */
 const looked = new WeakMap<Request, Promise<PlAccount | null>>();
-/** The Potluck account of this browser, or null. */
+/** The account signed in on this browser, or null. Without PL, nobody: Pigeon works with its personal links. */
 export function plAccount(env: Env, req: Request): Promise<PlAccount | null> {
   if (!env.PL) return Promise.resolve(null);
   let found = looked.get(req);
-  // Potluck unreachable (or, locally, a database without its tables): nobody is logged in, Pigeon works with its links.
-  if (!found) looked.set(req, found = findAccount(env, env.PL, req).catch(e => { console.log('Potluck:', (e as Error).message); return null; }));
+  // The database unreachable (or, locally, without its tables): nobody is signed in, Pigeon works with its links.
+  if (!found) looked.set(req, found = sessionAccount(env.PL, req).catch(e => { console.log('Accounts:', (e as Error).message); return null; }));
   return found;
 }
-/** The language of a request: the lang cookie, then the account's choice (when logged in), then the browser, then English. */
+/** The account already looked up for this request (never a new lookup): to refresh its cookie once a day. */
+export function lookedUp(req: Request): Promise<PlAccount | null> | undefined {
+  return looked.get(req);
+}
+/** The language of a request: the lang cookie, then the account's choice (when signed in), then the browser, then English. */
 export async function requestLang(env: Env, req: Request): Promise<Lang> {
   return pickLang(req, (await plAccount(env, req))?.lang);
 }
-/** PUT /lang { lang }: a language picked in the menu, kept on the account when logged in (the cookie is the page's).
+/** PUT /lang { lang }: a language picked in the menu, kept on the account when signed in (the cookie is the page's).
  *  Anything but a language forgets the account's choice. */
 export async function saveLang(env: Env, req: Request, b: Body): Promise<Response> {
   const lang = isLang(b.lang) ? b.lang : null; // anything else forgets the choice
@@ -43,20 +37,10 @@ export async function saveLang(env: Env, req: Request, b: Body): Promise<Respons
   if (acc && env.PL) await setAccountLang(env.PL, acc.id, lang);
   return json({ ok: true, saved: !!acc });
 }
-async function findAccount(env: Env, PL: D1Database, req: Request): Promise<PlAccount | null> {
-  for (const t of sessionTokens(req)) {
-    const s = await PL.prepare('SELECT account_id, seen FROM sessions WHERE hash=?').bind(await sha256(t)).first<{ account_id: string; seen: string }>();
-    if (!s || Date.parse(s.seen) < Date.now() - SESSION_DAYS * 86400000) continue;
-    const a = await PL.prepare('SELECT id, email, lang FROM accounts WHERE id=?').bind(s.account_id).first<PlAccount>();
-    if (a) return a;
-  }
-  return null;
-}
-/** The Potluck members of an account: by its personal link (account_id) or its confirmed email, like Potluck does. */
-export async function plMembers(env: Env, a: PlAccount): Promise<{ id: string; group_id: string; is_admin: number }[]> {
+/** The account's active members in every group: by a confirmed address (or an old personal link), the shared rule. */
+export async function plMembers(env: Env, a: PlAccount): Promise<MemberOfAccount[]> {
   if (!env.PL) return [];
-  return (await env.PL.prepare('SELECT id, group_id, is_admin FROM members WHERE active=1 AND (account_id=?1 OR (email IS NOT NULL AND email=?2))')
-    .bind(a.id, a.email).all<{ id: string; group_id: string; is_admin: number }>()).results;
+  return accountMembers(env.PL, a.id);
 }
 /** The members' couples and families, read in Potluck every time: an exchange of a group keeps no copy of them. */
 export async function plTies(env: Env, memberIds: (string | null)[]): Promise<{ partner: Record<string, string>; families: Record<string, string[]> }> {
@@ -82,7 +66,7 @@ export async function withTies<T extends { id: string; member_id: string | null;
       families: (p.member_id ? ties.families[p.member_id] || [] : []).filter(f => counted.has(f)) };
   });
 }
-/** The last login, shared by both apps: Potluck keeps it on the member (members.last_seen), to the minute. */
+/** The last visit, shared by every app: Potluck keeps it on the member (members.last_seen), to the minute. */
 export async function touchMembers(env: Env, ids: (string | null)[]): Promise<void> {
   const list = ids.filter((x): x is string => !!x);
   if (!env.PL || !list.length) return;
@@ -101,11 +85,14 @@ export async function lastSeenOf(env: Env, ids: (string | null)[]): Promise<Reco
 }
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
-  const out: SessionView = { enabled: !!env.PL, login: env.POTLUCK_URL || null, site: env.PIGEON_URL || null, email: null, lang: null, exchanges: [], groups: [] };
+  const out: SessionView = { enabled: !!(env.PL && env.ACCOUNTS_SECRET), signedIn: false, email: null, needsEmail: false, lang: null, exchanges: [], groups: [] };
   const acc = await plAccount(env, req);
-  if (!acc) return json(out);
+  if (!acc || !env.PL) return json(out);
+  out.signedIn = true;
   out.email = acc.email;
-  out.lang = isLang(acc.lang) ? acc.lang : null;
+  out.lang = acc.lang;
+  // An old account made by a member's personal link: it has no address yet, the page asks for one.
+  out.needsEmail = await needsEmail(env.PL, acc.id);
   const members = await plMembers(env, acc);
   await touchMembers(env, members.map(m => m.id));
   const ids = members.map(m => m.id), managed = [...new Set(members.filter(m => m.is_admin).map(m => m.group_id))];

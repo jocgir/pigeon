@@ -8,7 +8,7 @@
   "access.meMissing": "Falta el enlace personal",
   "access.meUnknown": "Este enlace personal ya no es válido. Pide un enlace nuevo al organizador.",
   "access.exchangeGone": "Este amigo invisible ya no existe",
-  "account.loginRequired": "Inicia sesión con tu cuenta de Potluck.",
+  "account.loginRequired": "Inicia sesión para continuar.",
   "group.unavailable": "Los grupos no están disponibles por ahora.",
   "group.managersCreate": "Solo los administradores del grupo pueden crear un amigo invisible.",
   "exchange.nameRequired": "Ponle un nombre al amigo invisible",

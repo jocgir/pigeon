@@ -11,15 +11,18 @@ database_id = "replace-with-your-database-id"  # npx wrangler d1 create pigeon
 migrations_dir = "migrations"
 migrations_table = "pigeon_migrations"
 
-# Optional: one login with Potluck (https://github.com/jocgir/potluck).
-# Pigeon reads the accounts and sessions in Potluck's database, and manages the groups there (with the shared rules).
-# Without Potluck, remove this block and POTLUCK_URL: Pigeon works with its personal links.
+# Optional: accounts, the same on every app of descaps.ca (Potluck, Pigeon, Popote). Pigeon signs people up and in
+# itself, with descaps-common's shared code, in Potluck's database (accounts, sessions, groups, members); it never
+# changes that database's schema (descaps-common's migrations, applied by Potluck, do). It also needs the secret
+# ACCOUNTS_SECRET, the same in every app: npx wrangler pages secret put ACCOUNTS_SECRET. Locally, put
+# ACCOUNTS_SECRET=anything and DEV=1 (codes shown on the page, no email sent) in .dev.vars.
+# Without accounts, remove this block: Pigeon works with its personal links.
 [[d1_databases]]
 binding = "PL"
 database_name = "potluck"
 database_id = "replace-with-the-potluck-database-id"
 
 [vars]
-POTLUCK_URL = "https://potluck.descaps.ca"
-# Pigeon's address on Potluck's domain: elsewhere (pages.dev), people are sent there to log in.
-PIGEON_URL = "https://pigeon.descaps.ca"
+# The session cookie is set for this whole domain when Pigeon is on it (pigeon.descaps.ca): one sign-in for every app.
+# Elsewhere (pages.dev, localhost) the cookie is for the host only.
+COOKIE_DOMAIN = "descaps.ca"

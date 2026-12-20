@@ -8,7 +8,7 @@
   "access.meMissing": "Falta o link pessoal",
   "access.meUnknown": "Este link pessoal não é mais válido. Peça um novo link ao organizador.",
   "access.exchangeGone": "Este amigo secreto não existe mais",
-  "account.loginRequired": "Entre com sua conta do Potluck.",
+  "account.loginRequired": "Entre para continuar.",
   "group.unavailable": "Os grupos não estão disponíveis no momento.",
   "group.managersCreate": "Só os administradores do grupo podem criar um amigo secreto.",
   "exchange.nameRequired": "Dê um nome ao amigo secreto",
