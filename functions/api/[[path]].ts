@@ -19,7 +19,7 @@ import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
 import { groupView, createGroupExchange } from '../../server/groups.ts';
-import { manageView, newGroup, renameGroup, addMember, updateMember, removeMember, saveFamilies } from '../../server/manage.ts';
+import { manage, newGroup } from '../../server/manage.ts';
 import type { Env, Body } from '../../server/types.ts';
 
 type Handler = (env: Env, req: Request, body: Body, params: Record<string, string>) => Promise<Response>;
@@ -72,16 +72,11 @@ on('GET', '/session', (env, req) => sessionView(env, req));
 on('PUT', '/lang', (env, req, b) => saveLang(env, req, b));
 on('GET', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => groupView(env, req, gid));
 on('POST', ['/groups/:gid/exchanges', '/groupes/:gid/piges'], (env, req, b, { gid }) => createGroupExchange(env, req, gid, b));
-// Managing a group (the same as in Potluck, with the shared rules of descaps-common)
+// Creating a group (the same as in Potluck, with the shared rules of descaps-common)
 // POST /groups used to create an exchange with links (now POST /exchanges): a body with `organizer` still does.
 on('POST', '/groups', (env, req, b) => 'organizer' in b ? createExchange(env, req, b) : newGroup(env, req, b));
 on('POST', '/groupes', (env, req, b) => newGroup(env, req, b));
-on('GET', ['/groups/:gid/manage', '/groupes/:gid/gestion'], (env, req, b, { gid }) => manageView(env, req, gid));
-on('PUT', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => renameGroup(env, req, gid, b));
-on('POST', ['/groups/:gid/members', '/groupes/:gid/membres'], (env, req, b, { gid }) => addMember(env, req, gid, b));
-on('PATCH', ['/groups/:gid/members/:mid', '/groupes/:gid/membres/:mid'], (env, req, b, { gid, mid }) => updateMember(env, req, gid, mid, b));
-on('DELETE', ['/groups/:gid/members/:mid', '/groupes/:gid/membres/:mid'], (env, req, b, { gid, mid }) => removeMember(env, req, gid, mid));
-on('PUT', ['/groups/:gid/families', '/groupes/:gid/familles'], (env, req, b, { gid }) => saveFamilies(env, req, gid, b));
+// « Manage the group » (descaps-common's manageApi, the same in every app): see the router below.
 
 // ---------- router ----------
 /** Untrusted JSON: each handler declares the fields it reads (server/types.ts) and checks them. */
@@ -122,6 +117,12 @@ async function handle({ request, env, params }: EventContext<Env, 'path', unknow
       // An image added travels as a data: address (48 KB at most, so about 65,000 characters).
       const body = request.method === 'GET' ? undefined : await readBody(request, rest === '/images' ? 70000 : 20000);
       const res = await accounts.accountPage(env, request, rest, body);
+      if (res) return res;
+    }
+    // « Manage the group » (descaps-common): /groups/:gid/manage, /name, /members… (and the older /groupes/:gid/gestion).
+    const group = /^\/(?:groups\/([^/]+)\/manage|groupes\/([^/]+)\/gestion)(\/.*)?$/.exec(path);
+    if (group && ['GET', 'POST', 'PUT'].includes(request.method)) {
+      const res = await manage(env, request, group[1] ?? group[2], group[3] || '', request.method === 'GET' ? undefined : await readBody(request));
       if (res) return res;
     }
     fail(404, 'request.notFound');

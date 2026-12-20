@@ -151,14 +151,7 @@ fieldset.fams legend{font-weight:700;margin-bottom:6px}
 /* The person drawn: their ideas under a neutral title, folded like the other lists */
 details.lst[data-lst="drawn"]{border-top:0;padding:0}
 details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
-/* Managing the group */
-.people li .edit{flex:1 1 100%;margin:6px 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px}
-.people li [data-open]{margin-left:auto}
-.btn.ghost.danger{background:transparent;color:light-dark(#b3261e,#ff8a80);border-color:color-mix(in srgb,#d33 45%,var(--line))}
-.fams-list{display:grid;gap:10px}
-.fam{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card,transparent)}
-.fam .famName{flex:1;min-width:140px}
-.fam .checks{margin-top:8px}
+/* « Create a group » */
 #newGroup summary{cursor:pointer}
 .wl .ib[data-delw]{margin-left:12px} /* away from the ✏️: fewer deletions by mistake */
 /* The language switch, in the top bar */
