@@ -4,6 +4,7 @@
 // answers get their menu and footer filled in place when it does.
 import type { SessionView } from '../../shared/api.ts';
 import { descapsApps } from 'descaps-common/apps';
+import { langOf } from 'descaps-common/i18n';
 import { esc } from './dom.ts';
 import { api } from './api.ts';
 import { h, lang } from './lang.ts';
@@ -25,7 +26,7 @@ function setWho(w: { email: string | null } | null): void {
   for (const el of document.querySelectorAll('[data-slot=apps]')) el.innerHTML = appsFooter();
 }
 
-const apps = (): string => descapsApps(lang(), 'pigeon').map(a =>
+const apps = (): string => descapsApps(langOf(lang()), 'pigeon').map(a =>
   `<a class="app" href="${esc(a.url)}" title="${esc(a.description)}">${a.icon}<span><b>${esc(a.name)}</b><small>${esc(a.description)}</small></span></a>`).join('');
 
 /** Signed in: the address (or « My account »), opening My account, Sign out and the other apps. */
@@ -33,7 +34,7 @@ const accountMenu = (): string => who ? `<details class="acct"><summary aria-lab
   <div class="acct-pop"><a class="item" href="#account">${h('account.title')}</a><button class="item" type="button" data-signout>${h('account.signOut')}</button>
   <h4>${h('apps.others')}</h4>${apps()}</div></details>` : '';
 /** Signed out: the other apps, in the footer. */
-const appsFooter = (): string => who === null ? `<nav class="apps-foot" aria-label="${h('apps.others')}"><span>${h('apps.others')}</span>${descapsApps(lang(), 'pigeon').map(a =>
+const appsFooter = (): string => who === null ? `<nav class="apps-foot" aria-label="${h('apps.others')}"><span>${h('apps.others')}</span>${descapsApps(langOf(lang()), 'pigeon').map(a =>
   `<a href="${esc(a.url)}" title="${esc(a.description)}">${a.icon}${esc(a.name)}</a>`).join('')}</nav>` : '';
 
 /** The slots that top() and footer() draw. */

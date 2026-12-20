@@ -4,7 +4,8 @@
 // Links already sent keep working: the older French keys #groupe=, #gerer= and #nouvelle= are read too.
 import { app, store } from './dom.ts';
 import { setRouter, redraw } from './nav.ts';
-import { isLang } from 'descaps-common/i18n';
+import { langOf } from 'descaps-common/i18n';
+import { bindLangPickers } from 'descaps-common/ui';
 import { lang, setLang, useLang, tx } from './lang.ts';
 import { api } from './api.ts';
 import { viewHome } from './home.ts';
@@ -46,11 +47,10 @@ document.addEventListener('click', e => { for (const d of document.querySelector
 const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
 // Signed in, the choice is kept on the account too, so it follows the person to their other devices.
-app.addEventListener('change', async e => {
-  const menu = (e.target as Element).closest<HTMLSelectElement>('select[data-lang]');
-  if (!menu || !isLang(menu.value)) return;
-  await setLang(menu.value);
-  api('PUT', '/lang', { lang: menu.value }).catch(() => {});
+bindLangPickers(async l => {
+  await setLang(l);
+  // The account keeps the language (fr for fr-FR); the region stays this domain's cookie.
+  api('PUT', '/lang', { lang: langOf(l) }).catch(() => {});
   describe();
   redraw();
 });
