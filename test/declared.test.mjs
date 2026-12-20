@@ -103,7 +103,7 @@ test('Maude\'s case: someone leaves, and whoever drew them takes the person they
   for (const [a, b] of [['Ben', 'Cam'], ['Dom', 'Eve'], ['Eve', 'Ana'], ['Fay', 'Gus']]) assert.equal((await declare(a, b)).status, 200);
   // Dom (drawn by Cam, who drew Eve) leaves the exchange before Gus answers.
   const v = await ok('PATCH', `/admin/people/${ID.Dom}`, { active: false }, G.admin);
-  assert.match(v.note, /donne maintenant/); // the notes are in the request's language: French by default
+  assert.match(v.note, /now gives to/); // the notes are in the request's language: English by default
   const cam = await me('Cam');
   assert.equal(cam.recipient.name, 'Eve');
   assert.equal(cam.me.changed, true, 'Cam is told');
@@ -123,7 +123,7 @@ test('the draw is complete when everyone has declared: each gives once and recei
 
 test('someone who leaves after the draw is complete: if they drew each other, the other must answer again', async () => {
   const v = await ok('DELETE', `/admin/people/${ID.Fay}`, null, G.admin);
-  assert.match(v.note, /plus personne à qui donner/);
+  assert.match(v.note, /nobody left to give to/);
   // Fay and Gus drew each other: Gus has nobody left to give to, and must answer again.
   assert.equal(v.group.drawn, false);
   assert.equal((await me('Gus')).recipient, null);
