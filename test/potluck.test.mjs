@@ -63,7 +63,7 @@ test('setting up: an exchange of the Potluck group, its people linked to members
 });
 
 test('nobody signed in: Pigeon offers to sign in, here', async () => {
-  assert.deepEqual(await session(), { enabled: true, signedIn: false, email: null, needsEmail: false, lang: null, exchanges: [], groups: [] });
+  assert.deepEqual(await session(), { enabled: true, signedIn: false, email: null, image: null, needsEmail: false, lang: null, exchanges: [], groups: [] });
   assert.equal((await session('pl_session=inconnu')).email, null);
   assert.equal((await session('pl_session=jeton-vieux')).email, null); // a session older than 180 days
 });

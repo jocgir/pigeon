@@ -52,7 +52,7 @@ function renderAdmin(note?: string | null): void {
     <div class="row"><h2 style="margin-right:auto">${h('admin.people', { n: act.length })}</h2><span class="tag ${joined === act.length ? 'ok' : 'wait'}">${h(grp ? 'admin.joinedLogin' : 'admin.joinedLink', { n: joined, total: act.length })}</span></div>
     <p class="hint">${h(grp ? 'admin.peopleHint.group' : 'admin.peopleHint.links')}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
-      <div class="pn">${av(p.name, p.id)}<span class="nm">${esc(p.name)}${p.is_admin ? ` <span class="tag">${h('admin.you')}</span>` : ''}${!p.active ? ` <span class="tag">${h('admin.notPlaying')}</span>` : ''}${grp ? ties(p) : ''}</span>
+      <div class="pn">${av(p.name, p.id, p.image)}<span class="nm">${esc(p.name)}${p.is_admin ? ` <span class="tag">${h('admin.you')}</span>` : ''}${!p.active ? ` <span class="tag">${h('admin.notPlaying')}</span>` : ''}${grp ? ties(p) : ''}</span>
        ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="${h('admin.lastLogin', { when: lastSeen(p.seen) })}"` : ''}>${p.seen ? h('common.seen', { when: lastSeen(p.seen) }) : h(grp ? 'admin.loggedIn' : 'admin.joined')}${p.wishes ? ' · ' + h('admin.ideas', { n: p.wishes }) : ''}</span>` : `<span class="tag wait">${h(grp ? 'common.neverLoggedIn' : 'admin.linkNotOpened')}</span>`}
        ${manual && p.active ? (p.declared ? `<span class="tag ok">${h('admin.declared')}</span>` : `<span class="tag wait">${h('admin.notDeclared')}</span>`) : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">${h('admin.sendLink')}</button>` : ''}

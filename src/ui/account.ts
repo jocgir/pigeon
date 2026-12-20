@@ -1,17 +1,18 @@
 // Signing up and in, in Pigeon itself (the shared accounts of descaps.ca, the same as in Potluck): an email address,
 // then its password or a code sent to it; a new account may choose a password at the code step. A forgotten password
-// is replaced with a code (it never signs in). The account page (#account): addresses, password, signing out.
+// is replaced with a code (it never signs in). The account page (#account) is descaps-common's « My account ».
 // Locally (DEV=1), codes are not emailed: the API gives them back and the page shows them.
-import type { AccountView, CodeSent, StartSignIn } from '../../shared/api.ts';
-import { $, $$, val, esc, app, toast } from './dom.ts';
+import type { CodeSent, StartSignIn } from '../../shared/api.ts';
+import { mountAccountPage, type AccountPageClasses } from 'descaps-common/ui/account';
+import { $, val, esc, app, toast } from './dom.ts';
 import { api } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
-import { redraw } from './nav.ts';
-import { h, tx } from './lang.ts';
+import { refreshSession } from './menu.ts';
+import { h, tx, lang } from './lang.ts';
 
 const PASSWORD_MIN = 8;
 const devLine = (code?: string): string => code ? `<p class="tag wait mt" id="devCode">${h('account.devCode', { code })}</p>` : '';
-const pw = (id: string, label: 'account.password' | 'account.newPassword' | 'account.choosePassword' | 'account.currentPassword', auto: string, required = true): string =>
+const pw = (id: string, label: 'account.password' | 'account.newPassword' | 'account.choosePassword', auto: string, required = true): string =>
   `<label class="f" for="${id}">${h(label)}</label><input type="password" id="${id}" autocomplete="${auto}" ${required ? `required minlength="${PASSWORD_MIN}"` : ''} maxlength="200">`;
 const codeInput = (id: string): string =>
   `<label class="f" for="${id}">${h('account.code')}</label><input type="text" id="${id}" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>`;
@@ -112,51 +113,30 @@ function stepReset(email: string, devCode?: string): void {
 /** The prompt shown to an old account made by a personal link: it has no address yet. */
 export const needsEmailBanner = (): string => `<div class="banner">${h('account.needsEmail')}<a class="btn sm" href="#account">${h('account.needsEmailLink')}</a></div>`;
 
+/** The account page's parts in Pigeon's look: its cards, buttons, fields, hints and tags. */
+const CLASSES: Partial<AccountPageClasses> = {
+  section: 'card', button: 'btn', secondary: 'btn ghost', small: 'btn sm ghost', label: 'f',
+  hint: 'hint', error: 'err', notice: 'banner', tag: 'tag'
+};
+let page: { destroy: () => void } | null = null;
+
+/** #account: « My account », descaps-common's page (the same in every app), in Pigeon's frame. A change of language
+ *  (its menu, as the top bar's) draws the whole view again, so the page is mounted again in the new language. */
 export async function viewAccount(): Promise<void> {
-  let v: AccountView;
-  try { v = await api<AccountView>('GET', '/account'); } catch (e) { return fatal((e as Error).message); }
+  page?.destroy(); page = null;
   document.title = tx('account.title') + ' · Pigeon';
-  const row = (e: { email: string; primary: boolean }) => `<li><b>${esc(e.email)}</b>${e.primary ? `<span class="tag ok">${h('account.primary')}</span>`
-    : `<span class="row"><button class="btn sm ghost" data-primary="${esc(e.email)}">${h('account.makePrimary')}</button><button class="btn sm ghost danger" data-remove="${esc(e.email)}">${h('account.remove')}</button></span>`}</li>`;
-  const pending = (e: string) => `<li><b>${esc(e)}</b><span class="tag wait">${h('account.pending')}</span><button class="btn sm ghost" data-code="${esc(e)}">${h('account.enterCode')}</button></li>`;
-  app.innerHTML = top(`<a class="l" href="#">${h('groups.title')}</a>`) + `<main class="wrap narrow stack">
-   <h1>${h('account.title')}</h1>
-   ${v.needsEmail ? `<div class="banner">${h('account.needsEmail')}</div>` : ''}
-   <section class="card"><h2>${h('account.emails')}</h2><p class="hint">${h('account.emailsHint')}</p>
-    <ul class="people mt" id="emails">${v.emails.map(row).join('')}${v.pending.map(pending).join('')}</ul>
-    <form id="fAdd" class="mt"><label class="f" for="addEmail">${h('account.addEmail')}</label>
-     <div class="row"><input type="email" id="addEmail" autocomplete="email" required maxlength="200" style="flex:1"><button class="btn">${h('account.addButton')}</button></div>
-     <p class="err" role="alert"></p></form>
-    <div id="confirm"></div></section>
-   <section class="card"><h2>${h('account.passwordTitle')}</h2><p class="hint">${h(v.password ? 'account.passwordSet' : 'account.passwordNone')}</p>
-    <form id="fSetPw"><input type="text" autocomplete="username" value="${esc(v.emails[0]?.email || '')}" hidden>
-     ${v.password ? pw('curPw', 'account.currentPassword', 'current-password') : ''}${pw('setPw', 'account.newPassword', 'new-password')}
-     <p class="hint">${h('account.passwordHint', { min: PASSWORD_MIN })}</p>
-     <p class="err" role="alert"></p><button class="btn mt">${h('account.setPassword')}</button></form></section>
+  app.innerHTML = top(`<a class="l" href="#">${h('groups.title')}</a>`) + `<main class="wrap narrow stack"><div id="accountPage"></div>
    <section class="card"><button class="btn ghost" type="button" data-signout>${h('account.signOut')}</button></section>
   </main>${footer()}`;
-  const confirmForm = (email: string, devCode?: string): void => {
-    $('#confirm').innerHTML = `<form id="fConfirm" class="mt"><p>${h('account.codeSent', { email })}</p>${devLine(devCode)}${codeInput('addCode')}
-      <p class="err" role="alert"></p><button class="btn mt">${h('account.confirm')}</button></form>`;
-    $<HTMLInputElement>('#addCode').focus();
-    onSubmit('#fConfirm', async () => { await api('POST', '/account/emails/confirm', { email, code: val('#addCode') }); toast(tx('account.toast.added')); redraw(); });
-  };
-  onSubmit('#fAdd', async () => {
-    const email = val('#addEmail').trim();
-    const r = await api<CodeSent>('POST', '/account/emails', { email });
-    $<HTMLButtonElement>('#fAdd button').disabled = false;
-    confirmForm(email.toLowerCase(), r.devCode);
-  });
-  for (const b of $$<HTMLButtonElement>('[data-code]')) b.onclick = () => confirmForm(b.dataset.code as string);
-  for (const b of $$<HTMLButtonElement>('[data-primary]')) b.onclick = async () => {
-    try { await api('POST', '/account/emails/primary', { email: b.dataset.primary }); toast(tx('account.toast.primary')); redraw(); } catch (x) { toast((x as Error).message, 4000); }
-  };
-  for (const b of $$<HTMLButtonElement>('[data-remove]')) b.onclick = async () => {
-    if (!confirm(tx('account.removeConfirm', { email: b.dataset.remove as string }))) return;
-    try { await api('POST', '/account/emails/remove', { email: b.dataset.remove }); toast(tx('account.toast.removed')); redraw(); } catch (x) { toast((x as Error).message, 4000); }
-  };
-  onSubmit('#fSetPw', async () => {
-    await api('PUT', '/account/password', { password: val('#setPw'), ...(v.password ? { current: val('#curPw') } : {}) });
-    toast(tx('account.toast.password')); redraw();
-  });
+  try {
+    page = await mountAccountPage($('#accountPage'), {
+      api: '/api/account', lang: lang(), classes: CLASSES,
+      // Pigeon's API helper: the refusal's text, in the page's language.
+      request: (method, url, body) => api(method, url.replace(/^\/api/, ''), body),
+      notify: m => toast(m, 3000),
+      // The primary address and the image of the account menu.
+      onChange: () => { refreshSession(); },
+      onSignedOut: () => { history.replaceState(null, '', location.pathname); location.reload(); }
+    });
+  } catch (e) { fatal((e as Error).message); }
 }

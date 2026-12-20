@@ -64,7 +64,7 @@ export async function viewGroup(gid: string, creating = false): Promise<void> {
      ${v.exchanges.length ? `<div class="exchanges mt">${v.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}</p>`}</section>`}
    <section class="card"><div class="row" style="justify-content:space-between"><h2>${h('groups.members', { n: v.members.length })}</h2>
     <a class="btn sm ghost" href="#manage=${esc(v.id)}">${h(v.admin ? 'groups.manage' : 'groups.familiesRoles')}</a></div>
-    <ul class="people mt">${v.members.map(m => `<li>${av(m.name, m.id)}<b>${esc(m.name)}</b>${tags(m, v)}</li>`).join('')}</ul></section>
+    <ul class="people mt">${v.members.map(m => `<li>${av(m.name, m.id, m.image)}<b>${esc(m.name)}</b>${tags(m, v)}</li>`).join('')}</ul></section>
   </main>${footer()}`;
   if (form) bindNewExchange(v);
 }

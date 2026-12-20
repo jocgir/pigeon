@@ -7,7 +7,7 @@ import { cleanRule } from '../shared/budget.ts';
 import { locale, refuse, type Lang } from 'descaps-common';
 import { t } from './i18n.ts';
 import { json, fail, now, rid, clip, placeholders } from './util.ts';
-import { plAccount, plMembers, requestLang, type PlAccount } from './potluck.ts';
+import { plAccount, plMembers, memberImages, requestLang, type PlAccount } from './potluck.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
 
 type Mine = { id: string; group_id: string; is_admin: number };
@@ -68,10 +68,10 @@ async function readGroup(env: Env, acc: PlAccount, gid: string): Promise<GroupVi
     FROM members m WHERE m.group_id=? AND m.active=1 AND m.in_memory=0 ORDER BY m.name`).bind(gid)
     .all<{ id: string; name: string; last_seen: string | null; account: number; partner: string | null; child: number; fams: string | null }>()).results;
   const families = (await PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(gid).all<{ id: string; name: string }>()).results;
-  const all = await plMembers(env, acc);
+  const all = await plMembers(env, acc), images = await memberImages(env, gid);
   return {
     id: g.id, name: g.name, admin: !!me.is_admin, me: me.id, families,
-    members: members.map((m): GroupMember => ({ id: m.id, name: m.name, partner: m.partner, families: m.fams ? m.fams.split(',') : [], child: !!m.child, account: !!m.account, ...(me.is_admin ? { lastSeen: m.last_seen } : {}) })),
+    members: members.map((m): GroupMember => ({ id: m.id, name: m.name, partner: m.partner, families: m.fams ? m.fams.split(',') : [], child: !!m.child, account: !!m.account, image: images[m.id] || null, ...(me.is_admin ? { lastSeen: m.last_seen } : {}) })),
     exchanges: (await exchangesOf(env, [gid], all)).get(gid) || []
   };
 }

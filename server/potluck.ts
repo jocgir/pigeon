@@ -5,7 +5,7 @@
 // (groups.pl_group). Membership goes by the account's confirmed addresses (descaps-common's MINE).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid, placeholders } from './util.ts';
-import { pickLang, setAccountLang, isLang, sessionAccount, accountMembers, needsEmail, type Lang, type SessionAccount, type MemberOfAccount } from 'descaps-common';
+import { pickLang, setAccountLang, isLang, sessionAccount, accountMembers, needsEmail, memberImageIds, appImageIds, imageUrl, type Lang, type SessionAccount, type MemberOfAccount } from 'descaps-common';
 import { myGroups } from './groups.ts';
 import type { Env, Body, GroupRow, PersonRow } from './types.ts';
 
@@ -20,6 +20,17 @@ export function plAccount(env: Env, req: Request): Promise<PlAccount | null> {
   // The database unreachable (or, locally, without its tables): nobody is signed in, Pigeon works with its links.
   if (!found) looked.set(req, found = sessionAccount(env.PL, req).catch(e => { console.log('Accounts:', (e as Error).message); return null; }));
   return found;
+}
+/** Where the accounts' images are served: GET /api/account/images/:id (descaps-common's « My account », no session). */
+export const IMAGE_BASE = '/api/account/images';
+/** The image each member of a Potluck group shows in Pigeon (their account's choice for Pigeon, else its default), by
+ *  member id, as an address. Members without an account or an image are left out. */
+export async function memberImages(env: Env, groupId: string | null): Promise<Record<string, string>> {
+  if (!env.PL || !groupId) return {};
+  try {
+    const ids = await memberImageIds(env.PL, groupId, 'pigeon');
+    return Object.fromEntries(Object.entries(ids).map(([m, id]) => [m, imageUrl(IMAGE_BASE, id)]));
+  } catch (e) { console.log('Potluck:', (e as Error).message); return {}; }
 }
 /** The account already looked up for this request (never a new lookup): to refresh its cookie once a day. */
 export function lookedUp(req: Request): Promise<PlAccount | null> | undefined {
@@ -85,12 +96,14 @@ export async function lastSeenOf(env: Env, ids: (string | null)[]): Promise<Reco
 }
 
 export async function sessionView(env: Env, req: Request): Promise<Response> {
-  const out: SessionView = { enabled: !!(env.PL && env.ACCOUNTS_SECRET), signedIn: false, email: null, needsEmail: false, lang: null, exchanges: [], groups: [] };
+  const out: SessionView = { enabled: !!(env.PL && env.ACCOUNTS_SECRET), signedIn: false, email: null, image: null, needsEmail: false, lang: null, exchanges: [], groups: [] };
   const acc = await plAccount(env, req);
   if (!acc || !env.PL) return json(out);
   out.signedIn = true;
   out.email = acc.email;
   out.lang = acc.lang;
+  const image = (await appImageIds(env.PL, [acc.id], 'pigeon').catch(() => ({} as Record<string, string>)))[acc.id];
+  out.image = image ? imageUrl(IMAGE_BASE, image) : null;
   // An old account made by a member's personal link: it has no address yet, the page asks for one.
   out.needsEmail = await needsEmail(env.PL, acc.id);
   const members = await plMembers(env, acc);

@@ -5,7 +5,7 @@ import { now, rid, json, fail, clip, parseOpts, placeholders } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
-import { touchMembers } from './potluck.ts';
+import { touchMembers, memberImages } from './potluck.ts';
 import type { Env, WishRow, IdsBody, MessageBody } from './types.ts';
 
 export async function meView(env: Env, req: Request): Promise<Response> {
@@ -21,9 +21,12 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const map = g.drawn || manual ? await drawMap(env, g) : {};
   const rec = map[p.id] || null;
   const santa = Object.keys(map).find(k => map[k] === p.id) || null;
+  // Exchange of a group: each person's image, their account's (« My account »), when they have one.
+  const images = await memberImages(env, g.pl_group);
+  const imageOf = (x: { member_id: string | null }): string | null => (x.member_id && images[x.member_id]) || null;
   const byId = Object.fromEntries(people.map(x => [x.id, x]));
   const lists = people.filter(x => x.active && x.id !== p.id && (!opts.hideLists || x.id === rec))
-    .map(x => ({ id: x.id, name: x.name, wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
+    .map(x => ({ id: x.id, name: x.name, image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
   const avoid = (await env.DB.prepare('SELECT other FROM avoid WHERE person=?').bind(p.id).all<{ other: string }>()).results.map(x => x.other).filter(id => byId[id]?.active);
   const thread = async (giver: string | null, receiver: string | null): Promise<Message[]> => giver && receiver
     ? (await env.DB.prepare('SELECT from_giver, body, at FROM messages WHERE group_id=? AND edition=? AND giver=? AND receiver=? ORDER BY at').bind(g.id, g.edition, giver, receiver).all<Message>()).results
