@@ -8,7 +8,7 @@
   "access.meMissing": "個人用リンクがありません",
   "access.meUnknown": "この個人用リンクはもう使えません。主催者に新しいリンクをお願いしてね。",
   "access.exchangeGone": "このプレゼント交換はもう存在しません",
-  "account.loginRequired": "Potluckのアカウントでログインしてね。",
+  "account.loginRequired": "続けるにはログインしてね。",
   "group.unavailable": "グループは今は利用できません。",
   "group.managersCreate": "プレゼント交換を作れるのはグループの管理者だけです。",
   "exchange.nameRequired": "プレゼント交換に名前を付けてね",

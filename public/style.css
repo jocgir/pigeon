@@ -30,7 +30,7 @@ button{cursor:pointer}
 .card+.card,.stack>*+*{margin-top:16px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
-input[type=text],input[type=email],input[type=date],input[type=url],select,textarea{width:100%;font-size:16px;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);min-height:46px}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=url],select,textarea{width:100%;font-size:16px;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);min-height:46px}
 input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}
 textarea{resize:vertical;min-height:90px}
 .hint{color:var(--soft);font-size:14px;margin:5px 0 0}
@@ -163,3 +163,21 @@ details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
 .nav .lang{width:auto;min-height:0;flex:none;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:99px;padding:4px 10px;font-weight:800;font-size:13px;letter-spacing:.04em}
 .nav .lang:hover{background:rgba(255,255,255,.14)}
 .nav .lang option{color:#222;background:#fff}
+/* The account menu of the top bar (signed in), and the other descaps.ca apps in it or in the footer (signed out).
+   The top bar hides its overflow (the scalloped edge), so the menu opens fixed, under the bar. */
+.acct summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.5);border-radius:99px;padding:4px 12px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct summary::-webkit-details-marker{display:none}
+.acct summary::after{content:" ▾";opacity:.8}
+.acct summary:hover{background:rgba(255,255,255,.14)}
+.acct-pop{position:fixed;z-index:20;top:64px;right:max(18px,calc((100vw - 1100px) / 2 + 18px));width:min(320px,calc(100vw - 36px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px}
+.acct-pop .item{display:block;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;font-weight:700;color:var(--ink);text-decoration:none}
+.acct-pop .item:hover,.acct-pop .app:hover{background:var(--tint)}
+.acct-pop h4{margin:8px 12px 4px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.acct-pop .app{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none}
+.acct-pop .app svg{flex:none;color:var(--red);margin-top:2px}
+.acct-pop .app span{display:flex;flex-direction:column}
+.acct-pop .app small{color:var(--soft);font-size:13px;line-height:1.35}
+.apps-foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 16px;margin-top:10px;font-size:13px;opacity:.85}
+.apps-foot a{display:inline-flex;align-items:center;gap:5px;color:var(--soft);text-decoration:none}
+.apps-foot a:hover{color:var(--red)}
+.apps-foot svg{width:16px;height:16px}

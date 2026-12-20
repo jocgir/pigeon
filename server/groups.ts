@@ -1,4 +1,4 @@
-// Pigeon starts from Potluck's groups: whoever is logged in sees their groups (members, couples, families,
+// Pigeon starts from the groups of descaps.ca (Potluck's database): whoever is signed in sees their groups (members, couples, families,
 // read in Potluck's database) and each group's exchanges. The managers of a group (members.is_admin) create
 // and delete its exchanges, choosing who takes part among its members. Potluck's tables are only read here
 // (managing the group itself is in manage.ts).
@@ -12,7 +12,7 @@ import type { Env, GroupRow, PersonRow } from './types.ts';
 
 type Mine = { id: string; group_id: string; is_admin: number };
 
-/** The logged-in account, or 401 with where to log in. */
+/** The signed-in account, or 401 (the page offers to sign in). */
 export async function needAccount(env: Env, req: Request): Promise<PlAccount> {
   return await plAccount(env, req) || fail(401, 'account.loginRequired');
 }

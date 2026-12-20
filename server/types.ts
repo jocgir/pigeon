@@ -6,9 +6,10 @@ export type { Opts };
 /** Bindings of the Pages project (wrangler.toml). */
 export interface Env {
   DB: D1Database;
-  PL?: D1Database;        // Potluck's database (accounts, sessions, groups, members)
-  POTLUCK_URL?: string;   // e.g. https://potluck.descaps.ca: where to log in
-  PIGEON_URL?: string;    // e.g. https://pigeon.descaps.ca: Pigeon's address on that domain
+  PL?: D1Database;          // the shared database, Potluck's (accounts, sessions, groups, members)
+  ACCOUNTS_SECRET?: string; // secret, the same in every app of descaps.ca: codes' hashes, the account mail key
+  COOKIE_DOMAIN?: string;   // e.g. descaps.ca: the session cookie is set for the whole domain when the request is on it
+  DEV?: string;             // '1' locally: without a mail key, emails are only logged and the page shows the code
 }
 
 // ---------- D1 rows (one interface per table) ----------

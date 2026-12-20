@@ -3,7 +3,7 @@
 // And « Create a group », from « My groups ».
 import type { GroupView as ManagedGroup, GroupMemberView as Member } from 'descaps-common';
 import { $, $$, val, esc, app, toast, av, lastSeen } from './dom.ts';
-import { api } from './api.ts';
+import { api, type ApiError } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
 import { go } from './nav.ts';
 import { formatList } from 'descaps-common/i18n';
@@ -152,6 +152,10 @@ export function bindNewGroup(): void {
   $('#fGroup')?.addEventListener('submit', async e => {
     e.preventDefault();
     try { const c = await api<{ id: string }>('POST', '/groups', { name: val('#ngName'), memberName: val('#ngMe') }); toast(tx('manage.toast.created')); go('manage=' + c.id); }
-    catch (x) { $('#eGroup').textContent = (x as Error).message; }
+    catch (x) {
+      // No confirmed address yet: the refusal, with the way to add one.
+      $('#eGroup').innerHTML = esc((x as Error).message) + ((x as ApiError).code === 'account.confirmedEmailRequired'
+        ? ` <a class="btn sm ghost" href="#account">${h('account.needsEmailLink')}</a>` : '');
+    }
   });
 }

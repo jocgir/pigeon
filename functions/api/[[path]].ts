@@ -1,14 +1,16 @@
 // Pigeon: the API (Cloudflare Pages Functions + D1)
 //
 // No passwords: the organizer has an organizer link (X-Admin header), each participant a personal link
-// (X-Me header), made when they open their invitation or sign up. Or, with Potluck, a logged-in account.
+// (X-Me header), made when they open their invitation or sign up. Or a descaps.ca account, signed up and in here
+// (server/accounts.ts), shared with Potluck and the other apps.
 //
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
 // Errors are { error, code }: `error` in the request's language (server/i18n.ts, locales/server/), `code` the message key.
 
 import { json, fail, HttpError } from '../../server/util.ts';
 import { Refusal } from 'descaps-common';
-import { sessionView, saveLang, requestLang } from '../../server/potluck.ts';
+import { sessionView, saveLang, requestLang, lookedUp } from '../../server/potluck.ts';
+import * as accounts from '../../server/accounts.ts';
 import { t } from '../../server/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
@@ -58,7 +60,21 @@ on('POST', '/wishes/:id/reserve', (env, req, b, { id }) => reserve(env, req, id)
 on('GET', '/wishes/:id/image', (env, req, b, { id }) => wishImage(env, id));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
-// ---------- Potluck groups (logged in with a Potluck account) ----------
+// ---------- accounts: signing up and in, the account page (the shared accounts of descaps.ca) ----------
+on('POST', '/account/start', (env, req, b) => accounts.start(env, req, b));
+on('POST', '/account/code', (env, req, b) => accounts.enterCode(env, req, b));
+on('POST', '/account/signin', (env, req, b) => accounts.signInWithPassword(env, req, b));
+on('POST', '/account/signout', (env, req) => accounts.signOut(env, req));
+on('POST', '/account/reset', (env, req, b) => accounts.reset(env, req, b));
+on('POST', '/account/reset/finish', (env, req, b) => accounts.finishPasswordReset(env, req, b));
+on('GET', '/account', (env, req) => accounts.accountView(env, req));
+on('POST', '/account/emails', (env, req, b) => accounts.addEmail(env, req, b));
+on('POST', '/account/emails/confirm', (env, req, b) => accounts.confirmEmail(env, req, b));
+on('POST', '/account/emails/remove', (env, req, b) => accounts.dropEmail(env, req, b));
+on('POST', '/account/emails/primary', (env, req, b) => accounts.primaryEmail(env, req, b));
+on('PUT', '/account/password', (env, req, b) => accounts.changePassword(env, req, b));
+
+// ---------- groups (signed in with a descaps.ca account) ----------
 on('GET', '/session', (env, req) => sessionView(env, req));
 on('PUT', '/lang', (env, req, b) => saveLang(env, req, b));
 on('GET', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => groupView(env, req, gid));
@@ -75,7 +91,11 @@ on('DELETE', ['/groups/:gid/members/:mid', '/groupes/:gid/membres/:mid'], (env, 
 on('PUT', ['/groups/:gid/families', '/groupes/:gid/familles'], (env, req, b, { gid }) => saveFamilies(env, req, gid, b));
 
 // ---------- router ----------
-export async function onRequest({ request, env, params }: EventContext<Env, 'path', unknown>): Promise<Response> {
+export async function onRequest(ctx: EventContext<Env, 'path', unknown>): Promise<Response> {
+  // A session read by this request and due for its daily extension: its cookie is set again too.
+  return accounts.refreshCookie(ctx.env, ctx.request, await handle(ctx), lookedUp(ctx.request));
+}
+async function handle({ request, env, params }: EventContext<Env, 'path', unknown>): Promise<Response> {
   const path = '/' + ([] as string[]).concat(params.path || []).join('/');
   try {
     for (const r of routes) {

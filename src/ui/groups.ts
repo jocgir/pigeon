@@ -10,6 +10,7 @@ import { formatMoney } from 'descaps-common/i18n';
 import { h, tx, lang } from './lang.ts';
 import { newGroupForm, bindNewGroup } from './manage.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
+import { needsEmailBanner } from './account.ts';
 
 /** This device remembers the exchanges, like links it opened: their pages then work as before. */
 export const remember = (xs: GroupExchange[]): void =>
@@ -28,8 +29,9 @@ export function renderGroups(s: SessionView): void {
   const card = (g: MyGroup) => `<section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(g.name)}</h2>
      <div class="row">${g.admin ? `<a class="btn sm" href="#new=${esc(g.id)}">${h('groups.newExchange')}</a>` : ''}<a class="btn sm ghost" href="#group=${esc(g.id)}">${h('groups.theGroup')}</a></div></div>
    ${g.exchanges.length ? `<div class="exchanges mt">${g.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}${g.admin ? ' ' + h('groups.noneManager') : ''}</p>`}</section>`;
-  app.innerHTML = top(`<span class="l">${esc(s.email || '')}</span>`) + `<main class="wrap stack">
+  app.innerHTML = top() + `<main class="wrap stack">
    <h1>${h('groups.title')}</h1>
+   ${s.needsEmail ? needsEmailBanner() : ''}
    <p class="hint">${h('groups.hint')}</p>
    ${s.groups.length ? s.groups.map(card).join('') : `<div class="card"><p>${h('groups.noGroup')}</p></div>`}
    ${newGroupForm()}

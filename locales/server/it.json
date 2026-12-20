@@ -8,7 +8,7 @@
   "access.meMissing": "Manca il link personale",
   "access.meUnknown": "Questo link personale non è più valido. Chiedi un nuovo link all’organizzatore.",
   "access.exchangeGone": "Questo gruppo non esiste più",
-  "account.loginRequired": "Accedi con il tuo account Potluck.",
+  "account.loginRequired": "Accedi per continuare.",
   "group.unavailable": "I gruppi non sono disponibili al momento.",
   "group.managersCreate": "Solo gli amministratori del gruppo possono creare un Babbo Natale segreto.",
   "exchange.nameRequired": "Dai un nome al Babbo Natale segreto",
