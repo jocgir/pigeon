@@ -16,6 +16,20 @@ A Secret Santa organizer with no ads, that needs no account (one link per person
 
 Pigeon is free software ([AGPL-3.0](LICENSE)): you may run it yourself or propose improvements. If you put a modified version online, the license asks you to publish its code.
 
+## Install it on a phone or tablet
+
+Pigeon installs like an app, with its own icon, full screen, without an app store:
+
+- **iPhone, iPad**: open pigeon.descaps.ca in Safari, tap Share (the square with an arrow), then **Add to Home Screen**. Since iOS 16.4, Chrome, Edge and Firefox offer it in their Share menu too.
+- **Android**: open it in Chrome, open the ⋮ menu, then **Install app** (or **Add to Home screen**). Chrome may also offer it in a banner.
+- **Computer**: Chrome and Edge show an install button in the address bar.
+
+Sign in once inside the installed app. On iPhone and iPad an installed app keeps its own cookies, apart from Safari: being signed in in Safari does not carry over, and each installed app of descaps.ca (Potluck, Pigeon, Popote) asks once. On Android it shares Chrome's. The code arrives by email: iOS offers it above the keyboard, or switch to Mail and back, the app stays on the code step. Without an account, Pigeon remembers your exchanges on the device; on iPhone and iPad the installed app does not see those remembered in Safari, nor can it open a personal link (`#me=…`, `#invite=…`): links received by email open in Safari, where they work as before. Signed in, your groups show up in the installed app too.
+
+When a new version is online, the app says « A new version is ready » with a Reload button: nothing changes under your feet. Offline, it still opens (the last version kept) and says so; the data (groups, lists, messages) need the internet.
+
+How it works: `scripts/pwa.mjs` holds the name, the colours and the logo; `public/icons/` the icons drawn from that logo (`node node_modules/descaps-common/scripts/pwa-icons.mjs scripts/pwa.mjs public/icons`, with Chrome; committed, so the build does not need it). `npm run build` writes into `dist/` one manifest per language (`manifest.<lang>.webmanifest`, the page picks its own), the offline page and the service worker (`sw.js`), versioned by the content of what it keeps. That worker is descaps-common's (`descaps-common/pwa/build`, `descaps-common/ui/pwa`): it keeps only the app shell (the page, `app.js`, `style.css`, the chunks, the icons, the fonts), never anything under `/api`, never a request other than GET, never a response that could carry the session. `npm run dev` serves `public/`, without a worker: to try it, `npm run build && npx wrangler pages dev dist`.
+
 ## Layout
 
 | File | Role |
@@ -62,6 +76,7 @@ npm run typecheck
 - `test/potluck.test.mjs` checks the groups with the shared session: a valid, expired or unknown session, a participant with no invitation, a manager of the group; managing the group from Pigeon through descaps-common's `manageApi` (managers only, a member refused everywhere, a member who took part in an exchange kept inactive, a new name followed into the exchanges), and creating a group refused without a confirmed address, on Potluck's real schema.
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition, and the protections (JSON only, at most 10 exchanges an hour from one address).
+- `test/pwa.test.mjs` checks the installable app: the icons' sizes, a manifest per language from the build, and the service worker run against a fake network: no `/api` response (with a session cookie, even with cacheable headers, GET or not, a navigation or not) is ever cached or answered by the worker.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 
 The tests also run on GitHub for every PR, including those from forks.

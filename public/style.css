@@ -177,3 +177,6 @@ details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
 .apps-foot a{display:inline-flex;align-items:center;gap:5px;color:var(--soft);text-decoration:none}
 .apps-foot a:hover{color:var(--red)}
 .apps-foot svg{width:16px;height:16px}
+
+/* The « new version » bar (descaps-common/ui/pwa), in the colours of the toast. */
+.pwa-bar{--pwa-bg:#2b1220;--pwa-fg:#fff}

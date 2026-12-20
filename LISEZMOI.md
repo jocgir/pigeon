@@ -16,6 +16,20 @@ Organisateur de pige (échange de cadeaux) sans publicité, qui ne demande aucun
 
 Pigeon est un logiciel libre (licence [AGPL-3.0](LICENSE)) : vous pouvez l'installer chez vous ou proposer des améliorations. Si vous mettez en ligne une version modifiée, la licence vous demande d'en publier le code.
 
+## L'installer sur un téléphone ou une tablette
+
+Pigeon s'installe comme une app, avec son icône, en plein écran, sans magasin d'applications :
+
+- **iPhone, iPad** : ouvrez pigeon.descaps.ca dans Safari, touchez Partager (le carré avec une flèche), puis **Sur l'écran d'accueil**. Depuis iOS 16.4, Chrome, Edge et Firefox l'offrent aussi dans leur menu Partager.
+- **Android** : ouvrez-la dans Chrome, ouvrez le menu ⋮, puis **Installer l'application** (ou **Ajouter à l'écran d'accueil**). Chrome peut aussi le proposer dans un bandeau.
+- **Ordinateur** : Chrome et Edge montrent un bouton d'installation dans la barre d'adresse.
+
+Connectez-vous une fois dans l'app installée. Sur iPhone et iPad, une app installée garde ses propres témoins, à part de Safari : être connecté dans Safari ne suit pas, et chaque app installée de descaps.ca (Potluck, Pigeon, Popote) le demande une fois. Sur Android, elle partage ceux de Chrome. Le code arrive par courriel : iOS l'offre au-dessus du clavier, ou passez à Mail et revenez, l'app reste à l'étape du code. Sans compte, Pigeon se souvient de vos échanges sur l'appareil ; sur iPhone et iPad, l'app installée ne voit pas ceux retenus dans Safari, et ne peut pas ouvrir un lien personnel (`#me=…`, `#invite=…`) : les liens reçus par courriel s'ouvrent dans Safari, où ils fonctionnent comme avant. Connecté, vous retrouvez vos groupes dans l'app installée aussi.
+
+Quand une nouvelle version est en ligne, l'app affiche « Une nouvelle version est prête » avec un bouton Recharger : rien ne change sous vos doigts. Hors ligne, elle s'ouvre quand même (la dernière version gardée) et le dit ; les données (groupes, listes, messages) ont besoin d'Internet.
+
+Comment ça marche : `scripts/pwa.mjs` contient le nom, les couleurs et le logo ; `public/icons/` les icônes tirées de ce logo (`node node_modules/descaps-common/scripts/pwa-icons.mjs scripts/pwa.mjs public/icons`, avec Chrome ; versionnées, donc le build n'en a pas besoin). `npm run build` écrit dans `dist/` un manifeste par langue (`manifest.<lang>.webmanifest`, la page choisit le sien), la page hors ligne et le service worker (`sw.js`), versionné par le contenu de ce qu'il garde. Ce worker est celui de descaps-common (`descaps-common/pwa/build`, `descaps-common/ui/pwa`) : il ne garde que la coquille de l'app (la page, `app.js`, `style.css`, les morceaux, les icônes, les polices), jamais rien sous `/api`, jamais une requête autre que GET, jamais une réponse qui pourrait porter la session. `npm run dev` sert `public/`, sans worker : pour l'essayer, `npm run build && npx wrangler pages dev dist`.
+
 ## Structure
 
 | Fichier | Rôle |
@@ -62,6 +76,7 @@ npm run typecheck
 - `test/potluck.test.mjs` vérifie les groupes avec la session commune : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; la gestion du groupe depuis Pigeon par le `manageApi` de descaps-common (gestionnaires seulement, un membre refusé partout, un membre qui a pris part à une pige gardé inactif, un nouveau nom suivi dans les piges), et la création d'un groupe refusée sans adresse confirmée, sur le vrai schéma de Potluck.
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
 - `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition, et les protections (JSON seulement, au plus 10 piges par heure d'une même adresse).
+- `test/pwa.test.mjs` vérifie l'app installable : la taille des icônes, un manifeste par langue au build, et le service worker lancé contre un faux réseau : aucune réponse de `/api` (avec un témoin de session, même avec des en-têtes qui permettent le cache, GET ou non, navigation ou non) n'est jamais gardée ni servie par le worker.
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
 
 Les tests roulent aussi sur GitHub à chaque PR, y compris celles qui viennent d'un fork.
