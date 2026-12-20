@@ -61,7 +61,7 @@ npm run typecheck
 - `test/accounts.test.mjs` checks the accounts served by Pigeon, on Potluck's real schema (descaps-common's `schema.sql`), with codes shown locally (`DEV=1`): sign-up by code, sign-in by password, no code once a password is set, a reset that never signs in and ends the sessions, adding and confirming an address, membership by confirmed address only, an old link-only account asked for an address, signing out (on descaps.ca: both cookies, the domain's and the host's, removed with `Max-Age=0`, the session row deleted, and another account signing in right after); and the organizer, participant and invite links working without any account.
 - `test/potluck.test.mjs` checks the groups with the shared session: a valid, expired or unknown session, a participant with no invitation, a manager of the group; managing the group from Pigeon, and creating a group refused without a confirmed address, on Potluck's real schema.
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
-- `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition.
+- `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition, and the protections (JSON only, at most 10 exchanges an hour from one address).
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 
 The tests also run on GitHub for every PR, including those from forks.
@@ -112,6 +112,11 @@ The group is managed in Pigeon just as in Potluck (“Manage the group”): its 
 - Locally, put `ACCOUNTS_SECRET=anything` and `DEV=1` in `.dev.vars` (not in git), and create Potluck's tables once with `npx wrangler d1 execute PL --local --file node_modules/descaps-common/schema.sql`. Without a saved mail key, no email is sent: the code shows on the page.
 - An exchange is linked to a group by `groups.pl_group`, and each participant to a member by `people.member_id` (`migrations/0003_potluck_members.sql`).
 - Without accounts, remove the `PL` block: Pigeon works with its personal links.
+
+## Protections
+
+- Every write (any method but `GET` and `HEAD`) must be sent as `content-type: application/json`, or the API answers 415 (`request.jsonExpected`): another site's form cannot write without a CORS preflight. Imported pictures travel inside the JSON, as `data:` addresses.
+- Creating an exchange with links (`POST /api/exchanges`, or the older `POST /api/groups` with an `organizer`) needs no credential, so one address (`cf-connecting-ip`) creates at most 10 an hour, then gets 429 (`exchange.tooMany`). The counters are in the `pigeon_throttle` table (`migrations/0004_throttle.sql`).
 
 ## Addresses from before
 

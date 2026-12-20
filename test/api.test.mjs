@@ -323,6 +323,35 @@ test('before the organizer\'s date, one reserves only in the list of the person 
   assert.equal((await ok('GET', '/admin', null, A)).group.opts.reserveFrom, null);
 });
 
+test('writes must be JSON: a form or plain text from another site is refused', async () => {
+  const send = (method, path, type, body) => fetch(BASE + '/api' + path, { method, headers: type ? { 'content-type': type } : {}, body });
+  for (const type of ['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain', null]) {
+    const r = await send('POST', '/exchanges', type, '{"name":"Piège","organizer":"Eve"}');
+    assert.equal(r.status, 415, String(type));
+    assert.equal((await r.json()).code, 'request.jsonExpected');
+  }
+  // DELETE too, even without a body; reads need no type.
+  const p = (await ok('GET', '/admin', null, G.admin)).people.find(x => x.name === 'Alice');
+  const del = await fetch(BASE + '/api/admin/people/' + p.id, { method: 'DELETE', headers: { 'x-admin': G.admin.admin } });
+  assert.equal(del.status, 415);
+  assert.equal((await fetch(BASE + '/api/admin', { headers: { 'x-admin': G.admin.admin } })).status, 200);
+  // The message is in the request's language.
+  const fr = await fetch(BASE + '/api/exchanges', { method: 'POST', headers: { 'content-type': 'text/plain', 'accept-language': 'fr' }, body: '{}' });
+  assert.equal((await fr.json()).error, 'JSON attendu');
+});
+
+test('one address creates at most 10 exchanges an hour', async () => {
+  const from = ip => ({ 'cf-connecting-ip': ip });
+  const make = (ip, n) => api('POST', '/exchanges', { name: 'Pige ' + n, organizer: 'Org', people: ['A', 'B'] }, {}, from(ip));
+  for (let i = 1; i <= 10; i++) assert.equal((await make('203.0.113.7', i)).status, 200, 'creation ' + i);
+  const r = await make('203.0.113.7', 11);
+  assert.equal(r.status, 429);
+  assert.equal(r.body.code, 'exchange.tooMany');
+  // The older path (POST /groups with an organizer) counts too; another address is not held back.
+  assert.equal((await api('POST', '/groups', { name: 'Ancienne route', organizer: 'Org' }, {}, from('203.0.113.7'))).status, 429);
+  assert.equal((await make('198.51.100.9', 1)).status, 200);
+});
+
 test('choosing a language without Potluck (no account, or no Potluck tables): the cookie only, nothing fails', async () => {
   const r = await api('PUT', '/lang', { lang: 'ht' }, {}, { cookie: 'lang=ht; pl_session=whatever' });
   assert.deepEqual([r.status, r.body], [200, { ok: true, saved: false }]);

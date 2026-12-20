@@ -184,7 +184,7 @@ test('last login: shared with Potluck, to the minute, shown to managers only', a
 });
 
 test('the draw of a group exchange follows the couples and families of Potluck, read at draw time', async () => {
-  const draw = async admin => (await fetch(BASE + '/api/admin/draw', { method: 'POST', headers: { 'x-admin': admin } })).status;
+  const draw = async admin => (await fetch(BASE + '/api/admin/draw', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin': admin } })).status;
   const patch = (admin, opts) => fetch(BASE + '/api/admin', { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-admin': admin }, body: JSON.stringify({ opts }) });
   // Jules and Kim are a couple in Potluck: with Fanny, there is no draw where they don't give to each other.
   const a = (await post('/groups/PG/exchanges', { name: 'Couple', members: ['m-jules', 'm-kim', 'm-fan'] }, 'pl_session=jeton-jules')).body;
@@ -192,7 +192,7 @@ test('the draw of a group exchange follows the couples and families of Potluck, 
   // Fanny, Guy and Luc are all in the Gagnon family: fine, until that family counts.
   const b = (await post('/groups/PG/exchanges', { name: 'Gagnon', members: ['m-fan', 'm-guy', 'm-kid'] }, 'pl_session=jeton-jules')).body;
   assert.equal(await draw(b.admin), 200);
-  await fetch(BASE + '/api/admin/draw', { method: 'DELETE', headers: { 'x-admin': b.admin } });
+  await fetch(BASE + '/api/admin/draw', { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-admin': b.admin } });
   await patch(b.admin, { families: ['f-gag'] });
   assert.equal(await draw(b.admin), 409);
   await patch(b.admin, { families: [] });

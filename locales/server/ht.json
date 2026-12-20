@@ -63,5 +63,7 @@
   "wish.imageNotFound": "Nou pa jwenn imaj la",
   "wish.ownList": "Se pwòp lis pa w la!",
   "wish.taken": "Yon moun deja ap okipe sa.",
-  "wish.reserveLater": "Nan lis lòt moun yo, ou ka rezève apati {date}. Jouk lè sa a, chak lis rezève pou moun ki te tire l la."
+  "wish.reserveLater": "Nan lis lòt moun yo, ou ka rezève apati {date}. Jouk lè sa a, chak lis rezève pou moun ki te tire l la.",
+  "request.jsonExpected": "Nou tann JSON",
+  "exchange.tooMany": "Twòp echanj kreye depi aparèy sa a. Eseye ankò nan inèdtan."
 }

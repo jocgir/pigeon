@@ -61,7 +61,7 @@ npm run typecheck
 - `test/accounts.test.mjs` vérifie les comptes servis par Pigeon, sur le vrai schéma de Potluck (le `schema.sql` de descaps-common), avec les codes affichés en local (`DEV=1`) : inscription par code, connexion par mot de passe, plus aucun code une fois un mot de passe choisi, une réinitialisation qui ne connecte jamais et ferme les sessions, l'ajout et la confirmation d'une adresse, l'appartenance par adresse confirmée seulement, un ancien compte sans adresse à qui on en demande une, la déconnexion (sur descaps.ca : les deux témoins, celui du domaine et celui de l'hôte, retirés avec `Max-Age=0`, la session effacée, et un autre compte qui se connecte juste après) ; et les liens d'organisateur, de participant et d'invitation, qui fonctionnent sans aucun compte.
 - `test/potluck.test.mjs` vérifie les groupes avec la session commune : une session valide, périmée ou inconnue, un participant sans invitation, un gestionnaire du groupe ; la gestion du groupe depuis Pigeon, et la création d'un groupe refusée sans adresse confirmée, sur le vrai schéma de Potluck.
 - `test/declared.test.mjs` vérifie la pige faite ailleurs : réponse unique, personne pigée deux fois, réponse effacée par l'organisateur, retrait d'une personne, pige complète.
-- `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition.
+- `test/api.test.mjs` lance l'app sur une base locale jetable, puis l'utilise comme un navigateur : création du groupe, invitations, souhaits et réservations, pige, messages, ajout et retrait après la pige, nouvelle édition, et les protections (JSON seulement, au plus 10 piges par heure d'une même adresse).
 - `npm run typecheck` vérifie les types TypeScript : l'API (`tsconfig.json`), les tests (`test/tsconfig.json`) et l'interface (`src/ui/tsconfig.json`).
 
 Les tests roulent aussi sur GitHub à chaque PR, y compris celles qui viennent d'un fork.
@@ -112,6 +112,11 @@ On gère le groupe dans Pigeon comme dans Potluck (« Gérer le groupe ») : ses
 - En local, mettez `ACCOUNTS_SECRET=nimportequoi` et `DEV=1` dans `.dev.vars` (pas dans git), et créez une fois les tables de Potluck avec `npx wrangler d1 execute PL --local --file node_modules/descaps-common/schema.sql`. Sans clé de courriel enregistrée, aucun courriel ne part : le code s'affiche sur la page.
 - Une pige est reliée à un groupe par `groups.pl_group`, et chaque participant à un membre par `people.member_id` (`migrations/0003_potluck_members.sql`).
 - Sans comptes, supprimez le bloc `PL` : Pigeon fonctionne avec ses liens personnels.
+
+## Protections
+
+- Toute écriture (toute méthode sauf `GET` et `HEAD`) doit être envoyée en `content-type: application/json`, sinon l'API répond 415 (`request.jsonExpected`) : le formulaire d'un autre site ne peut pas écrire sans requête CORS préalable. Les images importées voyagent dans le JSON, en adresses `data:`.
+- Créer une pige avec des liens (`POST /api/exchanges`, ou l'ancien `POST /api/groups` avec un `organizer`) ne demande aucun identifiant : une même adresse (`cf-connecting-ip`) en crée donc au plus 10 par heure, puis reçoit 429 (`exchange.tooMany`). Les compteurs sont dans la table `pigeon_throttle` (`migrations/0004_throttle.sql`).
 
 ## Les adresses d'avant
 
