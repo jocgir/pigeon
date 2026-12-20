@@ -436,5 +436,7 @@
   "account.currentPassword": "今のパスワード",
   "account.setPassword": "パスワードを保存",
   "account.toast.password": "パスワードを保存しました。",
-  "account.signOut": "ログアウト"
+  "account.signOut": "ログアウト",
+  "account.menu": "アカウントメニュー",
+  "apps.others": "descapsのほかのアプリ"
 }

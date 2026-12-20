@@ -133,7 +133,7 @@ export async function viewAccount(): Promise<void> {
      ${v.password ? pw('curPw', 'account.currentPassword', 'current-password') : ''}${pw('setPw', 'account.newPassword', 'new-password')}
      <p class="hint">${h('account.passwordHint', { min: PASSWORD_MIN })}</p>
      <p class="err" role="alert"></p><button class="btn mt">${h('account.setPassword')}</button></form></section>
-   <section class="card"><button class="btn ghost" id="signOut">${h('account.signOut')}</button></section>
+   <section class="card"><button class="btn ghost" type="button" data-signout>${h('account.signOut')}</button></section>
   </main>${footer()}`;
   const confirmForm = (email: string, devCode?: string): void => {
     $('#confirm').innerHTML = `<form id="fConfirm" class="mt"><p>${h('account.codeSent', { email })}</p>${devLine(devCode)}${codeInput('addCode')}
@@ -159,8 +159,4 @@ export async function viewAccount(): Promise<void> {
     await api('PUT', '/account/password', { password: val('#setPw'), ...(v.password ? { current: val('#curPw') } : {}) });
     toast(tx('account.toast.password')); redraw();
   });
-  $('#signOut').onclick = async () => {
-    await api('POST', '/account/signout').catch(() => {});
-    history.replaceState(null, '', location.pathname); location.reload();
-  };
 }

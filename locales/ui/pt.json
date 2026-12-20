@@ -436,5 +436,7 @@
   "account.currentPassword": "Senha atual",
   "account.setPassword": "Salvar a senha",
   "account.toast.password": "Senha salva.",
-  "account.signOut": "Sair"
+  "account.signOut": "Sair",
+  "account.menu": "Menu da conta",
+  "apps.others": "Outros apps da descaps"
 }

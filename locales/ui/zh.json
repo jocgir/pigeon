@@ -436,5 +436,7 @@
   "account.currentPassword": "当前密码",
   "account.setPassword": "保存密码",
   "account.toast.password": "密码已保存。",
-  "account.signOut": "退出登录"
+  "account.signOut": "退出登录",
+  "account.menu": "账号菜单",
+  "apps.others": "descaps 的其他应用"
 }

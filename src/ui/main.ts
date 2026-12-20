@@ -14,6 +14,7 @@ import { viewMe, onMeClick } from './me.ts';
 import { viewGroup } from './groups.ts';
 import { viewManage } from './manage.ts';
 import { viewAccount } from './account.ts';
+import { loadSession, signOutEverywhere } from './menu.ts';
 
 function route(): void {
   const h = new URLSearchParams(location.hash.slice(1));
@@ -38,6 +39,10 @@ function route(): void {
 setRouter(route);
 addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
+// Sign out, from the account menu or the account page: every app of descaps.ca.
+app.addEventListener('click', e => { if ((e.target as Element).closest('[data-signout]')) signOutEverywhere(); });
+// Close the account menu when clicking elsewhere.
+document.addEventListener('click', e => { for (const d of document.querySelectorAll<HTMLDetailsElement>('details.acct[open]')) if (!d.contains(e.target as Node)) d.open = false; });
 const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
 // Signed in, the choice is kept on the account too, so it follows the person to their other devices.
@@ -52,3 +57,5 @@ app.addEventListener('change', async e => {
 await useLang(lang());
 describe();
 route();
+// Who is signed in: fills the account menu (or the apps in the footer) of whatever view is drawn.
+loadSession();

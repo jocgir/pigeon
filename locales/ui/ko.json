@@ -436,5 +436,7 @@
   "account.currentPassword": "현재 비밀번호",
   "account.setPassword": "비밀번호 저장",
   "account.toast.password": "비밀번호를 저장했어요.",
-  "account.signOut": "로그아웃"
+  "account.signOut": "로그아웃",
+  "account.menu": "계정 메뉴",
+  "apps.others": "descaps의 다른 앱"
 }

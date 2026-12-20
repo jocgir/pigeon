@@ -436,5 +436,7 @@
   "account.currentPassword": "Текущий пароль",
   "account.setPassword": "Сохранить пароль",
   "account.toast.password": "Пароль сохранён.",
-  "account.signOut": "Выйти"
+  "account.signOut": "Выйти",
+  "account.menu": "Меню аккаунта",
+  "apps.others": "Другие приложения descaps"
 }

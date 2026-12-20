@@ -3,7 +3,7 @@
 // descaps-common's (one account for every app of descaps.ca, in the shared database, binding PL); Pigeon never changes
 // their schema. The personal and organizer links need no account: they do not go through here.
 import {
-  accountsConfig, openSession, closeSession, sessionCookies, startSignIn, finishSignIn, passwordSignIn,
+  accountsConfig, openSession, signOut as sharedSignOut, sessionCookies, startSignIn, finishSignIn, passwordSignIn,
   startReset, finishReset, setPassword, accountEmails, startAddEmail, finishAddEmail, removeEmail, makePrimary, needsEmail,
   accountMail, sendAccountMail, type AccountsConfig, type CodePurpose
 } from 'descaps-common';
@@ -70,10 +70,10 @@ export async function signInWithPassword(env: Env, req: Request, b: Body): Promi
   const r = await passwordSignIn(cfgOf(env), { email: b.email, password: b.password, ip: ipOf(req) });
   return signIn(env, req, r.accountId);
 }
-/** POST /api/account/signout: this browser's session ends. */
-export async function signOut(env: Env, req: Request): Promise<Response> {
-  if (env.PL) await closeSession(env.PL, req);
-  return withSession(env, req, json({ ok: true }), '');
+/** POST /api/account/signout: descaps-common's shared handler. This browser's sessions end, and pl_session is removed
+ *  for the whole domain and for the host: signed out of every app of descaps.ca. */
+export function signOut(env: Env, req: Request): Promise<Response> {
+  return sharedSignOut(env.PL, req, env.COOKIE_DOMAIN);
 }
 
 // ---------- a forgotten password ----------

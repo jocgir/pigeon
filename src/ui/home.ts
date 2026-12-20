@@ -10,6 +10,7 @@ import { formatMoney } from 'descaps-common/i18n';
 import { h, tx, lang, choose, useLang } from './lang.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
 import { signInCard, bindSignIn } from './account.ts';
+import { loadSession } from './menu.ts';
 
 let session: SessionView | null = null;
 const hero = (pitch: 'home.pitch.potluck' | 'home.pitch.links', last: 'home.point.many' | 'home.point.years'): string => `<div class="hero"><div>
@@ -21,7 +22,7 @@ const hero = (pitch: 'home.pitch.potluck' | 'home.pitch.links', last: 'home.poin
 export async function viewHome(): Promise<void> {
   document.title = tx('home.title');
   if (!session) {
-    session = await api<SessionView>('GET', '/session').catch(() => null);
+    session = await loadSession();
     if (!session) {
       // Pigeon does not answer: above all not the creation form, which would suggest signing up.
       app.innerHTML = top('') + `<main class="wrap narrow"><div class="card center"><h2>${h('home.down')}</h2>

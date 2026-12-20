@@ -436,5 +436,7 @@
   "account.currentPassword": "मौजूदा पासवर्ड",
   "account.setPassword": "पासवर्ड सहेजो",
   "account.toast.password": "पासवर्ड सहेज लिया।",
-  "account.signOut": "साइन आउट करो"
+  "account.signOut": "साइन आउट करो",
+  "account.menu": "खाते का मेनू",
+  "apps.others": "descaps के दूसरे ऐप"
 }

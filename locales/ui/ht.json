@@ -436,5 +436,7 @@
   "account.currentPassword": "Modpas kounye a",
   "account.setPassword": "Anrejistre modpas la",
   "account.toast.password": "Modpas la anrejistre.",
-  "account.signOut": "Dekonekte"
+  "account.signOut": "Dekonekte",
+  "account.menu": "Meni kont",
+  "apps.others": "Lòt app descaps yo"
 }

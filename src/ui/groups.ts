@@ -29,7 +29,7 @@ export function renderGroups(s: SessionView): void {
   const card = (g: MyGroup) => `<section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(g.name)}</h2>
      <div class="row">${g.admin ? `<a class="btn sm" href="#new=${esc(g.id)}">${h('groups.newExchange')}</a>` : ''}<a class="btn sm ghost" href="#group=${esc(g.id)}">${h('groups.theGroup')}</a></div></div>
    ${g.exchanges.length ? `<div class="exchanges mt">${g.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}${g.admin ? ' ' + h('groups.noneManager') : ''}</p>`}</section>`;
-  app.innerHTML = top(`<a class="l" href="#account" title="${h('account.title')}">${esc(s.email || tx('account.title'))}</a>`) + `<main class="wrap stack">
+  app.innerHTML = top() + `<main class="wrap stack">
    <h1>${h('groups.title')}</h1>
    ${s.needsEmail ? needsEmailBanner() : ''}
    <p class="hint">${h('groups.hint')}</p>

@@ -436,5 +436,7 @@
   "account.currentPassword": "Current password",
   "account.setPassword": "Save the password",
   "account.toast.password": "Password saved.",
-  "account.signOut": "Sign out"
+  "account.signOut": "Sign out",
+  "account.menu": "Account menu",
+  "apps.others": "Other descaps apps"
 }

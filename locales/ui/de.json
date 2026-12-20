@@ -436,5 +436,7 @@
   "account.currentPassword": "Aktuelles Passwort",
   "account.setPassword": "Passwort speichern",
   "account.toast.password": "Passwort gespeichert.",
-  "account.signOut": "Abmelden"
+  "account.signOut": "Abmelden",
+  "account.menu": "Kontomenü",
+  "apps.others": "Weitere descaps-Apps"
 }

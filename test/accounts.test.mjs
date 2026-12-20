@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { request } from 'node:http';
 
 const PORT = 9291 + Math.floor(Math.random() * 100);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -29,7 +30,7 @@ before(async () => {
     INSERT INTO accounts (id,email,created) VALUES ('acc-old',NULL,${C});
     INSERT INTO sessions (hash,account_id,created,seen,agent) VALUES ('${hash('jeton-old')}','acc-old',${C},${C},NULL);`);
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
-    '--binding', 'ACCOUNTS_SECRET=test-secret', '--binding', 'DEV=1', '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
+    '--binding', 'ACCOUNTS_SECRET=test-secret', '--binding', 'DEV=1', '--binding', 'COOKIE_DOMAIN=descaps.ca', '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(BASE + '/')).ok) return; } catch {}
     await new Promise(r => setTimeout(r, 250));
@@ -44,8 +45,22 @@ after(() => {
 /** A call the way the page makes it (JSON); cookie: the browser's. Returns the status, the body and the session cookie set. */
 async function call(method, path, body, cookie, headers = {}) {
   const r = await fetch(BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: body && JSON.stringify(body) });
-  const set = r.headers.getSetCookie().find(c => c.startsWith('pl_session='));
-  return { status: r.status, body: await r.json(), set, cookie: set && set.split(';')[0] };
+  const all = r.headers.getSetCookie().filter(c => c.startsWith('pl_session=')), set = all[0];
+  return { status: r.status, body: await r.json(), set, all, cookie: set && set.split(';')[0] };
+}
+/** The same call as if made to pigeon.descaps.ca (fetch cannot set Host): the shared domain's cookie rules apply. */
+function onDomain(method, path, body, cookie) {
+  return new Promise((resolve, reject) => {
+    const data = body ? JSON.stringify(body) : '';
+    const req = request(BASE + '/api' + path, { method, headers: { host: 'pigeon.descaps.ca', 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), ...(cookie ? { cookie } : {}) } }, res => {
+      let text = ''; res.on('data', c => { text += c; });
+      res.on('end', () => {
+        const all = (res.headers['set-cookie'] || []).filter(c => c.startsWith('pl_session='));
+        resolve({ status: res.statusCode, body: JSON.parse(text), all, cookie: all[0] && all[0].split(';')[0] });
+      });
+    });
+    req.on('error', reject); req.end(data);
+  });
 }
 const ok = async (...a) => { const r = await call(...a); assert.equal(r.status, 200, JSON.stringify(r.body)); return r; };
 const session = async cookie => (await ok('GET', '/session', undefined, cookie)).body;
@@ -158,6 +173,27 @@ test('signing out ends this session only, and removes the cookie', async () => {
   assert.match(r.set, /^pl_session=; .*Max-Age=0/);
   assert.equal((await session(A.bob)).signedIn, false);
   assert.equal((await session(other)).email, 'bob@exemple.test');
+});
+
+test('signing out on descaps.ca clears the cookie for the whole domain and for the host, and the session row; another account then signs in', async () => {
+  const s = await onDomain('POST', '/account/signin', { email: 'bob@exemple.test', password: 'nouveau-mot-bob' });
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.match(s.all[0], /; Domain=descaps\.ca$/); // signed in for every app of the domain
+  const before = rows('SELECT COUNT(*) n FROM sessions').at(0).n;
+  const r = await onDomain('POST', '/account/signout', undefined, s.cookie);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { ok: true });
+  assert.equal(r.all.length, 2);
+  const domain = r.all.find(c => /; Domain=descaps\.ca/.test(c)), local = r.all.find(c => !/Domain=/.test(c));
+  assert.match(domain, /^pl_session=; .*Max-Age=0; Domain=descaps\.ca$/);
+  assert.match(local, /^pl_session=; .*Max-Age=0$/);
+  assert.equal(rows('SELECT COUNT(*) n FROM sessions').at(0).n, before - 1);
+  assert.deepEqual(rows(`SELECT COUNT(*) n FROM sessions WHERE hash='${hash(s.cookie.slice('pl_session='.length))}'`), [{ n: 0 }]);
+  assert.equal((await session(s.cookie)).signedIn, false);
+  // Another account signs in on the same browser right after.
+  const ana = await onDomain('POST', '/account/signin', { email: 'ana.travail@exemple.test', password: 'autre-mot-ana' });
+  assert.equal(ana.status, 200, JSON.stringify(ana.body));
+  assert.equal((await session(ana.cookie)).email, 'ana.travail@exemple.test');
 });
 
 test('the organizer, participant and invite links work without any account (and with a stale session cookie)', async () => {
