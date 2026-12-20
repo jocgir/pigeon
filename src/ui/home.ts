@@ -43,8 +43,10 @@ export async function viewHome(): Promise<void> {
   if (s?.signedIn) { renderGroups(s); return; }
   // Not signed in yet, on a Pigeon with accounts: sign in or sign up, here. The links people received work without it.
   if (s?.enabled) {
+    // Drawn again with the form on screen (a change of language): the form keeps its step.
+    const resume = !!document.querySelector('#signIn form');
     app.innerHTML = top('', hero('home.pitch.potluck', 'home.point.many')) + `<main class="wrap narrow">${signInCard()}</main>${footer()}`;
-    bindSignIn();
+    await bindSignIn(resume);
     return;
   }
   const gs = Object.entries(store.get().groups);

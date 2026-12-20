@@ -2,7 +2,7 @@
 //
 // No passwords: the organizer has an organizer link (X-Admin header), each participant a personal link
 // (X-Me header), made when they open their invitation or sign up. Or a descaps.ca account, signed up and in here
-// (server/accounts.ts), shared with Potluck and the other apps.
+// (server/accounts.ts, /auth and /account), shared with Potluck and the other apps.
 //
 // The code lives in server/ (one module per area) and shared/ (rules shared with the UI). This file only routes requests.
 // Errors are { error, code }: `error` in the request's language (server/i18n.ts, locales/server/), `code` the message key.
@@ -60,14 +60,12 @@ on('POST', '/wishes/:id/reserve', (env, req, b, { id }) => reserve(env, req, id)
 on('GET', '/wishes/:id/image', (env, req, b, { id }) => wishImage(env, id));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
-// ---------- accounts: signing up and in, signing out (the shared accounts of descaps.ca) ----------
-on('POST', '/account/start', (env, req, b) => accounts.start(env, req, b));
-on('POST', '/account/code', (env, req, b) => accounts.enterCode(env, req, b));
-on('POST', '/account/signin', (env, req, b) => accounts.signInWithPassword(env, req, b));
-on('POST', '/account/signout', (env, req) => accounts.signOut(env, req));
-on('POST', '/account/reset', (env, req, b) => accounts.reset(env, req, b));
-on('POST', '/account/reset/finish', (env, req, b) => accounts.finishPasswordReset(env, req, b));
-// The rest of /account/… is « My account », descaps-common's handler: see the router below.
+// ---------- accounts (the shared accounts of descaps.ca): see the router below ----------
+// /auth/… is signing up and in, a forgotten password and signing out (descaps-common's signInApi and its shared form);
+// /account/… is « My account » (descaps-common's accountApi). The sign-in paths of before (/account/start, /account/code,
+// /account/signin, /account/signout, /account/reset, /account/reset/finish) still work, for a page loaded before.
+const OLD_SIGN_IN: Record<string, string> = { '/account/start': '/start', '/account/code': '/code', '/account/signin': '/password',
+  '/account/signout': '/signout', '/account/reset': '/reset', '/account/reset/finish': '/reset/finish' };
 
 // ---------- groups (signed in with a descaps.ca account) ----------
 on('GET', '/session', (env, req) => sessionView(env, req));
@@ -110,6 +108,12 @@ async function handle({ request, env, params }: EventContext<Env, 'path', unknow
       const m = path.match(r.re);
       if (!m) continue;
       return await r.fn(env, request, await readBody(request), m.groups || {});
+    }
+    // Signing in (descaps-common): /auth/start, /auth/code… and the older /account/start… Null: not one of its routes.
+    const auth = /^\/auth(\/.*)$/.exec(path)?.[1] ?? OLD_SIGN_IN[path];
+    if (auth && request.method === 'POST') {
+      const res = await accounts.signIn(env, request, auth, await readBody(request));
+      if (res) return res;
     }
     // « My account » (descaps-common): /account, /account/emails…, /account/images/:id. Null: not one of its routes.
     const mine = /^\/account(\/.*)?$/.exec(path);

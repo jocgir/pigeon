@@ -48,6 +48,6 @@ export const appsSlot = (): string => `<div data-slot="apps">${appsFooter()}</di
 
 /** Sign out (the menu's entry, and the account page's button): the session ends in every app of descaps.ca. */
 export async function signOutEverywhere(): Promise<void> {
-  await api('POST', '/account/signout').catch(() => {});
+  await api('POST', '/auth/signout').catch(() => {});
   history.replaceState(null, '', location.pathname); location.reload();
 }

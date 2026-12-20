@@ -137,16 +137,6 @@ export interface SessionView {
   groups: MyGroup[];        // my Potluck groups and their exchanges
 }
 
-// ---------- accounts (signed up and in on Pigeon itself, shared by every app of descaps.ca) ----------
-/** POST /api/account/start: an account with a password signs in with it; any other address gets a code by email.
- *  devCode: locally (DEV=1, no mail key), the code, shown on the page. */
-export type StartSignIn = { method: 'password' } | { method: 'code'; email: string; known: boolean; devCode?: string };
-/** A code sent by email (adding an address, resetting a password). */
-export interface CodeSent {
-  ok: true;
-  devCode?: string;
-}
-
 // ---------- Potluck groups ----------
 /** An exchange of a Potluck group, as one of its members sees it. me / admin: tokens, when they take part / manage it. */
 export interface GroupExchange {
