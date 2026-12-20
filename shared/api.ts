@@ -3,6 +3,7 @@
 
 /** Draw rules of a group (groups.opts, JSON). A missing key takes the default shown. */
 import type { BudgetRule } from './budget.ts';
+import type { Lang } from 'descaps-common/i18n';
 /** The group's settings. The budget's (taxes, taxRate, taxRegion) are in shared/budget.ts. */
 export interface Opts extends BudgetRule {
   noSpouse?: boolean;   // true: spouses do not draw each other
@@ -115,7 +116,7 @@ export interface AvoidResponse {
   avoid: string[];
 }
 
-/** GET /api/session : who is logged in with their Potluck account, and their exchanges.
+/** GET /api/session : who is signed in with their descaps.ca account, and their exchanges.
  *  The tokens are the same as the personal and organizer links: the page keeps them like a link it opened. */
 export interface SessionExchange {
   id: string;
@@ -125,12 +126,30 @@ export interface SessionExchange {
   admin?: string;   // organizer token (manager of the Potluck group, or organizer of the exchange)
 }
 export interface SessionView {
-  enabled: boolean;         // false: this Pigeon is not linked to Potluck
-  login: string | null;     // where to log in (Potluck)
-  site: string | null;      // Pigeon's address where Potluck's login works
-  email: string | null;     // null: nobody is logged in
+  enabled: boolean;         // false: this Pigeon has no accounts (no PL database or no ACCOUNTS_SECRET): links only
+  signedIn: boolean;        // someone is signed in (an old link-only account has no email)
+  email: string | null;     // the account's primary address (null: nobody signed in, or an old account without one)
+  needsEmail: boolean;      // an old account made by a personal link: ask the person to add an address
+  lang: Lang | null;        // the language chosen on the account (null: none, or nobody signed in)
   exchanges: SessionExchange[];
   groups: MyGroup[];        // my Potluck groups and their exchanges
+}
+
+// ---------- accounts (signed up and in on Pigeon itself, shared by every app of descaps.ca) ----------
+/** POST /api/account/start: an account with a password signs in with it; any other address gets a code by email.
+ *  devCode: locally (DEV=1, no mail key), the code, shown on the page. */
+export type StartSignIn = { method: 'password' } | { method: 'code'; email: string; known: boolean; devCode?: string };
+/** A code sent by email (adding an address, resetting a password). */
+export interface CodeSent {
+  ok: true;
+  devCode?: string;
+}
+/** GET /api/account: the signed-in account's addresses and whether it has a password. */
+export interface AccountView {
+  emails: { email: string; primary: boolean }[];
+  pending: string[];        // addresses waiting for their code
+  password: boolean;
+  needsEmail: boolean;
 }
 
 // ---------- Potluck groups ----------

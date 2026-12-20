@@ -247,8 +247,10 @@ test('bad requests', async () => {
   assert.equal(r.status, 400);
 });
 
-test('errors come in the language of the lang cookie, else Accept-Language, else French, with their key', async () => {
-  const fr = await api('GET', '/admin', null, { admin: 'nope' });
+test('errors come in the language of the lang cookie, else Accept-Language, else English, with their key', async () => {
+  const none = await api('GET', '/admin', null, { admin: 'nope' });
+  assert.deepEqual(none.body, { error: 'This organizer link does not exist', code: 'access.adminUnknown' });
+  const fr = await api('GET', '/admin', null, { admin: 'nope' }, { cookie: 'lang=fr' });
   assert.deepEqual(fr.body, { error: "Ce lien d'organisateur n'existe pas", code: 'access.adminUnknown' });
   const en = await api('GET', '/admin', null, { admin: 'nope' }, { cookie: 'lang=en' });
   assert.deepEqual(en.body, { error: 'This organizer link does not exist', code: 'access.adminUnknown' });
@@ -348,4 +350,10 @@ test('one address creates at most 10 exchanges an hour', async () => {
   // The older path (POST /groups with an organizer) counts too; another address is not held back.
   assert.equal((await api('POST', '/groups', { name: 'Ancienne route', organizer: 'Org' }, {}, from('203.0.113.7'))).status, 429);
   assert.equal((await make('198.51.100.9', 1)).status, 200);
+});
+
+test('choosing a language without Potluck (no account, or no Potluck tables): the cookie only, nothing fails', async () => {
+  const r = await api('PUT', '/lang', { lang: 'ht' }, {}, { cookie: 'lang=ht; pl_session=whatever' });
+  assert.deepEqual([r.status, r.body], [200, { ok: true, saved: false }]);
+  assert.equal((await api('GET', '/nowhere', null, {}, { cookie: 'lang=ht' })).body.code, 'request.notFound');
 });

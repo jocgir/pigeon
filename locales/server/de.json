@@ -9,7 +9,7 @@
   "access.meMissing": "Persönlicher Link fehlt",
   "access.meUnknown": "Dieser persönliche Link funktioniert nicht mehr. Bitte den Organisator um einen neuen Link.",
   "access.exchangeGone": "Diese Wichtelrunde gibt es nicht mehr",
-  "account.loginRequired": "Melde dich mit deinem Potluck-Konto an.",
+  "account.loginRequired": "Melde dich an, um fortzufahren.",
   "group.unavailable": "Gruppen sind gerade nicht verfügbar.",
   "group.managersCreate": "Nur die Verwalter der Gruppe können eine Wichtelrunde erstellen.",
   "exchange.nameRequired": "Gib der Wichtelrunde einen Namen",

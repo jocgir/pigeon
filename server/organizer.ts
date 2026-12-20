@@ -2,12 +2,11 @@
 // (The D1 table of exchanges is called `groups`: a Potluck group is something else, see groups.ts.)
 import { cleanRule } from '../shared/budget.ts';
 import type { AdminView, CreateExchangeResponse, Opts } from '../shared/api.ts';
-import { pickLang } from 'descaps-common';
 import { t } from './i18n.ts';
 import { now, rid, json, fail, clip, parseOpts, throttle } from './util.ts';
 import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';
-import { lastSeenOf, plTies } from './potluck.ts';
+import { lastSeenOf, plTies, requestLang } from './potluck.ts';
 import type { Env, GroupRow, CreateExchangeBody, ExchangeBody, PersonBody, DeleteExchangeBody } from './types.ts';
 
 export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
@@ -47,7 +46,7 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
 }
 /** The organizer's view read again after a change, with the note about the draw if there is one, in the request's language. */
 const refreshed = async (env: Env, req: Request, note: Note | null): Promise<Response> =>
-  json({ ...(await adminView(env, await groupByAdmin(env, req))), note: note ? t(pickLang(req), note.key, note.params) : null });
+  json({ ...(await adminView(env, await groupByAdmin(env, req))), note: note ? t((await requestLang(env, req)), note.key, note.params) : null });
 
 export async function createExchange(env: Env, req: Request, body: CreateExchangeBody): Promise<Response> {
   const name = clip(body.name, 80) || fail(400, 'exchange.nameRequired');

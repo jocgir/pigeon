@@ -1,18 +1,18 @@
-// Pigeon starts from Potluck's groups: whoever is logged in sees their groups (members, couples, families,
+// Pigeon starts from the groups of descaps.ca (Potluck's database): whoever is signed in sees their groups (members, couples, families,
 // read in Potluck's database) and each group's exchanges. The managers of a group (members.is_admin) create
 // and delete its exchanges, choosing who takes part among its members. Potluck's tables are only read here
 // (managing the group itself is in manage.ts).
 import type { GroupExchange, GroupView, MyGroup, GroupMember, Opts } from '../shared/api.ts';
 import { cleanRule } from '../shared/budget.ts';
-import { pickLang, locale, refuse, type Lang } from 'descaps-common';
+import { locale, refuse, type Lang } from 'descaps-common';
 import { t } from './i18n.ts';
 import { json, fail, now, rid, clip, placeholders } from './util.ts';
-import { plAccount, plMembers, type PlAccount } from './potluck.ts';
+import { plAccount, plMembers, requestLang, type PlAccount } from './potluck.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
 
 type Mine = { id: string; group_id: string; is_admin: number };
 
-/** The logged-in account, or 401 with where to log in. */
+/** The signed-in account, or 401 (the page offers to sign in). */
 export async function needAccount(env: Env, req: Request): Promise<PlAccount> {
   return await plAccount(env, req) || fail(401, 'account.loginRequired');
 }
@@ -105,7 +105,7 @@ export async function createGroupExchange(env: Env, req: Request, gid: string, b
     .bind(g.id, g.admin, g.join_code, name, clip(b.date, 10), clip(b.budget, 30), clip(b.message, 500), JSON.stringify(opts), now(), gid)];
   // Whoever creates the exchange organizes it; if they do not take part, they are in it anyway, inactive.
   if (!pid.has(view.me)) {
-    const me = (await env.PL?.prepare('SELECT name FROM members WHERE id=?').bind(view.me).first<{ name: string }>())?.name || t(pickLang(req), 'person.organizer');
+    const me = (await env.PL?.prepare('SELECT name FROM members WHERE id=?').bind(view.me).first<{ name: string }>())?.name || t((await requestLang(env, req)), 'person.organizer');
     stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,0,1,?,0)').bind(rid(9), g.id, me, view.me));
   }
   chosen.forEach((m, i) => {

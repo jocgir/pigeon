@@ -1,4 +1,5 @@
-// The home page: what Pigeon is, creating an exchange, and the exchanges this device knows.
+// The home page: what Pigeon is, signing in (with accounts) or creating an exchange with links (without), and the
+// exchanges this device knows.
 import { renderGroups, remember } from './groups.ts';
 import type { CreateExchangeResponse, SessionView } from '../../shared/api.ts';
 import { $, val, esc, app, store, toast } from './dom.ts';
@@ -6,19 +7,12 @@ import { api } from './api.ts';
 import { top, pigeon, footer } from './layout.ts';
 import { go } from './nav.ts';
 import { formatMoney } from 'descaps-common/i18n';
-import { h, tx, lang } from './lang.ts';
+import { h, tx, lang, choose, useLang } from './lang.ts';
 import { taxesSelect, regionSelect } from './budget.ts';
+import { signInCard, bindSignIn } from './account.ts';
+import { loadSession } from './menu.ts';
 
-/** Logging in goes through Potluck, which comes back here (with ?pl=0 when nobody is logged in); silent: just check,
- *  without a login page. Potluck adds `tried` itself when it looks on its other addresses. */
-const loginUrl = (s: SessionView, silent = false): string =>
-  `${s.login}/api/auth/share?return=${encodeURIComponent(location.origin + '/' + location.hash)}${silent ? '&silent=1' : ''}`;
 let session: SessionView | null = null;
-/** Potluck's cookie only reaches Pigeon on the same domain (e.g. both on descaps.ca): elsewhere (pages.dev, localhost) no login through it. */
-const sameDomain = (url: string): boolean => {
-  const tail = (h: string) => h.split('.').slice(-2).join('.');
-  try { return tail(new URL(url).hostname) === tail(location.hostname); } catch { return false; }
-};
 const hero = (pitch: 'home.pitch.potluck' | 'home.pitch.links', last: 'home.point.many' | 'home.point.years'): string => `<div class="hero"><div>
   <h1>${h('home.headline')}</h1>
   <p>${h(pitch)}</p>
@@ -28,24 +22,15 @@ const hero = (pitch: 'home.pitch.potluck' | 'home.pitch.links', last: 'home.poin
 export async function viewHome(): Promise<void> {
   document.title = tx('home.title');
   if (!session) {
-    session = await api<SessionView>('GET', '/session').catch(() => null);
-    // On another address (pages.dev…), Potluck's login does not work: go to Pigeon's address on its domain.
-    if (session?.enabled && session.login && !sameDomain(session.login) && session.site && new URL(session.site).origin !== location.origin) {
-      location.replace(session.site + '/' + location.hash); return;
-    }
+    session = await loadSession();
     if (!session) {
       // Pigeon does not answer: above all not the creation form, which would suggest signing up.
       app.innerHTML = top('') + `<main class="wrap narrow"><div class="card center"><h2>${h('home.down')}</h2>
         <p class="hint">${h('home.downHint')}</p><button class="btn mt" id="retry">${h('home.retry')}</button></div></main>${footer()}`;
       $('#retry').onclick = () => location.reload(); return;
     }
-    if (!(session.login && sameDomain(session.login))) session = { ...session, enabled: false };
-    const back = new URLSearchParams(location.search);
-    if (back.has('pl')) history.replaceState(null, '', location.pathname + location.hash); // back from Potluck without a session
-    // One silent check per visit: already logged in to Potluck? Come back logged in, without seeing anything.
-    else if (session?.enabled && session.login && !session.email && !sessionStorage.getItem('pigeon-pl')) {
-      sessionStorage.setItem('pigeon-pl', '1'); location.replace(loginUrl(session, true)); return;
-    }
+    // Signed in: without a lang cookie, the language chosen on the account (on another device) wins over the browser's.
+    if (session.signedIn && choose(session.lang) !== lang()) { await useLang(choose(session.lang)); document.title = tx('home.title'); }
     // The account's exchanges: remembered on this device, like an opened link.
     for (const e of session?.exchanges || []) store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
     for (const g of session?.groups || []) remember(g.exchanges);
@@ -54,20 +39,15 @@ export async function viewHome(): Promise<void> {
     if (gid && store.get().groups[gid]) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
   }
   const s = session;
-  // Logged in: start from one's groups.
-  if (s?.email) { renderGroups(s); return; }
-  // Not logged in yet, on a Pigeon linked to Potluck: log in, and that is all. No link to receive.
-  if (s?.enabled && s.login) {
-    app.innerHTML = top('', hero('home.pitch.potluck', 'home.point.many')) + `<main class="wrap narrow"><div class="card center">
-      <h2>${h('home.login')}</h2>
-      <p class="hint">${h('home.loginHint')}</p>
-      <a class="btn big mt" href="${esc(loginUrl(s))}">${h('home.loginButton')}</a></div></main>${footer()}`;
+  // Signed in: start from one's groups.
+  if (s?.signedIn) { renderGroups(s); return; }
+  // Not signed in yet, on a Pigeon with accounts: sign in or sign up, here. The links people received work without it.
+  if (s?.enabled) {
+    app.innerHTML = top('', hero('home.pitch.potluck', 'home.point.many')) + `<main class="wrap narrow">${signInCard()}</main>${footer()}`;
+    bindSignIn();
     return;
   }
   const gs = Object.entries(store.get().groups);
-  const account = s?.enabled && s.login ? (s.email
-    ? `<p class="hint">${h('home.loggedInAs', { email: s.email })}</p>`
-    : `<div class="card"><h2>${h('home.usePotluck')}</h2><p class="hint">${h('home.usePotluckHint')}</p><a class="btn mt" href="${esc(loginUrl(s))}">${h('home.loginButton')}</a></div>`) : '';
   const role = (g: { me?: string; admin?: string }) => h(g.me && g.admin ? 'home.role.both' : g.admin ? 'home.role.organizer' : 'home.role.participant');
   app.innerHTML = top(gs.length ? `<a class="l" href="#my-exchanges">${h('home.mine')}</a>` : '', hero('home.pitch.links', 'home.point.years')) + `
   <main class="wrap">
@@ -93,7 +73,6 @@ export async function viewHome(): Promise<void> {
     </form>
     <div class="stack">
       ${gs.length ? `<div class="card" id="my-exchanges"><h2>${h('home.mine')}</h2><div class="groups mt">${gs.map(([id, g]) => `<a href="#g=${esc(id)}">${esc(g.name || tx('home.unnamed'))}<span>${role(g)}</span></a>`).join('')}</div></div>` : ''}
-      ${account}
       <div class="card"><h2>${h('home.how')}</h2>
        <ol style="padding-left:20px;margin:12px 0 0">
         <li>${h('home.how1')}</li>

@@ -1,6 +1,6 @@
 // Imports a group made elsewhere (for example extracted from Pikkado) as SQL to run on the D1 database.
 //
-//   node scripts/import-json.mjs group.json "Organizer's name" [https://site] [fr|en] > import.sql
+//   node scripts/import-json.mjs group.json "Organizer's name" [https://site] [en|fr] > import.sql
 //   npx wrangler d1 execute DB --local --file import.sql
 //
 // The JSON: { group: {name, exchange: "YYYY-MM-DD HH:MM", budget},
@@ -9,15 +9,16 @@
 // Images hosted by the old site, or kept in files next to the JSON, are shrunk and stored in the database,
 // so they survive the old site; other images stay as addresses. Whatever was not put there by the list's
 // owner (links and images found by someone else) is marked « suggested » until the owner confirms it.
-// The language (fr by default) is the one of the organizer's message written from the exchange's date and time.
+// The language (descaps-common's DEFAULT_LANG, English, by default) is the one of the organizer's message written from the exchange's date and time.
 // The organizer's link and the invitation links are written to stderr: keep them out of git.
 import { readFileSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { DEFAULT_LANG } from 'descaps-common/i18n';
 
-const [file, organizer, site = 'https://pigeon.descaps.ca', lang = 'fr'] = process.argv.slice(2);
-if (!file || !organizer || !['fr', 'en'].includes(lang)) { console.error('Usage: node scripts/import-json.mjs group.json "Organizer" [https://site] [fr|en]'); process.exit(1); }
+const [file, organizer, site = 'https://pigeon.descaps.ca', lang = DEFAULT_LANG] = process.argv.slice(2);
+if (!file || !organizer || !['fr', 'en'].includes(lang)) { console.error('Usage: node scripts/import-json.mjs group.json "Organizer" [https://site] [en|fr]'); process.exit(1); }
 const d = JSON.parse(readFileSync(file, 'utf8'));
 const OWNED = new Set(['pikkado']); // what the person put on their list themselves
 const OLD_HOSTS = ['www.pikkado.com'];

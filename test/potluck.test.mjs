@@ -1,4 +1,5 @@
-// One login with Potluck: Pigeon reads Potluck's session in its database (binding PL).
+// The groups of descaps.ca: Pigeon reads the shared session and membership in Potluck's database (binding PL).
+// Signing up and in on Pigeon itself is in accounts.test.mjs.
 // A throwaway local database for each; Potluck's is created from its real schema (descaps-common's schema.sql).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,19 +23,20 @@ before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'execute', 'PL', '--local', '--persist-to', DIR, '--file', 'node_modules/descaps-common/schema.sql'], { stdio: 'pipe' });
   const C = `'${recent}'`;
   sql('PL', `INSERT INTO groups (id,name,created,created_by) VALUES ('PG','Famille',${C},'acc-jules'), ('AUTRE','Bureau',${C},NULL);
-    INSERT INTO accounts VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});
-    INSERT INTO sessions VALUES ('${hash('jeton-jules')}','acc-jules',${C},${C},NULL), ('${hash('jeton-fan')}','acc-fan',${C},${C},NULL),
+    INSERT INTO accounts (id,email,created) VALUES ('acc-jules','jules@exemple.test',${C}), ('acc-fan','fan@exemple.test',${C}), ('acc-kid',NULL,${C});
+    INSERT INTO account_emails (email,account_id,confirmed) VALUES ('jules@exemple.test','acc-jules',${C}), ('fan@exemple.test','acc-fan',${C});
+    INSERT INTO sessions (hash,account_id,created,seen,agent) VALUES ('${hash('jeton-jules')}','acc-jules',${C},${C},NULL), ('${hash('jeton-fan')}','acc-fan',${C},${C},NULL),
       ('${hash('jeton-kid')}','acc-kid',${C},${C},NULL), ('${hash('jeton-vieux')}','acc-fan','${old}','${old}',NULL);
     INSERT INTO members (id,group_id,name,email,account_id,is_admin,active,in_memory,created) VALUES
       ('m-jules','PG','Jules','jules@exemple.test','acc-jules',1,1,0,${C}), ('m-fan','PG','Fanny','fan@exemple.test',NULL,0,1,0,${C}),
       ('m-kid','PG','Luc',NULL,'acc-kid',0,1,0,${C}), ('m-ailleurs','AUTRE','Jules','jules@exemple.test',NULL,1,1,0,${C}),
       ('m-kim','PG','Kim',NULL,NULL,0,1,0,${C}), ('m-guy','PG','Guy',NULL,NULL,0,1,0,${C}), ('m-mamie','PG','Mamie',NULL,NULL,0,0,1,${C}), ('m-parti','PG','Parti',NULL,NULL,0,0,0,${C});
-    INSERT INTO partners VALUES ('m-jules','m-kim'), ('m-kim','m-jules');
-    INSERT INTO guardians VALUES ('m-kid','m-fan');
-    INSERT INTO families VALUES ('f-tre','PG','Tremblay',0), ('f-gag','PG','Gagnon',1);
-    INSERT INTO member_families VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');`);
+    INSERT INTO partners (member_id,partner_id) VALUES ('m-jules','m-kim'), ('m-kim','m-jules');
+    INSERT INTO guardians (child_id,parent_id) VALUES ('m-kid','m-fan');
+    INSERT INTO families (id,group_id,name,pos) VALUES ('f-tre','PG','Tremblay',0), ('f-gag','PG','Gagnon',1);
+    INSERT INTO member_families (member_id,family_id) VALUES ('m-jules','f-tre'), ('m-kim','f-tre'), ('m-fan','f-gag'), ('m-guy','f-gag'), ('m-kid','f-gag');`);
   server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
-    '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
+    '--binding', 'ACCOUNTS_SECRET=test-secret', '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(BASE + '/')).ok) return; } catch {}
     await new Promise(r => setTimeout(r, 250));
@@ -60,8 +62,8 @@ test('setting up: an exchange of the Potluck group, its people linked to members
   sql('DB', `UPDATE groups SET pl_group='PG' WHERE id='${G.id}'; UPDATE people SET member_id='m-fan' WHERE id='${id('Fanny')}'; UPDATE people SET member_id='m-kid' WHERE id='${id('Luc')}';`);
 });
 
-test('nobody logged in: Pigeon says where to log in', async () => {
-  assert.deepEqual(await session(), { enabled: true, login: 'https://potluck.descaps.ca', site: 'https://pigeon.descaps.ca', email: null, exchanges: [], groups: [] });
+test('nobody signed in: Pigeon offers to sign in, here', async () => {
+  assert.deepEqual(await session(), { enabled: true, signedIn: false, email: null, needsEmail: false, lang: null, exchanges: [], groups: [] });
   assert.equal((await session('pl_session=inconnu')).email, null);
   assert.equal((await session('pl_session=jeton-vieux')).email, null); // a session older than 180 days
 });
@@ -79,8 +81,9 @@ test('a participant finds their exchange without an invitation, and the link the
   assert.equal(flora.invite, null);
 });
 
-test('a member logged in by a personal link (no email) is found too; a stale cookie first does not matter', async () => {
+test('a member signed in by an old personal link (no email) is found too, and asked for an address; a stale cookie first does not matter', async () => {
   const s = await session('pl_session=jeton-vieux; pl_session=jeton-kid');
+  assert.equal(s.signedIn, true); assert.equal(s.email, null); assert.equal(s.needsEmail, true);
   assert.equal(s.exchanges[0].id, G.id);
   assert.equal((await get('/me', { 'x-me': s.exchanges[0].me })).body.me.name, 'Luc');
 });
@@ -249,6 +252,9 @@ test('renaming a member follows into the exchanges; removing someone who took pa
 
 test('creating a group from Pigeon: its owner manages it, it is ready for Potluck, and it is renamed here', async () => {
   assert.equal((await call('POST', '/groups', { name: 'Cousins', memberName: 'Fanny' })).status, 401);
+  // An account without a confirmed address (an old personal link) is refused, with the shared text.
+  const kid = await call('POST', '/groups', { name: 'Cousins', memberName: 'Luc' }, 'pl_session=jeton-kid; lang=en');
+  assert.deepEqual([kid.status, kid.body.code, kid.body.error], [403, 'account.confirmedEmailRequired', 'First confirm an email address on your account']);
   const c = (await call('POST', '/groups', { name: 'Cousins', memberName: 'Fanny' }, FAN)).body;
   const mine = (await session(FAN)).groups.find(g => g.id === c.id);
   assert.ok(mine && mine.admin);
@@ -270,4 +276,29 @@ test('the group routes from before the code was in English still work; refusals 
   // A refusal of the shared group code: its key, in the request language.
   const shared = await call('PUT', '/groups/PG', { name: 'Pas à toi' }, FAN + '; lang=en');
   assert.deepEqual([shared.status, shared.body.code, shared.body.error], [403, 'group.adminOnly', "Only the group's organizers can do this"]);
+});
+
+// ---------- the account's language (accounts.lang, shared with Potluck) ----------
+test('the language picked in the menu is kept on the account and answers on every device', async () => {
+  const KID = 'pl_session=jeton-kid';
+  // No choice yet: the session says so, the browser decides (then English).
+  assert.equal((await session(KID)).lang, null);
+  assert.equal((await call('GET', '/groups/AUTRE', undefined, KID)).body.error, 'You are not part of this group. Ask its organizer for an invitation.');
+  // Picked in the menu (the cookie is set by the page): kept on the account, in Potluck's database.
+  assert.deepEqual((await call('PUT', '/lang', { lang: 'es' }, KID + '; lang=es')).body, { ok: true, saved: true });
+  assert.equal(plRows("SELECT lang FROM accounts WHERE id='acc-kid'")[0].lang, 'es');
+  // Another device (no lang cookie): the account's choice, before the browser's.
+  assert.equal((await session(KID)).lang, 'es');
+  const es = await (await fetch(BASE + '/api/groups/AUTRE', { headers: { cookie: KID, 'accept-language': 'de' } })).json();
+  assert.match(es.error, /grupo/);
+  // The cookie of this browser still wins.
+  assert.match((await call('GET', '/groups/AUTRE', undefined, KID + '; lang=en')).body.error, /group/);
+  // Anything but a language forgets the choice.
+  await call('PUT', '/lang', { lang: 'xx' }, KID);
+  assert.equal(plRows("SELECT lang FROM accounts WHERE id='acc-kid'")[0].lang, null);
+});
+
+test('without an account (personal links only), the language choice stays in the cookie', async () => {
+  assert.deepEqual((await call('PUT', '/lang', { lang: 'ko' }, 'lang=ko')).body, { ok: true, saved: false });
+  assert.equal(plRows("SELECT COUNT(*) n FROM accounts WHERE lang='ko'")[0].n, 0);
 });

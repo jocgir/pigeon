@@ -2,10 +2,10 @@
 // The groups are Potluck's (database PL) and the rules are descaps.ca's shared code (descaps-common), the same
 // as in Potluck: a group is managed in either app, without going to the other.
 import * as rules from 'descaps-common';
-import { pickLang, type GroupView as ManagedGroup } from 'descaps-common';
+import { type GroupView as ManagedGroup } from 'descaps-common';
 import { json, fail } from './util.ts';
 import { needAccount } from './groups.ts';
-import { lastSeenOf } from './potluck.ts';
+import { lastSeenOf, requestLang } from './potluck.ts';
 import type { Env, Body } from './types.ts';
 
 function pl(env: Env): D1Database {
@@ -30,7 +30,7 @@ export async function manageView(env: Env, req: Request, gid: string): Promise<R
 /** POST /api/groups: a new group, owned by the logged-in account. */
 export async function newGroup(env: Env, req: Request, b: Body): Promise<Response> {
   const acc = await needAccount(env, req);
-  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }, pickLang(req)));
+  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }, (await requestLang(env, req))));
 }
 /** PUT /api/groups/:gid: renames the group. */
 export async function renameGroup(env: Env, req: Request, gid: string, b: Body): Promise<Response> {

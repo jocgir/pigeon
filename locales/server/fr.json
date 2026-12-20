@@ -9,7 +9,7 @@
   "access.meMissing": "Lien personnel manquant",
   "access.meUnknown": "Ce lien personnel n'est plus valide. Demandez un nouveau lien à l'organisateur.",
   "access.exchangeGone": "Ce groupe n'existe plus",
-  "account.loginRequired": "Connectez-vous avec votre compte Potluck.",
+  "account.loginRequired": "Connectez-vous pour continuer.",
   "group.unavailable": "Les groupes ne sont pas disponibles pour l'instant.",
   "group.managersCreate": "Seuls les gestionnaires du groupe créent une pige.",
   "exchange.nameRequired": "Donnez un nom à la pige",

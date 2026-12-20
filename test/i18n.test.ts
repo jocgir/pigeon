@@ -9,15 +9,19 @@ import { UI_CATALOGS, uiText } from './catalogs.ts';
 
 const req = (headers: Record<string, string>) => new Request('https://pigeon.example/api/me', { headers });
 
-test('the language: the lang cookie, then Accept-Language, then French', () => {
-  assert.equal(pickLang(req({})), 'fr');
+test('the language: the lang cookie, then the account choice, then Accept-Language, then English', () => {
+  assert.equal(pickLang(req({})), 'en');
   assert.equal(pickLang(req({ 'accept-language': 'en-CA,en;q=0.9' })), 'en');
   assert.equal(pickLang(req({ 'accept-language': 'de-DE,en;q=0.5,fr;q=0.8' })), 'de');
-  assert.equal(pickLang(req({ 'accept-language': 'ru,pt-BR;q=0.8' })), 'pt');
+  assert.equal(pickLang(req({ 'accept-language': 'sv,pt-BR;q=0.8' })), 'pt');
   assert.equal(pickLang(req({ 'accept-language': 'en', cookie: 'pl_session=x; lang=fr' })), 'fr');
   assert.equal(pickLang(req({ 'accept-language': 'fr', cookie: 'lang=JA' })), 'ja');
-  assert.equal(pickLang(req({ cookie: 'lang=ru' })), 'fr');
-  assert.equal(langFromAccept(['ru', 'zh-CN', 'en-US']), 'zh');
+  assert.equal(pickLang(req({ cookie: 'lang=ru' })), 'ru');
+  assert.equal(pickLang(req({ cookie: 'lang=xx' })), 'en');
+  assert.equal(pickLang(req({ 'accept-language': 'de' }), 'ko'), 'ko');
+  assert.equal(pickLang(req({ 'accept-language': 'de', cookie: 'lang=ht' }), 'ko'), 'ht');
+  assert.equal(pickLang(req({ 'accept-language': 'de' }), 'xx'), 'de');
+  assert.equal(langFromAccept(['sv', 'zh-CN', 'en-US']), 'zh');
 });
 
 test('the server and UI catalogs are complete and consistent in every language', () => {

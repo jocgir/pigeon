@@ -9,7 +9,7 @@
   "access.meMissing": "Personal link missing",
   "access.meUnknown": "This personal link no longer works. Ask the organizer for a new link.",
   "access.exchangeGone": "This exchange no longer exists",
-  "account.loginRequired": "Log in with your Potluck account.",
+  "account.loginRequired": "Sign in to continue.",
   "group.unavailable": "Groups are not available right now.",
   "group.managersCreate": "Only the group's managers create an exchange.",
   "exchange.nameRequired": "Give the exchange a name",
