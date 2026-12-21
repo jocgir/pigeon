@@ -351,6 +351,5 @@
   "account.needsEmail": "アカウントにメールアドレスを追加してね。グループはそのアドレスであなたを見つけます。ログインやグループの作成にも使います。",
   "account.needsEmailLink": "アドレスを追加",
   "account.signOut": "ログアウト",
-  "account.menu": "アカウントメニュー",
-  "apps.others": "descapsのほかのアプリ"
+  "account.menu": "アカウントメニュー"
 }

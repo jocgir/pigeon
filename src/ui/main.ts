@@ -6,6 +6,7 @@ import { app, store } from './dom.ts';
 import { setRouter, redraw } from './nav.ts';
 import { langOf } from 'descaps-common/i18n';
 import { bindLangPickers } from 'descaps-common/ui';
+import { bindAppSwitchers } from 'descaps-common/ui/apps';
 import { startPwa } from 'descaps-common/ui/pwa';
 import { lang, setLang, useLang, onLang, tx } from './lang.ts';
 import { api } from './api.ts';
@@ -45,6 +46,8 @@ app.addEventListener('click', onMeClick);
 app.addEventListener('click', e => { if ((e.target as Element).closest('[data-signout]')) signOutEverywhere(); });
 // Close the account menu when clicking elsewhere.
 document.addEventListener('click', e => { for (const d of document.querySelectorAll<HTMLDetailsElement>('details.acct[open]')) if (!d.contains(e.target as Node)) d.open = false; });
+// The logo's menu of the other apps of descaps.ca (descaps-common/ui/apps): one binding for every view drawn.
+bindAppSwitchers();
 const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
 // Signed in, the choice is kept on the account too, so it follows the person to their other devices.
@@ -61,5 +64,5 @@ describe();
 const pwa = startPwa({ lang: lang(), name: 'Pigeon', classes: { button: 'btn sm', secondary: 'btn ghost sm' } });
 onLang(l => pwa.setLang(l));
 route();
-// Who is signed in: fills the account menu (or the apps in the footer) of whatever view is drawn.
+// Who is signed in: fills the account menu of whatever view is drawn.
 loadSession();
