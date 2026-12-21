@@ -351,6 +351,5 @@
   "account.needsEmail": "Añade una dirección de correo a tu cuenta: tus grupos te encuentran por ella, y te sirve para iniciar sesión y crear grupos.",
   "account.needsEmailLink": "Añadir una dirección",
   "account.signOut": "Cerrar sesión",
-  "account.menu": "Menú de la cuenta",
-  "apps.others": "Otras apps de descaps"
+  "account.menu": "Menú de la cuenta"
 }

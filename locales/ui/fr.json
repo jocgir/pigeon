@@ -351,6 +351,5 @@
   "account.needsEmail": "Ajoutez une adresse courriel à votre compte : vos groupes vous retrouvent par elle, et elle sert à vous connecter et à créer des groupes.",
   "account.needsEmailLink": "Ajouter une adresse",
   "account.signOut": "Me déconnecter",
-  "account.menu": "Menu du compte",
-  "apps.others": "Autres apps de descaps"
+  "account.menu": "Menu du compte"
 }

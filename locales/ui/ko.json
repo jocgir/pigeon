@@ -351,6 +351,5 @@
   "account.needsEmail": "계정에 이메일 주소를 추가하세요. 그룹은 이 주소로 나를 찾고, 로그인과 그룹 만들기에도 쓰여요.",
   "account.needsEmailLink": "주소 추가",
   "account.signOut": "로그아웃",
-  "account.menu": "계정 메뉴",
-  "apps.others": "descaps의 다른 앱"
+  "account.menu": "계정 메뉴"
 }
