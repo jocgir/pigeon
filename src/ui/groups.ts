@@ -16,9 +16,12 @@ import { needsEmailBanner } from './account.ts';
 export const remember = (xs: GroupExchange[]): void =>
   xs.forEach(x => store.put(x.id, { name: x.name, ...(x.me ? { me: x.me } : {}), ...(x.admin ? { admin: x.admin } : {}) }));
 
-const when = (x: GroupExchange): string => [x.date ? fmtDate(x.date) : '', x.budget ? tx('common.budgetOf', { budget: x.budget }) : ''].filter(Boolean).join(' · ');
+const when = (x: GroupExchange): string =>
+  [x.date ? fmtDate(x.date) : '', x.budget ? tx('common.budgetOf', { budget: x.budget }) : ''].filter(Boolean).join(' · ');
 /** One exchange in a list: open it (I take part), organize it (I manage it). */
-const exchangeRow = (x: GroupExchange): string => `<div class="exchange"><div><b>${esc(x.name)}</b>${when(x) ? `<small>${esc(when(x))}</small>` : ''}</div>
+const exchangeRow = (
+  x: GroupExchange,
+): string => `<div class="exchange"><div><b>${esc(x.name)}</b>${when(x) ? `<small>${esc(when(x))}</small>` : ''}</div>
   <div class="row">${x.me ? `<a class="btn sm" href="#g=${esc(x.id)}">${h('groups.open')}</a>` : ''}${x.admin ? `<a class="btn sm ghost" href="#admin=${esc(x.admin)}">${h('groups.organize')}</a>` : ''}
   ${!x.me && !x.admin ? `<span class="hint">${h('groups.notIn')}</span>` : ''}</div></div>`;
 
@@ -29,7 +32,9 @@ export function renderGroups(s: SessionView): void {
   const card = (g: MyGroup) => `<section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(g.name)}</h2>
      <div class="row">${g.admin ? `<a class="btn sm" href="#new=${esc(g.id)}">${h('groups.newExchange')}</a>` : ''}<a class="btn sm ghost" href="#group=${esc(g.id)}">${h('groups.theGroup')}</a></div></div>
    ${g.exchanges.length ? `<div class="exchanges mt">${g.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}${g.admin ? ' ' + h('groups.noneManager') : ''}</p>`}</section>`;
-  app.innerHTML = top() + `<main class="wrap stack">
+  app.innerHTML =
+    top() +
+    `<main class="wrap stack">
    <h1>${h('groups.title')}</h1>
    ${s.needsEmail ? needsEmailBanner() : ''}
    <p class="hint">${h('groups.hint')}</p>
@@ -43,7 +48,10 @@ const tags = (m: GroupMember, v: GroupView): string => {
   const t: string[] = [];
   const partner = m.partner && v.members.find(x => x.id === m.partner);
   if (partner) t.push(h('common.partnerOf', { name: partner.name }));
-  for (const f of m.families) { const fam = v.families.find(x => x.id === f); if (fam) t.push(esc(fam.name)); }
+  for (const f of m.families) {
+    const fam = v.families.find(x => x.id === f);
+    if (fam) t.push(esc(fam.name));
+  }
   if (m.child) t.push(h('groups.child'));
   if (!m.account) t.push(h('common.noLogin'));
   else if (v.admin && m.lastSeen === null) t.push(h('common.neverLoggedIn'));
@@ -54,14 +62,24 @@ const tags = (m: GroupMember, v: GroupView): string => {
 /** A group's page: its exchanges, and its members with their couples and families. With `creating`, the form for a new exchange. */
 export async function viewGroup(gid: string, creating = false): Promise<void> {
   let v: GroupView;
-  try { v = await api<GroupView>('GET', '/groups/' + encodeURIComponent(gid)); } catch (e) { return fatal((e as Error).message); }
+  try {
+    v = await api<GroupView>('GET', '/groups/' + encodeURIComponent(gid));
+  } catch (e) {
+    return fatal((e as Error).message);
+  }
   remember(v.exchanges);
   document.title = v.name + ' · Pigeon';
   const form = v.admin && creating;
-  app.innerHTML = top(`<a class="l" href="#">${h('groups.title')}</a>`) + `<main class="wrap stack">
+  app.innerHTML =
+    top(`<a class="l" href="#">${h('groups.title')}</a>`) +
+    `<main class="wrap stack">
    <h1>${esc(v.name)}</h1>
-   ${form ? newExchangeForm(v) : `<section class="card"><div class="row" style="justify-content:space-between"><h2>${h('groups.exchanges')}</h2>${v.admin ? `<a class="btn sm" href="#new=${esc(v.id)}">${h('groups.newExchange')}</a>` : ''}</div>
-     ${v.exchanges.length ? `<div class="exchanges mt">${v.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}</p>`}</section>`}
+   ${
+     form
+       ? newExchangeForm(v)
+       : `<section class="card"><div class="row" style="justify-content:space-between"><h2>${h('groups.exchanges')}</h2>${v.admin ? `<a class="btn sm" href="#new=${esc(v.id)}">${h('groups.newExchange')}</a>` : ''}</div>
+     ${v.exchanges.length ? `<div class="exchanges mt">${v.exchanges.map(exchangeRow).join('')}</div>` : `<p class="empty mt">${h('groups.none')}</p>`}</section>`
+   }
    <section class="card"><div class="row" style="justify-content:space-between"><h2>${h('groups.members', { n: v.members.length })}</h2>
     <a class="btn sm ghost" href="#manage=${esc(v.id)}">${h(v.admin ? 'groups.manage' : 'groups.familiesRoles')}</a></div>
     <ul class="people mt">${v.members.map(m => `<li>${av(m.name, m.id, m.image)}<b>${esc(m.name)}</b>${tags(m, v)}</li>`).join('')}</ul></section>
@@ -87,9 +105,23 @@ function newExchangeForm(v: GroupView): string {
    <div class="checks mt">${v.members.map(m => `<label class="chk"><input type="checkbox" data-member="${esc(m.id)}" checked><span><b>${esc(m.name)}</b> ${tags(m, v)}</span></label>`).join('')}</div>
 
    <h3 class="mt">${h('groups.rules')}</h3>
-   ${v.families.length ? `<fieldset class="fams"><legend>${h('common.familiesLegend')}</legend>
-     ${v.families.map(f => `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(v.members.filter(m => m.families.includes(f.id)).map(m => m.name.split(' ')[0]).join(', '))}</small></span></label>`).join('')}
-     <p class="hint">${h('groups.familiesHint')}</p></fieldset>` : ''}
+   ${
+     v.families.length
+       ? `<fieldset class="fams"><legend>${h('common.familiesLegend')}</legend>
+     ${v.families
+       .map(
+         f =>
+           `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(
+             v.members
+               .filter(m => m.families.includes(f.id))
+               .map(m => m.name.split(' ')[0])
+               .join(', '),
+           )}</small></span></label>`,
+       )
+       .join('')}
+     <p class="hint">${h('groups.familiesHint')}</p></fieldset>`
+       : ''
+   }
    <label class="chk"><input type="checkbox" id="xMutual"><span>${h('common.opt.noMutual')}<small>${h('groups.noMutualHint')}</small></span></label>
    <label class="chk"><input type="checkbox" id="xManual"><span>${h('common.opt.manual')}<small>${h('groups.manualHint')}</small></span></label>
    <p class="err" id="eExchange" role="alert"></p>
@@ -98,29 +130,61 @@ function newExchangeForm(v: GroupView): string {
 }
 function bindNewExchange(v: GroupView): void {
   const boxes = $$<HTMLInputElement>('[data-member]');
-  const count = () => { $('#xCount').textContent = tx('groups.count', { n: boxes.filter(b => b.checked).length, total: boxes.length }); };
-  boxes.forEach(b => b.addEventListener('change', count)); count();
-  $('#xAll').onclick = () => { boxes.forEach(b => b.checked = true); count(); };
-  $('#xNone').onclick = () => { boxes.forEach(b => b.checked = false); count(); };
+  const count = () => {
+    $('#xCount').textContent = tx('groups.count', { n: boxes.filter(b => b.checked).length, total: boxes.length });
+  };
+  boxes.forEach(b => b.addEventListener('change', count));
+  count();
+  $('#xAll').onclick = () => {
+    boxes.forEach(b => (b.checked = true));
+    count();
+  };
+  $('#xNone').onclick = () => {
+    boxes.forEach(b => (b.checked = false));
+    count();
+  };
   const rule = () => ({ taxes: val('#xTaxes') || undefined, taxRegion: val('#xRegion') || undefined });
   const hint = () => {
-    const short = budgetShort(val('#xBudget'), { ...rule(), taxRate: REGIONS.find(r => r.code === val('#xRegion'))?.rate } as never, lang(), tx);
+    const short = budgetShort(
+      val('#xBudget'),
+      { ...rule(), taxRate: REGIONS.find(r => r.code === val('#xRegion'))?.rate } as never,
+      lang(),
+      tx,
+    );
     $('#xBudgetHint').textContent = val('#xBudget') && val('#xTaxes') ? tx('budget.preview', { main: short, guide: '' }).trim() : '';
   };
   ['#xBudget', '#xTaxes', '#xRegion'].forEach(s => $(s).addEventListener('input', hint));
   $('#fExchange').addEventListener('submit', async e => {
     e.preventDefault();
-    const err = $('#eExchange'); err.textContent = '';
-    if (val('#xBudget').trim() && !val('#xTaxes')) { err.textContent = tx('budget.askTaxes'); return; }
+    const err = $('#eExchange');
+    err.textContent = '';
+    if (val('#xBudget').trim() && !val('#xTaxes')) {
+      err.textContent = tx('budget.askTaxes');
+      return;
+    }
     const members = boxes.filter(b => b.checked).map(b => b.dataset.member);
-    const b = $<HTMLButtonElement>('#fExchange button.btn:not(.ghost)'); b.disabled = true;
+    const b = $<HTMLButtonElement>('#fExchange button.btn:not(.ghost)');
+    b.disabled = true;
     try {
       const c = await api<{ id: string; admin: string; name: string }>('POST', `/groups/${encodeURIComponent(v.id)}/exchanges`, {
-        name: val('#xName'), date: val('#xDate') || null, reserveFrom: val('#xReserve') || null, budget: val('#xBudget'), ...rule(), members,
-        families: $$<HTMLInputElement>('[data-fam]').filter(x => x.checked).map(x => x.dataset.fam), noMutual: $<HTMLInputElement>('#xMutual').checked, manualDraw: $<HTMLInputElement>('#xManual').checked
+        name: val('#xName'),
+        date: val('#xDate') || null,
+        reserveFrom: val('#xReserve') || null,
+        budget: val('#xBudget'),
+        ...rule(),
+        members,
+        families: $$<HTMLInputElement>('[data-fam]')
+          .filter(x => x.checked)
+          .map(x => x.dataset.fam),
+        noMutual: $<HTMLInputElement>('#xMutual').checked,
+        manualDraw: $<HTMLInputElement>('#xManual').checked,
       });
       store.put(c.id, { name: c.name, admin: c.admin });
-      go('admin=' + c.admin); toast(tx('groups.toast.created'));
-    } catch (x) { err.textContent = (x as Error).message; b.disabled = false; }
+      go('admin=' + c.admin);
+      toast(tx('groups.toast.created'));
+    } catch (x) {
+      err.textContent = (x as Error).message;
+      b.disabled = false;
+    }
   });
 }

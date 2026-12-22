@@ -13,7 +13,10 @@ import { signInCard, bindSignIn } from './account.ts';
 import { loadSession } from './menu.ts';
 
 let session: SessionView | null = null;
-const hero = (pitch: 'home.pitch.potluck' | 'home.pitch.links', last: 'home.point.many' | 'home.point.years'): string => `<div class="hero"><div>
+const hero = (
+  pitch: 'home.pitch.potluck' | 'home.pitch.links',
+  last: 'home.point.many' | 'home.point.years',
+): string => `<div class="hero"><div>
   <h1>${h('home.headline')}</h1>
   <p>${h(pitch)}</p>
   <ul class="pts"><li>${h('home.point.spouses')}</li><li>${h('home.point.lists')}</li><li>${h('home.point.messages')}</li><li>${h(last)}</li></ul>
@@ -25,22 +28,35 @@ export async function viewHome(): Promise<void> {
     session = await loadSession();
     if (!session) {
       // Pigeon does not answer: above all not the creation form, which would suggest signing up.
-      app.innerHTML = top('') + `<main class="wrap narrow"><div class="card center"><h2>${h('home.down')}</h2>
+      app.innerHTML =
+        top('') +
+        `<main class="wrap narrow"><div class="card center"><h2>${h('home.down')}</h2>
         <p class="hint">${h('home.downHint')}</p><button class="btn mt" id="retry">${h('home.retry')}</button></div></main>${footer()}`;
-      $('#retry').onclick = () => location.reload(); return;
+      $('#retry').onclick = () => location.reload();
+      return;
     }
     // Signed in: without a lang cookie, the language chosen on the account (on another device) wins over the browser's.
-    if (session.signedIn && choose(session.lang) !== lang()) { await useLang(choose(session.lang)); document.title = tx('home.title'); }
+    if (session.signedIn && choose(session.lang) !== lang()) {
+      await useLang(choose(session.lang));
+      document.title = tx('home.title');
+    }
     // The account's exchanges: remembered on this device, like an opened link.
-    for (const e of session?.exchanges || []) store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
+    for (const e of session?.exchanges || [])
+      store.put(e.id, { name: e.name, ...(e.me ? { me: e.me } : {}), ...(e.admin ? { admin: e.admin } : {}) });
     for (const g of session?.groups || []) remember(g.exchanges);
     // An address #g=… that was not known here may be now: open it.
     const gid = new URLSearchParams(location.hash.slice(1)).get('g');
-    if (gid && store.get().groups[gid]) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
+    if (gid && store.get().groups[gid]) {
+      dispatchEvent(new HashChangeEvent('hashchange'));
+      return;
+    }
   }
   const s = session;
   // Signed in: start from one's groups.
-  if (s?.signedIn) { renderGroups(s); return; }
+  if (s?.signedIn) {
+    renderGroups(s);
+    return;
+  }
   // Not signed in yet, on a Pigeon with accounts: sign in or sign up, here. The links people received work without it.
   if (s?.enabled) {
     // Drawn again with the form on screen (a change of language): the form keeps its step.
@@ -50,8 +66,11 @@ export async function viewHome(): Promise<void> {
     return;
   }
   const gs = Object.entries(store.get().groups);
-  const role = (g: { me?: string; admin?: string }) => h(g.me && g.admin ? 'home.role.both' : g.admin ? 'home.role.organizer' : 'home.role.participant');
-  app.innerHTML = top(gs.length ? `<a class="l" href="#my-exchanges">${h('home.mine')}</a>` : '', hero('home.pitch.links', 'home.point.years')) + `
+  const role = (g: { me?: string; admin?: string }) =>
+    h(g.me && g.admin ? 'home.role.both' : g.admin ? 'home.role.organizer' : 'home.role.participant');
+  app.innerHTML =
+    top(gs.length ? `<a class="l" href="#my-exchanges">${h('home.mine')}</a>` : '', hero('home.pitch.links', 'home.point.years')) +
+    `
   <main class="wrap">
    <div class="cols">
     <form class="card" id="fNew" autocomplete="off">
@@ -92,16 +111,34 @@ export async function viewHome(): Promise<void> {
   </main>${footer()}`;
   $('#fNew').addEventListener('submit', async e => {
     e.preventDefault();
-    if (val('#gBudget').trim() && !val('#gTaxes')) { $('#eNew').textContent = tx('budget.askTaxes'); $<HTMLSelectElement>('#gTaxes').focus(); return; }
-    const b = ((e as SubmitEvent).submitter || $('#fNew button')) as HTMLButtonElement; b.disabled = true; $('#eNew').textContent = '';
+    if (val('#gBudget').trim() && !val('#gTaxes')) {
+      $('#eNew').textContent = tx('budget.askTaxes');
+      $<HTMLSelectElement>('#gTaxes').focus();
+      return;
+    }
+    const b = ((e as SubmitEvent).submitter || $('#fNew button')) as HTMLButtonElement;
+    b.disabled = true;
+    $('#eNew').textContent = '';
     try {
       const d = await api<CreateExchangeResponse>('POST', '/exchanges', {
-        name: val('#gName'), organizer: val('#gOrg'), plays: $<HTMLInputElement>('#gPlays').checked,
-        people: val('#gPeople').split(/\n|,/).map(s => s.trim()).filter(Boolean), date: val('#gDate') || null, budget: val('#gBudget'),
-        taxes: val('#gTaxes') || undefined, taxRegion: val('#gRegion') || undefined
+        name: val('#gName'),
+        organizer: val('#gOrg'),
+        plays: $<HTMLInputElement>('#gPlays').checked,
+        people: val('#gPeople')
+          .split(/\n|,/)
+          .map(s => s.trim())
+          .filter(Boolean),
+        date: val('#gDate') || null,
+        budget: val('#gBudget'),
+        taxes: val('#gTaxes') || undefined,
+        taxRegion: val('#gRegion') || undefined,
       });
       store.put(d.id, { name: d.name, admin: d.admin, me: d.me });
-      go('admin=' + d.admin); toast(tx('home.toast.created'));
-    } catch (err) { $('#eNew').textContent = (err as Error).message; b.disabled = false; }
+      go('admin=' + d.admin);
+      toast(tx('home.toast.created'));
+    } catch (err) {
+      $('#eNew').textContent = (err as Error).message;
+      b.disabled = false;
+    }
   });
 }

@@ -2,7 +2,16 @@
 // code sent by email), a forgotten password and signing out (signInApi, under /api/auth), and « My account »
 // (accountApi, under /api/account). Pigeon gives them its email frame. The rules and the tables are descaps-common's
 // (one account for every app of descaps.ca, in the shared database, binding PL); Pigeon never changes their schema. The personal and organizer links need no account: they do not go through here.
-import { accountsConfig, sessionCookies, signInApi, accountApi, accountMail, sendAccountMail, type AccountsConfig, type CodePurpose } from 'descaps-common';
+import {
+  accountsConfig,
+  sessionCookies,
+  signInApi,
+  accountApi,
+  accountMail,
+  sendAccountMail,
+  type AccountsConfig,
+  type CodePurpose,
+} from 'descaps-common';
 import { plAccount, requestLang, IMAGE_BASE } from './potluck.ts';
 import type { Env, Body } from './types.ts';
 
@@ -22,9 +31,13 @@ export function withSession(env: Env, req: Request, res: Response, token: string
   return res;
 }
 
-const esc = (s: string): string => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const esc = (s: string): string =>
+  s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Pigeon's email frame around the shared text: the red band with the name, the text on white. */
-const frame = (inner: string, host: string): string => `<!doctype html><html><body style="margin:0;background:#fbf0f3;font-family:'Nunito Sans',system-ui,sans-serif;color:#2b1220">
+const frame = (
+  inner: string,
+  host: string,
+): string => `<!doctype html><html><body style="margin:0;background:#fbf0f3;font-family:'Nunito Sans',system-ui,sans-serif;color:#2b1220">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #efdde4">
 <tr><td style="background:#a3123a;color:#fff;padding:16px 24px;font:700 24px Fredoka,'Nunito Sans',sans-serif">Pigeon</td></tr>
@@ -33,7 +46,14 @@ const frame = (inner: string, host: string): string => `<!doctype html><html><bo
 </table></td></tr></table></body></html>`;
 
 /** Emails a code in the request's language. Locally without a mail key, nothing is sent: the code comes back for the page. */
-async function sendCode(env: Env, req: Request, cfg: AccountsConfig, purpose: CodePurpose, to: string, code: string): Promise<string | undefined> {
+async function sendCode(
+  env: Env,
+  req: Request,
+  cfg: AccountsConfig,
+  purpose: CodePurpose,
+  to: string,
+  code: string,
+): Promise<string | undefined> {
   const host = new URL(req.url).host;
   const mail = accountMail(purpose, { code, app: APP, host }, await requestLang(env, req));
   const r = await sendAccountMail(cfg, to, { ...mail, html: frame(mail.html, host) }, APP);
@@ -47,11 +67,14 @@ async function sendCode(env: Env, req: Request, cfg: AccountsConfig, purpose: Co
 export function signIn(env: Env, req: Request, path: string, body: Body | undefined): Promise<Response | null> {
   const cfg = cfgOf(env);
   return signInApi(cfg, req, {
-    path, body, domain: env.COOKIE_DOMAIN, ip: ipOf(req),
+    path,
+    body,
+    domain: env.COOKIE_DOMAIN,
+    ip: ipOf(req),
     sendCode: async (purpose, to, code) => {
       const devCode = await sendCode(env, req, cfg, purpose, to, code);
       return devCode ? { devCode } : {};
-    }
+    },
   });
 }
 
@@ -64,18 +87,28 @@ export async function accountPage(env: Env, req: Request, path: string, body: Bo
   const cfg = cfgOf(env);
   const image = req.method === 'GET' && path.startsWith('/images/');
   return accountApi(cfg, req, {
-    app: 'pigeon', path, body, domain: env.COOKIE_DOMAIN, imageBase: IMAGE_BASE, ip: ipOf(req),
+    app: 'pigeon',
+    path,
+    body,
+    domain: env.COOKIE_DOMAIN,
+    imageBase: IMAGE_BASE,
+    ip: ipOf(req),
     ...(image ? {} : { account: await plAccount(env, req) }),
     sendCode: async (purpose, to, code) => {
       const devCode = await sendCode(env, req, cfg, purpose, to, code);
       return devCode ? { devCode } : {};
-    }
+    },
   });
 }
 
 /** The session is extended once a day: the cookie is set again with it, on whatever answer read the account. */
-export async function refreshCookie(env: Env, req: Request, res: Response, looked: Promise<{ token: string; refresh: boolean } | null> | undefined): Promise<Response> {
-  const acc = looked && await looked;
+export async function refreshCookie(
+  env: Env,
+  req: Request,
+  res: Response,
+  looked: Promise<{ token: string; refresh: boolean } | null> | undefined,
+): Promise<Response> {
+  const acc = looked && (await looked);
   if (!acc?.refresh || res.headers.has('set-cookie')) return res;
   return withSession(env, req, new Response(res.body, res), acc.token);
 }

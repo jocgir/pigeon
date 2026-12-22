@@ -33,9 +33,13 @@ test('the server and UI catalogs are complete and consistent in every language',
 function sample(text: string, into: Record<string, unknown> = {}): Record<string, unknown> {
   const walk = (els: MessageFormatElement[]): void => {
     for (const el of els) {
-      if (el.type === TYPE.tag) { into[el.value] = (chunks: string[]) => chunks.join(''); walk(el.children); }
-      else if (el.type === TYPE.plural || el.type === TYPE.select) { into[el.value] = 2; for (const o of Object.values(el.options)) walk(o.value); }
-      else if (el.type !== TYPE.literal && el.type !== TYPE.pound) into[el.value] = 2;
+      if (el.type === TYPE.tag) {
+        into[el.value] = (chunks: string[]) => chunks.join('');
+        walk(el.children);
+      } else if (el.type === TYPE.plural || el.type === TYPE.select) {
+        into[el.value] = 2;
+        for (const o of Object.values(el.options)) walk(o.value);
+      } else if (el.type !== TYPE.literal && el.type !== TYPE.pound) into[el.value] = 2;
     }
   };
   walk(parse(text));
@@ -58,7 +62,8 @@ test('every message formats in every language (no argument left, no stray ICU qu
 test('params are replaced, counts pick the right form', () => {
   assert.equal(t('fr', 'person.alreadyIn', { name: 'Kim' }), 'Kim participe déjà.');
   assert.equal(t('en', 'person.alreadyIn', { name: 'Kim' }), 'Kim is already taking part.');
-  const fr = uiText('fr'), en = uiText('en');
+  const fr = uiText('fr'),
+    en = uiText('en');
   assert.equal(fr('me.ideas', { n: 0 }), '0 idée');
   assert.equal(fr('me.ideas', { n: 2 }), '2 idées');
   assert.equal(en('me.ideas', { n: 0 }), '0 ideas');

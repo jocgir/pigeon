@@ -6,7 +6,7 @@ export interface Drawee {
   id: string;
   spouse: string | null;
   excl: string | null;
-  families?: string[];  // exchange of a group: their Potluck families that count for the draw
+  families?: string[]; // exchange of a group: their Potluck families that count for the draw
 }
 /** giver id → receiver id */
 export type DrawMap = Record<string, string>;
@@ -17,9 +17,17 @@ export type PairSet = Set<string>;
 export const maxAvoid = (activeCount: number): number => Math.max(2, Math.ceil((activeCount - 1) / 2));
 
 /** The rules that do not depend on the rest of the draw. */
-export function baseAllowed(byId: Record<string, Drawee>, opts: Opts, lastYear: PairSet | null, avoid: PairSet | null, a: string, b: string): boolean {
+export function baseAllowed(
+  byId: Record<string, Drawee>,
+  opts: Opts,
+  lastYear: PairSet | null,
+  avoid: PairSet | null,
+  a: string,
+  b: string,
+): boolean {
   if (a === b) return false;
-  const A = byId[a], B = byId[b];
+  const A = byId[a],
+    B = byId[b];
   if (opts.noSpouse !== false && (A.spouse === b || B.spouse === a)) return false;
   if (A.excl && B.excl && A.excl.toLowerCase() === B.excl.toLowerCase()) return false;
   if (A.families?.length && B.families?.some(f => A.families!.includes(f))) return false;
@@ -28,7 +36,15 @@ export function baseAllowed(byId: Record<string, Drawee>, opts: Opts, lastYear: 
   return true;
 }
 /** baseAllowed, plus no reciprocity with the pairs already in `map`. */
-export function allowedPair(byId: Record<string, Drawee>, opts: Opts, lastYear: PairSet | null, avoid: PairSet | null, map: DrawMap, a: string, b: string): boolean {
+export function allowedPair(
+  byId: Record<string, Drawee>,
+  opts: Opts,
+  lastYear: PairSet | null,
+  avoid: PairSet | null,
+  map: DrawMap,
+  a: string,
+  b: string,
+): boolean {
   if (!baseAllowed(byId, opts, lastYear, avoid, a, b)) return false;
   if (opts.noMutual && map[b] === a) return false;
   return true;
@@ -42,7 +58,10 @@ export function allowedPair(byId: Record<string, Drawee>, opts: Opts, lastYear: 
  */
 export function pastPairs(last: DrawMap, then: Record<string, string[]>, now: { id: string; members: string[] }[]): PairSet {
   const slotOf = new Map<string, string>();
-  for (const s of now) { slotOf.set(s.id, s.id); for (const m of s.members) slotOf.set(m, s.id); }
+  for (const s of now) {
+    slotOf.set(s.id, s.id);
+    for (const m of s.members) slotOf.set(m, s.id);
+  }
   const today = (id: string): string[] => [...new Set([id, ...(then[id] || [])].map(k => slotOf.get(k)).filter((x): x is string => !!x))];
   const pairs: PairSet = new Set();
   for (const [a, b] of Object.entries(last)) for (const x of today(a)) for (const y of today(b)) if (x !== y) pairs.add(x + '|' + y);
@@ -67,7 +86,8 @@ export function solveDraw(people: Drawee[], opts: Opts, lastYear: PairSet | null
     const givers = shuffle([...ids]);
     // the most constrained first
     givers.sort((a, b) => ids.filter(x => allowed(a, x)).length - ids.filter(x => allowed(b, x)).length);
-    const res: DrawMap = {}, used = new Set<string>();
+    const res: DrawMap = {},
+      used = new Set<string>();
     let steps = 0;
     const bt = (i: number): boolean => {
       if (++steps > 20000) return false;
@@ -75,9 +95,11 @@ export function solveDraw(people: Drawee[], opts: Opts, lastYear: PairSet | null
       const g = givers[i];
       for (const r of shuffle(ids.filter(x => !used.has(x) && allowed(g, x)))) {
         if (opts.noMutual && n > 2 && res[r] === g) continue;
-        res[g] = r; used.add(r);
+        res[g] = r;
+        used.add(r);
         if (bt(i + 1)) return true;
-        delete res[g]; used.delete(r);
+        delete res[g];
+        used.delete(r);
       }
       return false;
     };
