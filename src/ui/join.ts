@@ -1,6 +1,6 @@
 // Getting in: opening a personal invite (#invite=…) or the exchange's sign-up link (#join=…).
 import { budgetShort } from '../../shared/budget.ts';
-import type { JoinInfo, TokenResponse } from '../../shared/api.ts';
+import type { JoinInfo, ClaimInfo, TokenResponse } from '../../shared/api.ts';
 import { $, $$, val, esc, app, toast, fmtDate } from './dom.ts';
 import { api } from './api.ts';
 import { top, pigeon, fatal } from './layout.ts';
@@ -10,10 +10,25 @@ import { viewMe } from './me.ts';
 /** Opens the participant's space with their new personal link, welcoming them. */
 const enter = (d: TokenResponse): void => { history.replaceState(null, '', '#me=' + d.token); viewMe(d.token, true, true); };
 
+/** Someone whose partner takes part on their own chooses first: as a couple (one gift given, one received) or alone. */
+function chooseTogether(exchange: string, partner: string, go: (together: boolean) => Promise<void>): void {
+  app.innerHTML = top() + `<main class="wrap narrow stack"><div class="card center"><p class="hint">${h('join.invited')}</p><h1 style="font-size:clamp(30px,6vw,44px)">${esc(exchange)}</h1></div>
+   <section class="card"><h2>${h('me.couple.title')} 👫</h2><p class="hint">${h('me.couple.hint', { name: partner })}</p><p class="err" role="alert"></p>
+   <div class="row mt"><button class="btn" data-together="1">${h('me.couple.join')}</button><button class="btn ghost" data-together="">${h('join.alone')}</button></div></section></main>`;
+  $$<HTMLButtonElement>('[data-together]', app).forEach(b => b.onclick = async () => {
+    $$<HTMLButtonElement>('[data-together]', app).forEach(x => x.disabled = true);
+    try { await go(!!b.dataset.together); }
+    catch (e) { $('.err', app).textContent = (e as Error).message; $$<HTMLButtonElement>('[data-together]', app).forEach(x => x.disabled = false); }
+  });
+}
 export async function claim(code: string): Promise<void> {
   app.innerHTML = top() + `<main class="wrap narrow center"><p>${h('join.opening')}</p></main>`;
-  try { enter(await api<TokenResponse>('POST', '/claim', { invite: code })); }
-  catch (e) { fatal((e as Error).message); }
+  const go = async (together: boolean) => enter(await api<TokenResponse>('POST', '/claim', { invite: code, together }));
+  try {
+    const info = await api<ClaimInfo>('GET', '/claim/' + encodeURIComponent(code));
+    if (info.partner) return chooseTogether(info.exchange, info.partner, go);
+    await go(false);
+  } catch (e) { fatal((e as Error).message); }
 }
 export async function viewJoin(code: string): Promise<void> {
   let j: JoinInfo;
@@ -27,7 +42,10 @@ export async function viewJoin(code: string): Promise<void> {
   </main>`;
   const path = '/join/' + encodeURIComponent(code);
   $$<HTMLElement>('[data-claim]', app).forEach(b => b.onclick = async () => {
-    try { enter(await api<TokenResponse>('POST', path, { claim: b.dataset.claim })); } catch (e) { toast((e as Error).message, 4000); }
+    const go = async (together: boolean) => enter(await api<TokenResponse>('POST', path, { claim: b.dataset.claim, together }));
+    const partner = j.unclaimed.find(p => p.id === b.dataset.claim)?.partner;
+    if (partner) return chooseTogether(j.name, partner, go);
+    try { await go(false); } catch (e) { toast((e as Error).message, 4000); }
   });
   ($('#fJoin') as HTMLElement | null)?.addEventListener('submit', async e => {
     e.preventDefault();

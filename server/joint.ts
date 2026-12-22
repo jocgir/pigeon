@@ -12,9 +12,10 @@
 import type { DrawMap } from '../shared/draw.ts';
 import type { TokenResponse } from '../shared/api.ts';
 import { now, rid, fail, json } from './util.ts';
-import { meByToken, peopleOf, drawMap, namesOf } from './access.ts';
+import { meByToken, peopleOf, personOf, drawMap, namesOf, nameOf } from './access.ts';
 import { isManual, refreshComplete } from './draw.ts';
-import { plAccount, plMembers } from './potluck.ts';
+import { plAccount, plMembers, plTies } from './potluck.ts';
+import type { LangChoice } from 'descaps-common/i18n';
 import type { Env, GroupRow, Slot } from './types.ts';
 
 /** Links a participant to a member of the Potluck group. */
@@ -40,6 +41,32 @@ export function tooLate(g: GroupRow, map: DrawMap, ids: string[], joining: boole
 export function partnerSlot(p: Slot, people: Slot[], partner: string | null | undefined): Slot | null {
   if (!partner || p.members.length !== 1 || !p.active) return null;
   return people.find(x => x.id !== p.id && x.active && x.members.length === 1 && x.members[0].id === partner) || null;
+}
+
+/** The participant `p`'s partner (in Potluck) is in, alone and taking part: joined already, or only invited. */
+export async function partnerOf(env: Env, g: GroupRow, p: Slot, people?: Slot[]): Promise<Slot | null> {
+  if (!g.pl_group || p.members.length !== 1) return null;
+  const partner = (await plTies(env, [p.members[0].id])).partner[p.members[0].id];
+  return partnerSlot(p, people || await peopleOf(env, g.id), partner);
+}
+/** « We take part as a couple » is offered to `p`: their partner's name, or null (none, or too late). */
+export async function offerName(env: Env, g: GroupRow, p: Slot, lang: LangChoice, people?: Slot[]): Promise<string | null> {
+  const other = await partnerOf(env, g, p, people);
+  return other && !tooLate(g, await drawMap(env, g), [p.id, other.id], true) ? nameOf(lang, other) : null;
+}
+/** The partner's participant `p` can take part with now, or the refusal. */
+async function offerOrFail(env: Env, g: GroupRow, p: Slot): Promise<Slot> {
+  const other = await partnerOf(env, g, p) || fail(409, 'joint.noPartner');
+  if (tooLate(g, await drawMap(env, g), [p.id, other.id], true)) fail(409, 'joint.tooLate', { name: namesOf(p) });
+  return other;
+}
+/** Getting in (an invitation, the sign-up link): `enter` claims participant `p`; with `together`, they take part as a
+ *  couple with their partner right away. Checked before `enter`, so a refusal leaves the invitation unused.
+ *  Returns the personal link of the participant they are now. */
+export async function enterAs(env: Env, g: GroupRow, p: Slot, together: boolean, enter: () => Promise<void>): Promise<string> {
+  const other = together ? await offerOrFail(env, g, p) : null;
+  await enter();
+  return tokenOf(env, other ? await addMember(env, g, await personOf(env, g, p.id), other.members[0].id) : p.id);
 }
 
 /**
@@ -90,7 +117,9 @@ async function merge(env: Env, g: GroupRow, keep: Slot, gone: Slot): Promise<voi
     DB.prepare('UPDATE messages SET receiver=? WHERE group_id=? AND edition=? AND receiver=?').bind(keep.id, g.id, g.edition, gone.id),
     DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(gone.id),
     DB.prepare('DELETE FROM people WHERE id=?').bind(gone.id),
-    DB.prepare('UPDATE people SET token=COALESCE(token, ?), joined=COALESCE(joined, ?), is_admin=MAX(is_admin, ?) WHERE id=?').bind(gone.token, gone.joined, gone.is_admin, keep.id)
+    // The links of both lead to the couple: an invitation not used yet opens it (claiming keeps its personal link).
+    DB.prepare('UPDATE people SET token=COALESCE(token, ?), invite=COALESCE(invite, ?), joined=COALESCE(joined, ?), is_admin=MAX(is_admin, ?) WHERE id=?')
+      .bind(gone.token, gone.invite, gone.joined, gone.is_admin, keep.id)
   ]);
 }
 
@@ -118,15 +147,14 @@ export async function splitOff(env: Env, g: GroupRow, p: Slot, memberId: string)
 }
 
 /** A participant's personal link, after a change. */
-const tokenOf = async (env: Env, id: string): Promise<string> =>
+export const tokenOf = async (env: Env, id: string): Promise<string> =>
   ((await env.DB.prepare('SELECT token FROM people WHERE id=?').bind(id).first<{ token: string | null }>())?.token) || fail(404, 'access.meUnknown');
 
 /** POST /me/together: « We take part as a couple »: my partner, taking part on their own, joins me (or I join them).
  *  The answer is my personal link from now on. */
 export async function together(env: Env, req: Request): Promise<Response> {
   const { p, g } = await meByToken(env, req);
-  const partner = p.members.length === 1 ? (await groupMember(env, g, p.members[0].id)).partner : null;
-  const other = partnerSlot(p, await peopleOf(env, g.id), partner) || fail(409, 'joint.noPartner');
+  const other = await offerOrFail(env, g, p);
   return json({ token: await tokenOf(env, await addMember(env, g, p, other.members[0].id)) } satisfies TokenResponse);
 }
 /** POST /me/split: « Take part separately ». Whoever asks (known by their account) gets their own participant; without

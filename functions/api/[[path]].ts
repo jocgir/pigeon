@@ -16,7 +16,7 @@ import type { ErrorResponse } from '../../shared/api.ts';
 import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange, addPersonMember, splitPerson } from '../../server/organizer.ts';
 import { together, split } from '../../server/joint.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
-import { claimInvite, joinInfo, join } from '../../server/join.ts';
+import { claimInfo, claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
 import { groupView, createGroupExchange } from '../../server/groups.ts';
@@ -48,6 +48,7 @@ on('DELETE', '/admin/draw', (env, req) => deleteDraw(env, req));
 on('POST', '/admin/edition', (env, req) => newEdition(env, req));
 
 // ---------- participants ----------
+on('GET', '/claim/:invite', (env, req, b, { invite }) => claimInfo(env, req, invite));
 on('POST', '/claim', (env, req, b) => claimInvite(env, b));
 on('GET', '/join/:code', (env, req, b, { code }) => joinInfo(env, req, code));
 on('POST', '/join/:code', (env, req, b, { code }) => join(env, code, b));

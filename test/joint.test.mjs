@@ -232,3 +232,43 @@ test('a couple imported as one entry is linked to both members afterwards, even 
   // Nobody else can be added to them.
   assert.equal((await api('POST', `/admin/people/${entry.id}/members`, { member: 'm-ana' }, admin)).body.code, 'joint.notPartners');
 });
+
+test('signing up: an invitation or the sign-up link offers to take part as a couple when the partner takes part on their own', async () => {
+  // An exchange with links whose people are linked to the group's members (as an import linked to the group).
+  const linked = async (name, opts) => {
+    const c = await ok('POST', '/exchanges', { name, organizer: 'Jules', plays: false, people: ['Fanny', 'Guy', 'Ana', 'Ben'] });
+    const admin = { admin: c.admin };
+    const ppl = (await ok('GET', '/admin', null, admin)).people, by = n => ppl.find(p => p.name === n);
+    sql('DB', `UPDATE groups SET pl_group='PG', opts='${JSON.stringify({ openJoin: true, ...opts })}' WHERE id='${c.id}';
+      INSERT INTO people_members (person_id,member_id,name) VALUES ${['Fanny', 'Guy', 'Ana', 'Ben'].map(n => `('${by(n).id}','m-${n.toLowerCase().slice(0, 3)}','${n}')`).join(',')};`);
+    return { ...c, admin, by };
+  };
+  // The personal invitation: Fanny chooses before getting in; Guy's own invitation then opens the couple's space.
+  const e = await linked('Invitations');
+  assert.deepEqual(await ok('GET', `/claim/${e.by('Fanny').invite}`), { exchange: 'Invitations', name: 'Fanny', partner: 'Guy' });
+  assert.equal((await ok('GET', `/claim/${e.by('Ana').invite}`)).partner, null);
+  const alone = await api('POST', '/claim', { invite: e.by('Ana').invite, together: true });
+  assert.deepEqual([alone.status, alone.body.code], [409, 'joint.noPartner']);
+  assert.equal((await ok('GET', `/claim/${e.by('Ana').invite}`)).name, 'Ana', 'a refusal leaves the invitation unused');
+  const { token } = await ok('POST', '/claim', { invite: e.by('Fanny').invite, together: true });
+  const me = await ok('GET', '/me', null, { me: token });
+  assert.equal(me.me.name, 'Fanny and Guy'); assert.equal(me.group.count, 3);
+  assert.equal((await ok('POST', '/claim', { invite: e.by('Guy').invite })).token, token);
+  // The sign-up link: « I am Guy », as a couple.
+  const f = await linked('Inscriptions');
+  const code = (await ok('GET', '/admin', null, f.admin)).group.join_code;
+  const info = await ok('GET', `/join/${code}`);
+  assert.deepEqual(info.unclaimed.map(p => [p.name, p.partner]), [['Fanny', 'Guy'], ['Guy', 'Fanny'], ['Ana', null], ['Ben', null]]);
+  const j = await ok('POST', `/join/${code}`, { claim: f.by('Guy').id, together: true });
+  assert.deepEqual((await ok('GET', '/me', null, { me: j.token })).me.members.map(m => m.id).sort(), ['m-fan', 'm-guy']);
+  // Fanny has not got in yet: « I am … » now offers the couple, which opens the same space for her.
+  assert.deepEqual((await ok('GET', `/join/${code}`)).unclaimed.map(p => [p.name, p.partner]), [['Guy and Fanny', null], ['Ana', null], ['Ben', null]]);
+  // A draw made elsewhere: once Guy declared, it is too late for Fanny to join him as she signs up.
+  const g = await linked('Trop tard', { manualDraw: true });
+  const guy = (await ok('POST', '/claim', { invite: g.by('Guy').invite })).token;
+  await ok('PUT', '/me/draw', { receiver: g.by('Ana').id }, { me: guy });
+  assert.equal((await ok('GET', `/claim/${g.by('Fanny').invite}`)).partner, null);
+  const late = await api('POST', '/claim', { invite: g.by('Fanny').invite, together: true });
+  assert.deepEqual([late.status, late.body.code], [409, 'joint.tooLate']);
+  assert.ok((await ok('POST', '/claim', { invite: g.by('Fanny').invite })).token, 'she gets in alone');
+});

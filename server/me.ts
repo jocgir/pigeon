@@ -5,8 +5,8 @@ import { now, rid, json, fail, clip, parseOpts, placeholders } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup, nameOf } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
-import { touchMembers, memberImages, plTies, requestLang } from './potluck.ts';
-import { partnerSlot, tooLate } from './joint.ts';
+import { touchMembers, memberImages, requestLang } from './potluck.ts';
+import { offerName, tooLate } from './joint.ts';
 import type { Env, Slot, WishRow, IdsBody, MessageBody } from './types.ts';
 
 export async function meView(env: Env, req: Request): Promise<Response> {
@@ -32,14 +32,14 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const lists = people.filter(x => x.active && x.id !== p.id && (!opts.hideLists || x.id === rec))
     .map(x => ({ ...person(x), image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
   // Taking part as a couple: offered while my partner takes part on their own and it is not too late; or undone.
-  const partner = p.members.length === 1 ? partnerSlot(p, people, (await plTies(env, [p.members[0].id])).partner[p.members[0].id]) : null;
+
   const avoid = (await env.DB.prepare('SELECT other FROM avoid WHERE person=?').bind(p.id).all<{ other: string }>()).results.map(x => x.other).filter(id => byId[id]?.active);
   const thread = async (giver: string | null, receiver: string | null): Promise<Message[]> => giver && receiver
     ? (await env.DB.prepare('SELECT from_giver, body, at FROM messages WHERE group_id=? AND edition=? AND giver=? AND receiver=? ORDER BY at').bind(g.id, g.edition, giver, receiver).all<Message>()).results
     : [];
   return json({
     me: { ...person(p), is_admin: !!p.is_admin, active: !!p.active, changed: !!p.changed, avoid, maxAvoid: maxAvoid(people.filter(x => x.active).length),
-      partner: partner && !tooLate(g, map, [p.id, partner.id], true) ? nameOf(lang, partner) : null,
+      partner: await offerName(env, g, p, lang, people),
       canSplit: p.members.length > 1 && !tooLate(g, map, [p.id], false) },
     group: { ...publicGroup(g), count: people.filter(x => x.active).length, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.filter(x => x.active).map(x => ({ ...person(x), joined: !!x.joined })),

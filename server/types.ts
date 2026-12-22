@@ -121,9 +121,11 @@ export interface MemberBody {
 }
 export interface ClaimBody {
   invite?: unknown;
+  together?: unknown;      // true: « We take part as a couple » with one's partner, right away
 }
 export interface JoinBody {
   claim?: unknown;
+  together?: unknown;      // with claim: « We take part as a couple »
   name?: unknown;
 }
 export interface WishBody {

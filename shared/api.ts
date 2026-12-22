@@ -108,7 +108,13 @@ export interface JoinInfo {
   budget: string | null;
   rule: BudgetRule;       // taxes included or not, and the region's rate
   drawn: boolean;
-  unclaimed: { id: string; name: string }[];
+  unclaimed: { id: string; name: string; partner: string | null }[]; // partner: « We take part as a couple » is offered with them
+}
+/** An invitation before it is opened: whose it is, and the partner they may take part with as a couple. */
+export interface ClaimInfo {
+  exchange: string;
+  name: string;
+  partner: string | null;
 }
 /** A participant as the others see them: a couple taking part together has two members, both names and images. */
 export interface MePerson {
