@@ -11,8 +11,16 @@ import { h, tx, lang } from './lang.ts';
 
 /** The screen's parts in Pigeon's look: its cards, buttons, fields, hints and tags. */
 const CLASSES: Partial<GroupManageClasses> = {
-  section: 'card', button: 'btn sm', secondary: 'btn sm ghost', small: 'btn sm ghost', label: 'f',
-  hint: 'hint', error: 'err', notice: 'banner', tag: 'tag', row: 'row'
+  section: 'card',
+  button: 'btn sm',
+  secondary: 'btn sm ghost',
+  small: 'btn sm ghost',
+  label: 'f',
+  hint: 'hint',
+  error: 'err',
+  notice: 'banner',
+  tag: 'tag',
+  row: 'row',
 };
 /** Pigeon's API helper: the screen gives full addresses (/api/…), api() adds /api itself. */
 const request = <T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> => api<T>(method, url.replace(/^\/api/, ''), body);
@@ -21,7 +29,8 @@ let page: { destroy: () => void } | null = null;
 
 /** #manage=…: a group's management page. Those who do not manage it see its members, without changing anything. */
 export async function viewManage(gid: string): Promise<void> {
-  page?.destroy(); page = null;
+  page?.destroy();
+  page = null;
   const back = (name: string) => `<a class="l" href="#group=${esc(gid)}">← ${esc(name)}</a>`;
   app.innerHTML = top(back('')) + `<main class="wrap stack"><div id="groupManager"></div></main>${footer()}`;
   const named = (name: string) => {
@@ -31,14 +40,19 @@ export async function viewManage(gid: string): Promise<void> {
   };
   try {
     const m = await mountGroupManager($('#groupManager'), {
-      api: `/api/groups/${encodeURIComponent(gid)}/manage`, lang: lang(), classes: CLASSES, request,
+      api: `/api/groups/${encodeURIComponent(gid)}/manage`,
+      lang: lang(),
+      classes: CLASSES,
+      request,
       notify: (text, error) => toast(text, error ? 4500 : 3000, error),
-      onChange: v => named(v.name)
+      onChange: v => named(v.name),
     });
     page = m;
     const v = m.view();
     if (v) named(v.name);
-  } catch (e) { fatal((e as Error).message); }
+  } catch (e) {
+    fatal((e as Error).message);
+  }
 }
 
 /** The « Create a group » form, on « My groups ». */
@@ -51,11 +65,17 @@ export const newGroupForm = (): string => `<details class="card" id="newGroup"><
 export function bindNewGroup(): void {
   $('#fGroup')?.addEventListener('submit', async e => {
     e.preventDefault();
-    try { const c = await api<{ id: string }>('POST', '/groups', { name: val('#ngName'), memberName: val('#ngMe') }); toast(tx('manage.toast.created')); go('manage=' + c.id); }
-    catch (x) {
+    try {
+      const c = await api<{ id: string }>('POST', '/groups', { name: val('#ngName'), memberName: val('#ngMe') });
+      toast(tx('manage.toast.created'));
+      go('manage=' + c.id);
+    } catch (x) {
       // No confirmed address yet: the refusal, with the way to add one.
-      $('#eGroup').innerHTML = esc((x as Error).message) + ((x as ApiError).code === 'account.confirmedEmailRequired'
-        ? ` <a class="btn sm ghost" href="#account">${h('account.needsEmailLink')}</a>` : '');
+      $('#eGroup').innerHTML =
+        esc((x as Error).message) +
+        ((x as ApiError).code === 'account.confirmedEmailRequired'
+          ? ` <a class="btn sm ghost" href="#account">${h('account.needsEmailLink')}</a>`
+          : '');
     }
   });
 }

@@ -14,5 +14,7 @@ export const taxesSelect = (id: string, selected: Taxes | undefined, empty: Mess
 };
 /** <select> of the regions, with their rate. */
 export const regionSelect = (id: string, selected: string | undefined, empty: MessageKey): string =>
-  `<select id="${id}"><option value="">${h(empty)}</option>${REGIONS.map(r =>
-    `<option value="${r.code}" ${selected === r.code ? 'selected' : ''}>${h(`region.${r.code}`)} · ${esc(formatPercent(lang(), r.rate / 100, 3))}</option>`).join('')}</select>`;
+  `<select id="${id}"><option value="">${h(empty)}</option>${REGIONS.map(
+    r =>
+      `<option value="${r.code}" ${selected === r.code ? 'selected' : ''}>${h(`region.${r.code}`)} · ${esc(formatPercent(lang(), r.rate / 100, 3))}</option>`,
+  ).join('')}</select>`;

@@ -14,16 +14,35 @@ let server;
 
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
-  server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
-    '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
+  server = spawn(
+    'npx',
+    [
+      'wrangler',
+      'pages',
+      'dev',
+      'public',
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(PORT),
+      '--persist-to',
+      DIR,
+      '--show-interactive-dev-session=false',
+    ],
+    { stdio: 'ignore', detached: true },
+  );
   for (let i = 0; i < 120; i++) {
-    try { if ((await fetch(BASE + '/')).ok) return; } catch {}
+    try {
+      if ((await fetch(BASE + '/')).ok) return;
+    } catch {}
     await new Promise(r => setTimeout(r, 250));
   }
   throw new Error('Test server did not start');
 });
 after(() => {
-  try { process.kill(-server.pid); } catch {}
+  try {
+    process.kill(-server.pid);
+  } catch {}
   rmSync(DIR, { recursive: true, force: true });
 });
 
@@ -35,7 +54,11 @@ async function api(method, path, body, auth = {}, extra = {}) {
   const r = await fetch(BASE + '/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
-const ok = async (...args) => { const r = await api(...args); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+const ok = async (...args) => {
+  const r = await api(...args);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body;
+};
 
 // One group shared by the tests below, which run in order.
 const G = {};
@@ -45,12 +68,27 @@ const claim = async name => {
 };
 
 test('creating a group makes the organizer and the invited people', async () => {
-  const d = await ok('POST', '/exchanges', { name: 'Famille Test', organizer: 'Alice', people: ['Bob', 'Carl', 'Dina', 'Bob'], date: '2026-12-24', budget: '40 $' });
-  G.admin = { admin: d.admin }; G.alice = { me: d.me }; G.id = d.id;
+  const d = await ok('POST', '/exchanges', {
+    name: 'Famille Test',
+    organizer: 'Alice',
+    people: ['Bob', 'Carl', 'Dina', 'Bob'],
+    date: '2026-12-24',
+    budget: '40 $',
+  });
+  G.admin = { admin: d.admin };
+  G.alice = { me: d.me };
+  G.id = d.id;
   const v = await ok('GET', '/admin', null, G.admin);
-  assert.deepEqual(v.people.map(p => p.name), ['Alice', 'Bob', 'Carl', 'Dina'], 'duplicate names are dropped');
+  assert.deepEqual(
+    v.people.map(p => p.name),
+    ['Alice', 'Bob', 'Carl', 'Dina'],
+    'duplicate names are dropped',
+  );
   assert.ok(v.people[0].is_admin && v.people[0].token, 'the organizer has a personal token');
-  assert.ok(v.people.slice(1).every(p => p.invite && !p.token), 'the others have an invite, not a token');
+  assert.ok(
+    v.people.slice(1).every(p => p.invite && !p.token),
+    'the others have an invite, not a token',
+  );
   assert.equal(v.group.budget, '40 $');
 });
 
@@ -83,7 +121,10 @@ test('wishes: the owner never sees who reserved', async () => {
   await ok('POST', '/me/wishes', { title: 'Un livre', url: 'exemple.com/livre', price: '20 $', note: 'Poche' }, G.bob);
   await ok('POST', '/me/wishes', { title: 'Des bas' }, G.bob);
   const mine = (await ok('GET', '/me', null, G.bob)).mine;
-  assert.deepEqual(mine.map(w => w.title), ['Un livre', 'Des bas']);
+  assert.deepEqual(
+    mine.map(w => w.title),
+    ['Un livre', 'Des bas'],
+  );
   assert.deepEqual(mine[0].links, [{ url: 'https://exemple.com/livre' }]); // `url` from older pages: a single link
   assert.ok(!('reserved' in mine[0]));
   await ok('POST', `/wishes/${mine[0].id}/reserve`, null, G.carl);
@@ -99,9 +140,21 @@ test('wishes: the owner never sees who reserved', async () => {
 });
 
 test('wishes: several links (local shops first), a whole picture, and what was suggested', async () => {
-  await ok('POST', '/me/wishes', { title: 'Tintin', links: 'leslibraires.ca/tintin\n javascript:alert(1)\nhttps://www.amazon.ca/tintin\nleslibraires.ca/tintin', image: 'https://exemple.com/tintin.jpg' }, G.bob);
+  await ok(
+    'POST',
+    '/me/wishes',
+    {
+      title: 'Tintin',
+      links: 'leslibraires.ca/tintin\n javascript:alert(1)\nhttps://www.amazon.ca/tintin\nleslibraires.ca/tintin',
+      image: 'https://exemple.com/tintin.jpg',
+    },
+    G.bob,
+  );
   let w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
-  assert.deepEqual(w.links.map(l => l.url), ['https://leslibraires.ca/tintin', 'https://www.amazon.ca/tintin']); // in order, without duplicates or javascript:
+  assert.deepEqual(
+    w.links.map(l => l.url),
+    ['https://leslibraires.ca/tintin', 'https://www.amazon.ca/tintin'],
+  ); // in order, without duplicates or javascript:
   assert.equal(w.image, 'https://exemple.com/tintin.jpg');
   await ok('POST', '/me/wishes', { title: 'Pas une image', image: 'data:text/html;base64,PGgxPg==' }, G.bob);
   assert.equal((await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Pas une image').image, null);
@@ -109,8 +162,21 @@ test('wishes: several links (local shops first), a whole picture, and what was s
   // An imported idea: the picture kept in the database, a link and the picture « suggested » until the owner confirms.
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const links = JSON.stringify([{ url: 'https://www.renaud-bray.com/x' }, { url: 'https://www.amazon.ca/x', suggested: true }]);
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', DIR, '--command',
-    `UPDATE wishes SET links='${links}', image='data:image/png;base64,${png}', image_suggested=1 WHERE id='${w.id}'`], { stdio: 'pipe' });
+  execFileSync(
+    'npx',
+    [
+      'wrangler',
+      'd1',
+      'execute',
+      'DB',
+      '--local',
+      '--persist-to',
+      DIR,
+      '--command',
+      `UPDATE wishes SET links='${links}', image='data:image/png;base64,${png}', image_suggested=1 WHERE id='${w.id}'`,
+    ],
+    { stdio: 'pipe' },
+  );
   w = (await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin');
   assert.equal(w.imageSuggested, true);
   assert.equal(w.links[1].suggested, true);
@@ -133,7 +199,8 @@ test('wishes: several links (local shops first), a whole picture, and what was s
   assert.ok(w.image);
   await ok('PATCH', `/me/wishes/${w.id}`, { image: null }, G.bob);
   assert.equal((await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === 'Tintin').image, null);
-  for (const t of ['Tintin', 'Pas une image']) await ok('DELETE', `/me/wishes/${(await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === t).id}`, null, G.bob);
+  for (const t of ['Tintin', 'Pas une image'])
+    await ok('DELETE', `/me/wishes/${(await ok('GET', '/me', null, G.bob)).mine.find(x => x.title === t).id}`, null, G.bob);
 });
 
 test('wishes: edit, reorder and delete', async () => {
@@ -141,11 +208,20 @@ test('wishes: edit, reorder and delete', async () => {
   await ok('PATCH', `/me/wishes/${b.id}`, { title: 'Des bas de laine', price: '15 $' }, G.bob);
   await ok('POST', '/me/wishes-order', { ids: [b.id, a.id] }, G.bob);
   let mine = (await ok('GET', '/me', null, G.bob)).mine;
-  assert.deepEqual(mine.map(w => [w.title, w.price]), [['Des bas de laine', '15 $'], ['Un livre', '20 $']]);
+  assert.deepEqual(
+    mine.map(w => [w.title, w.price]),
+    [
+      ['Des bas de laine', '15 $'],
+      ['Un livre', '20 $'],
+    ],
+  );
   assert.equal((await api('PATCH', `/me/wishes/${a.id}`, { title: 'x' }, G.carl)).status, 404, 'not your wish');
   await ok('DELETE', `/me/wishes/${b.id}`, null, G.bob);
   mine = (await ok('GET', '/me', null, G.bob)).mine;
-  assert.deepEqual(mine.map(w => w.title), ['Un livre']);
+  assert.deepEqual(
+    mine.map(w => w.title),
+    ['Un livre'],
+  );
 });
 
 test('personal exclusions: at most half of the others, and the organizer only sees a count', async () => {
@@ -180,7 +256,8 @@ test('the draw respects the rules and each person sees only their own name', asy
     rec[me.me.name] = me.recipient.name;
   }
   assert.equal(new Set(Object.values(rec)).size, 5, 'everyone is drawn once');
-  assert.notEqual(rec.Bob, 'Carl'); assert.notEqual(rec.Carl, 'Bob');
+  assert.notEqual(rec.Bob, 'Carl');
+  assert.notEqual(rec.Carl, 'Bob');
   const aliceAvoid = (await ok('GET', '/me', null, G.alice)).me.avoid[0];
   assert.notEqual((await ok('GET', '/me', null, G.alice)).recipient.id, aliceAvoid);
   assert.ok(!JSON.stringify(await ok('GET', '/admin', null, G.admin)).includes('recipient'));
@@ -193,10 +270,19 @@ test('anonymous messages go both ways', async () => {
   await ok('POST', '/me/messages', { to: 'recipient', body: 'Ta taille ?' }, G.bob);
   const name = G.rec.Bob.toLowerCase();
   const them = await ok('GET', '/me', null, G[name]);
-  assert.deepEqual(them.fromSanta.map(m => m.body), ['Ta taille ?']);
+  assert.deepEqual(
+    them.fromSanta.map(m => m.body),
+    ['Ta taille ?'],
+  );
   await ok('POST', '/me/messages', { to: 'santa', body: 'M' }, G[name]);
   const bob = await ok('GET', '/me', null, G.bob);
-  assert.deepEqual(bob.toRecipient.map(m => [m.body, m.from_giver]), [['Ta taille ?', 1], ['M', 0]]);
+  assert.deepEqual(
+    bob.toRecipient.map(m => [m.body, m.from_giver]),
+    [
+      ['Ta taille ?', 1],
+      ['M', 0],
+    ],
+  );
 });
 
 test('adding someone after the draw changes only one person', async () => {
@@ -254,10 +340,19 @@ test('errors come in the language of the lang cookie, else Accept-Language, else
   assert.deepEqual(fr.body, { error: "Ce lien d'organisateur n'existe pas", code: 'access.adminUnknown' });
   const en = await api('GET', '/admin', null, { admin: 'nope' }, { cookie: 'lang=en' });
   assert.deepEqual(en.body, { error: 'This organizer link does not exist', code: 'access.adminUnknown' });
-  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en-CA,en;q=0.9' })).body.error, 'This organizer link does not exist');
-  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en', cookie: 'lang=fr' })).body.code, 'access.adminUnknown');
+  assert.equal(
+    (await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en-CA,en;q=0.9' })).body.error,
+    'This organizer link does not exist',
+  );
+  assert.equal(
+    (await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'en', cookie: 'lang=fr' })).body.code,
+    'access.adminUnknown',
+  );
   assert.equal((await api('GET', '/nowhere', null, {}, { cookie: 'lang=en' })).body.error, 'Not found');
-  assert.equal((await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'es-MX,es;q=0.9' })).body.error, 'Este enlace de organizador no existe');
+  assert.equal(
+    (await api('GET', '/admin', null, { admin: 'nope' }, { 'accept-language': 'es-MX,es;q=0.9' })).body.error,
+    'Este enlace de organizador no existe',
+  );
 });
 
 test('the routes from before the code was in English still work', async () => {
@@ -269,7 +364,14 @@ test('the routes from before the code was in English still work', async () => {
 });
 
 test('budget: taxes included or not, and the rate of the region; « not specified » clears it', async () => {
-  const c = await ok('POST', '/exchanges', { name: 'Taxes', organizer: 'Ana', people: ['Ben'], budget: '70 $', taxes: 'avant', taxRegion: 'QC' }); // the old French value still works
+  const c = await ok('POST', '/exchanges', {
+    name: 'Taxes',
+    organizer: 'Ana',
+    people: ['Ben'],
+    budget: '70 $',
+    taxes: 'avant',
+    taxRegion: 'QC',
+  }); // the old French value still works
   const A = { admin: c.admin };
   let v = await ok('GET', '/admin', null, A);
   assert.deepEqual([v.group.opts.taxes, v.group.opts.taxRegion, v.group.opts.taxRate], ['before', 'QC', 14.975]);
@@ -298,10 +400,10 @@ test('deleting an exchange: its name typed again, then everything is gone', asyn
   assert.equal((await ok('GET', '/admin', null, G.admin)).group.name.length > 0, true); // other exchanges untouched
 });
 
-
-test('before the organizer\'s date, one reserves only in the list of the person one drew', async () => {
+test("before the organizer's date, one reserves only in the list of the person one drew", async () => {
   const d = await ok('POST', '/exchanges', { name: 'Réserver plus tard', organizer: 'Ana', people: ['Ben', 'Cléo', 'Dan'] });
-  const A = { admin: d.admin }, v = await ok('GET', '/admin', null, A);
+  const A = { admin: d.admin },
+    v = await ok('GET', '/admin', null, A);
   const me = { Ana: { me: d.me } };
   for (const p of v.people.filter(p => p.invite)) me[p.name] = { me: (await ok('POST', '/claim', { invite: p.invite })).token };
   for (const n of Object.keys(me)) await ok('POST', '/me/wishes', { title: 'Idée de ' + n }, me[n]);
@@ -336,7 +438,11 @@ test('writes must be JSON: a form or plain text from another site is refused', a
   assert.equal(del.status, 415);
   assert.equal((await fetch(BASE + '/api/admin', { headers: { 'x-admin': G.admin.admin } })).status, 200);
   // The message is in the request's language.
-  const fr = await fetch(BASE + '/api/exchanges', { method: 'POST', headers: { 'content-type': 'text/plain', 'accept-language': 'fr' }, body: '{}' });
+  const fr = await fetch(BASE + '/api/exchanges', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain', 'accept-language': 'fr' },
+    body: '{}',
+  });
   assert.equal((await fr.json()).error, 'JSON attendu');
 });
 

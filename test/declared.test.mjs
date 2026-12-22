@@ -14,16 +14,35 @@ let server;
 
 before(async () => {
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { stdio: 'pipe' });
-  server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', DIR,
-    '--show-interactive-dev-session=false'], { stdio: 'ignore', detached: true });
+  server = spawn(
+    'npx',
+    [
+      'wrangler',
+      'pages',
+      'dev',
+      'public',
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(PORT),
+      '--persist-to',
+      DIR,
+      '--show-interactive-dev-session=false',
+    ],
+    { stdio: 'ignore', detached: true },
+  );
   for (let i = 0; i < 120; i++) {
-    try { if ((await fetch(BASE + '/')).ok) return; } catch {}
+    try {
+      if ((await fetch(BASE + '/')).ok) return;
+    } catch {}
     await new Promise(r => setTimeout(r, 250));
   }
   throw new Error('Test server did not start');
 });
 after(() => {
-  try { process.kill(-server.pid); } catch {}
+  try {
+    process.kill(-server.pid);
+  } catch {}
   rmSync(DIR, { recursive: true, force: true });
 });
 
@@ -34,10 +53,15 @@ async function api(method, path, body, auth = {}) {
   const r = await fetch(BASE + '/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
-const ok = async (...args) => { const r = await api(...args); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+const ok = async (...args) => {
+  const r = await api(...args);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body;
+};
 
 // Ana organizes and plays. The draw made elsewhere: Ana→Ben→Cam→Dom→Eve→Ana, and Fay→Gus→Fay.
-const G = {}, ID = {};
+const G = {},
+  ID = {};
 const NAMES = ['Ben', 'Cam', 'Dom', 'Eve', 'Fay', 'Gus'];
 const admin = () => ok('GET', '/admin', null, G.admin);
 const me = n => ok('GET', '/me', null, G[n]);
@@ -45,7 +69,8 @@ const declare = (from, to) => api('PUT', '/me/draw', { receiver: ID[to] }, G[fro
 
 test('setting up: the organizer says the draw was made elsewhere', async () => {
   const d = await ok('POST', '/exchanges', { name: 'Pige Pikkado', organizer: 'Ana', people: NAMES });
-  G.admin = { admin: d.admin }; G.Ana = { me: d.me };
+  G.admin = { admin: d.admin };
+  G.Ana = { me: d.me };
   const v = await admin();
   for (const p of v.people) {
     ID[p.name] = p.id;
@@ -88,7 +113,10 @@ test('the organizer sees who declared, never whom', async () => {
 
 test('messages work as soon as both sides are known', async () => {
   await ok('POST', '/me/messages', { to: 'recipient', body: 'Ta pointure ?' }, G.Ana);
-  assert.deepEqual((await me('Ben')).fromSanta.map(m => m.body), ['Ta pointure ?']);
+  assert.deepEqual(
+    (await me('Ben')).fromSanta.map(m => m.body),
+    ['Ta pointure ?'],
+  );
 });
 
 test('the organizer can clear a mistaken declaration', async () => {
@@ -99,8 +127,14 @@ test('the organizer can clear a mistaken declaration', async () => {
   assert.equal((await declare('Cam', 'Dom')).status, 200);
 });
 
-test('Maude\'s case: someone leaves, and whoever drew them takes the person they had drawn', async () => {
-  for (const [a, b] of [['Ben', 'Cam'], ['Dom', 'Eve'], ['Eve', 'Ana'], ['Fay', 'Gus']]) assert.equal((await declare(a, b)).status, 200);
+test("Maude's case: someone leaves, and whoever drew them takes the person they had drawn", async () => {
+  for (const [a, b] of [
+    ['Ben', 'Cam'],
+    ['Dom', 'Eve'],
+    ['Eve', 'Ana'],
+    ['Fay', 'Gus'],
+  ])
+    assert.equal((await declare(a, b)).status, 200);
   // Dom (drawn by Cam, who drew Eve) leaves the exchange before Gus answers.
   const v = await ok('PATCH', `/admin/people/${ID.Dom}`, { active: false }, G.admin);
   assert.match(v.note, /now gives to/); // the notes are in the request's language: English by default

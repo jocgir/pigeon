@@ -24,8 +24,14 @@ export const memberStmt = (env: Env, personId: string, memberId: string, name: s
 
 /** An active member of the exchange's Potluck group, with their partner, or 400. */
 export async function groupMember(env: Env, g: GroupRow, id: string): Promise<{ id: string; name: string; partner: string | null }> {
-  const m = g.pl_group && env.PL ? await env.PL.prepare('SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1')
-    .bind(id, g.pl_group).first<{ id: string; name: string; partner: string | null }>() : null;
+  const m =
+    g.pl_group && env.PL
+      ? await env.PL.prepare(
+          'SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1',
+        )
+          .bind(id, g.pl_group)
+          .first<{ id: string; name: string; partner: string | null }>()
+      : null;
   return m || fail(400, 'person.chooseMember');
 }
 
@@ -47,7 +53,7 @@ export function partnerSlot(p: Slot, people: Slot[], partner: string | null | un
 export async function partnerOf(env: Env, g: GroupRow, p: Slot, people?: Slot[]): Promise<Slot | null> {
   if (!g.pl_group || p.members.length !== 1) return null;
   const partner = (await plTies(env, [p.members[0].id])).partner[p.members[0].id];
-  return partnerSlot(p, people || await peopleOf(env, g.id), partner);
+  return partnerSlot(p, people || (await peopleOf(env, g.id)), partner);
 }
 /** « We take part as a couple » is offered to `p`: their partner's name, or null (none, or too late). */
 export async function offerName(env: Env, g: GroupRow, p: Slot, lang: LangChoice, people?: Slot[]): Promise<string | null> {
@@ -56,7 +62,7 @@ export async function offerName(env: Env, g: GroupRow, p: Slot, lang: LangChoice
 }
 /** The partner's participant `p` can take part with now, or the refusal. */
 async function offerOrFail(env: Env, g: GroupRow, p: Slot): Promise<Slot> {
-  const other = await partnerOf(env, g, p) || fail(409, 'joint.noPartner');
+  const other = (await partnerOf(env, g, p)) || fail(409, 'joint.noPartner');
   if (tooLate(g, await drawMap(env, g), [p.id, other.id], true)) fail(409, 'joint.tooLate', { name: namesOf(p) });
   return other;
 }
@@ -79,7 +85,8 @@ export async function addMember(env: Env, g: GroupRow, p: Slot, memberId: string
   if (!g.pl_group) fail(409, 'joint.groupOnly');
   const m = await groupMember(env, g, memberId);
   if (p.members.some(x => x.id === m.id)) fail(409, 'person.alreadyIn', { name: m.name });
-  if (p.members.length && (p.members.length > 1 || m.partner !== p.members[0].id)) fail(400, 'joint.notPartners', { names: [...namesOf(p), m.name] });
+  if (p.members.length && (p.members.length > 1 || m.partner !== p.members[0].id))
+    fail(400, 'joint.notPartners', { names: [...namesOf(p), m.name] });
   const people = await peopleOf(env, g.id);
   const other = people.find(x => x.members.some(y => y.id === m.id));
   if (other && other.members.length > 1) fail(400, 'joint.notPartners', { names: [...namesOf(p), m.name] });
@@ -99,13 +106,21 @@ export async function addMember(env: Env, g: GroupRow, p: Slot, memberId: string
 /** `gone` joins `keep`: its members, ideas, exclusions, reservations, and its declaration as a receiver if any. */
 async function merge(env: Env, g: GroupRow, keep: Slot, gone: Slot): Promise<void> {
   const DB = env.DB;
-  const last = (await DB.prepare('SELECT COALESCE(MAX(pos),-1)+1 n FROM wishes WHERE person=?').bind(keep.id).first<{ n: number }>())?.n || 0;
+  const last =
+    (await DB.prepare('SELECT COALESCE(MAX(pos),-1)+1 n FROM wishes WHERE person=?').bind(keep.id).first<{ n: number }>())?.n || 0;
   await DB.batch([
     // The members, in order: keep's first. Each list's ideas are marked for the member whose list it was.
-    DB.prepare('INSERT INTO people_members (person_id, member_id, name) SELECT ?, member_id, name FROM people_members WHERE person_id=? ORDER BY rowid').bind(keep.id, gone.id),
+    DB.prepare(
+      'INSERT INTO people_members (person_id, member_id, name) SELECT ?, member_id, name FROM people_members WHERE person_id=? ORDER BY rowid',
+    ).bind(keep.id, gone.id),
     DB.prepare('DELETE FROM people_members WHERE person_id=?').bind(gone.id),
     DB.prepare('UPDATE wishes SET for_member=? WHERE person=? AND for_member IS NULL').bind(keep.members[0]?.id ?? null, keep.id),
-    DB.prepare('UPDATE wishes SET person=?, for_member=COALESCE(for_member, ?), pos=pos+? WHERE person=?').bind(keep.id, gone.members[0]?.id ?? null, last, gone.id),
+    DB.prepare('UPDATE wishes SET person=?, for_member=COALESCE(for_member, ?), pos=pos+? WHERE person=?').bind(
+      keep.id,
+      gone.members[0]?.id ?? null,
+      last,
+      gone.id,
+    ),
     DB.prepare('UPDATE wishes SET reserved_by=? WHERE reserved_by=?').bind(keep.id, gone.id),
     DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE person=? AND reserved_by=?').bind(keep.id, keep.id),
     // Personal exclusions: the union of both, both ways; never oneself.
@@ -118,8 +133,9 @@ async function merge(env: Env, g: GroupRow, keep: Slot, gone: Slot): Promise<voi
     DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(gone.id),
     DB.prepare('DELETE FROM people WHERE id=?').bind(gone.id),
     // The links of both lead to the couple: an invitation not used yet opens it (claiming keeps its personal link).
-    DB.prepare('UPDATE people SET token=COALESCE(token, ?), invite=COALESCE(invite, ?), joined=COALESCE(joined, ?), is_admin=MAX(is_admin, ?) WHERE id=?')
-      .bind(gone.token, gone.invite, gone.joined, gone.is_admin, keep.id)
+    DB.prepare(
+      'UPDATE people SET token=COALESCE(token, ?), invite=COALESCE(invite, ?), joined=COALESCE(joined, ?), is_admin=MAX(is_admin, ?) WHERE id=?',
+    ).bind(gone.token, gone.invite, gone.joined, gone.is_admin, keep.id),
   ]);
 }
 
@@ -129,9 +145,17 @@ export async function splitOff(env: Env, g: GroupRow, p: Slot, memberId: string)
   if (p.members.length < 2) fail(409, 'joint.single', { name: namesOf(p) });
   const m = p.members.find(x => x.id === memberId) || fail(404, 'person.notFound');
   if (tooLate(g, await drawMap(env, g), [p.id], false)) fail(409, 'joint.tooLate', { name: namesOf(p) });
-  const id = rid(9), DB = env.DB;
+  const id = rid(9),
+    DB = env.DB;
   await DB.batch([
-    DB.prepare('INSERT INTO people (id,group_id,name,token,active,is_admin,joined,pos) VALUES (?,?,?,?,1,0,?,?)').bind(id, g.id, m.name, rid(), p.joined || now(), p.pos),
+    DB.prepare('INSERT INTO people (id,group_id,name,token,active,is_admin,joined,pos) VALUES (?,?,?,?,1,0,?,?)').bind(
+      id,
+      g.id,
+      m.name,
+      rid(),
+      p.joined || now(),
+      p.pos,
+    ),
     DB.prepare('DELETE FROM people_members WHERE person_id=? AND member_id=?').bind(p.id, m.id),
     memberStmt(env, id, m.id, m.name),
     DB.prepare('UPDATE wishes SET person=?, for_member=NULL WHERE person=? AND for_member=?').bind(id, p.id, m.id),
@@ -140,7 +164,7 @@ export async function splitOff(env: Env, g: GroupRow, p: Slot, memberId: string)
     // The personal exclusions of the couple stay with both, both ways.
     DB.prepare('INSERT OR IGNORE INTO avoid (person, other) SELECT ?, other FROM avoid WHERE person=?').bind(id, p.id),
     DB.prepare('INSERT OR IGNORE INTO avoid (person, other) SELECT person, ? FROM avoid WHERE other=?').bind(id, p.id),
-    DB.prepare('UPDATE people SET token=? WHERE id=?').bind(rid(), p.id)
+    DB.prepare('UPDATE people SET token=? WHERE id=?').bind(rid(), p.id),
   ]);
   if (isManual(g)) await refreshComplete(env, g);
   return id;
@@ -148,7 +172,8 @@ export async function splitOff(env: Env, g: GroupRow, p: Slot, memberId: string)
 
 /** A participant's personal link, after a change. */
 export const tokenOf = async (env: Env, id: string): Promise<string> =>
-  ((await env.DB.prepare('SELECT token FROM people WHERE id=?').bind(id).first<{ token: string | null }>())?.token) || fail(404, 'access.meUnknown');
+  (await env.DB.prepare('SELECT token FROM people WHERE id=?').bind(id).first<{ token: string | null }>())?.token ||
+  fail(404, 'access.meUnknown');
 
 /** POST /me/together: « We take part as a couple »: my partner, taking part on their own, joins me (or I join them).
  *  The answer is my personal link from now on. */

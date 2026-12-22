@@ -69,7 +69,10 @@ Then open http://localhost:8788.
 ```bash
 npm test
 npm run typecheck
+npm run lint
 ```
+
+`npm run lint` checks the code's style and common mistakes with [Biome](https://biomejs.dev) (`biome.json`); `npm run format` fixes what it can.
 
 - `test/draw.test.ts` checks the draw rules: spouses, exclusion groups, reciprocity, last year (also for a couple that joined or split since), personal exclusions.
 - `test/joint.test.mjs` checks couples taking part together, on Potluck's real schema: choosing it when getting in (an invitation and the sign-up link, refused without a partner or too late, the invitation left unused then, the partner's invitation opening the couple's space), joining from their space (shared space and list, the union of their exclusions, the names in each language, the old link of the one who joined stops working), taking part separately (whoever asks gets their own participant, with the ideas for them), the organizer joining and splitting (partners only), too late once drawn or declared, the giver seeing both names, last year's draw followed through the members, a draw made elsewhere, and a couple imported as one entry linked to both members.
@@ -152,7 +155,7 @@ The API and the page addresses are in English (`/api/exchanges`, `/api/groups/:i
 
 ## Contributing
 
-Fork, branch, then open a PR. Before sending it, `npm test` and `npm run typecheck` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text gets a key in every catalog of its side (`locales/server/` or `locales/ui/`), French first; `npm test` says what is missing.
+Fork, branch, then open a PR. Before sending it, `npm test`, `npm run typecheck` and `npm run lint` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text gets a key in every catalog of its side (`locales/server/` or `locales/ui/`), French first; `npm test` says what is missing.
 
 ### Adding a language
 

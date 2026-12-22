@@ -17,7 +17,11 @@ function pl(env: Env): D1Database {
 export async function manage(env: Env, req: Request, gid: string, path: string, body: Body | undefined): Promise<Response | null> {
   const db = pl(env);
   return manageApi(db, req, {
-    app: 'pigeon', groupId: gid, path, body, imageBase: IMAGE_BASE,
+    app: 'pigeon',
+    groupId: gid,
+    path,
+    body,
+    imageBase: IMAGE_BASE,
     account: await needAccount(env, req),
     // A member who took part in an exchange keeps their past: removed, they stay inactive.
     keep: async (_ctx, id) => !!(await env.DB.prepare('SELECT 1 FROM people_members WHERE member_id=? LIMIT 1').bind(id).first()),
@@ -26,12 +30,12 @@ export async function manage(env: Env, req: Request, gid: string, path: string, 
       if (change.name === undefined) return;
       const name = (await db.prepare('SELECT name FROM members WHERE id=?').bind(id).first<{ name: string }>())?.name;
       if (name) await env.DB.prepare('UPDATE people_members SET name=? WHERE member_id=?').bind(name, id).run();
-    }
+    },
   });
 }
 
 /** POST /api/groups: a new group, owned by the signed-in account. */
 export async function newGroup(env: Env, req: Request, b: Body): Promise<Response> {
   const acc = await needAccount(env, req);
-  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }, (await requestLang(env, req))));
+  return json(await rules.createGroup(pl(env), acc, { name: b.name, memberName: b.memberName }, await requestLang(env, req)));
 }

@@ -13,6 +13,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint
       # Local only: no Cloudflare account needed.
       - run: cp wrangler.example.toml wrangler.toml
       - run: npm run typecheck

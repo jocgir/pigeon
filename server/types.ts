@@ -6,10 +6,10 @@ export type { Opts };
 /** Bindings of the Pages project (wrangler.toml). */
 export interface Env {
   DB: D1Database;
-  PL?: D1Database;          // the shared database, Potluck's (accounts, sessions, groups, members)
+  PL?: D1Database; // the shared database, Potluck's (accounts, sessions, groups, members)
   ACCOUNTS_SECRET?: string; // secret, the same in every app of descaps.ca: codes' hashes, the account mail key
-  COOKIE_DOMAIN?: string;   // e.g. descaps.ca: the session cookie is set for the whole domain when the request is on it
-  DEV?: string;             // '1' locally: without a mail key, emails are only logged and the page shows the code
+  COOKIE_DOMAIN?: string; // e.g. descaps.ca: the session cookie is set for the whole domain when the request is on it
+  DEV?: string; // '1' locally: without a mail key, emails are only logged and the page shows the code
 }
 
 // ---------- D1 rows (one interface per table) ----------
@@ -56,7 +56,7 @@ export interface WishRow {
   id: string;
   person: string;
   title: string;
-  links: string;           // JSON: WishLink[]
+  links: string; // JSON: WishLink[]
   image: string | null;
   image_suggested: number;
   price: string | null;
@@ -94,7 +94,7 @@ export interface CreateExchangeBody {
   budget?: unknown;
   message?: unknown;
   noMutual?: unknown;
-  taxes?: unknown;        // budget: 'included' or 'before' (the old 'incluses' and 'avant' still work)
+  taxes?: unknown; // budget: 'included' or 'before' (the old 'incluses' and 'avant' still work)
   taxRegion?: unknown;
   taxRate?: unknown;
 }
@@ -106,11 +106,11 @@ export interface ExchangeBody {
   opts?: unknown;
 }
 export interface DeleteExchangeBody {
-  confirm?: unknown;       // the exchange's name, typed again by the organizer
+  confirm?: unknown; // the exchange's name, typed again by the organizer
 }
 export interface PersonBody {
   name?: unknown;
-  member?: unknown;        // exchange of a group: the id of the member to add
+  member?: unknown; // exchange of a group: the id of the member to add
   spouse?: unknown;
   excl?: unknown;
   active?: unknown;
@@ -121,22 +121,22 @@ export interface MemberBody {
 }
 export interface ClaimBody {
   invite?: unknown;
-  together?: unknown;      // true: « We take part as a couple » with one's partner, right away
+  together?: unknown; // true: « We take part as a couple » with one's partner, right away
 }
 export interface JoinBody {
   claim?: unknown;
-  together?: unknown;      // with claim: « We take part as a couple »
+  together?: unknown; // with claim: « We take part as a couple »
   name?: unknown;
 }
 export interface WishBody {
   title?: unknown;
-  links?: unknown;         // an array of addresses, or text with one address per line
-  url?: unknown;           // a single link (older versions of the page)
-  image?: unknown;         // an https://… address, or null to remove it
-  confirm?: unknown;       // the owner checked the idea: its links and picture are no longer « suggested »
+  links?: unknown; // an array of addresses, or text with one address per line
+  url?: unknown; // a single link (older versions of the page)
+  image?: unknown; // an https://… address, or null to remove it
+  confirm?: unknown; // the owner checked the idea: its links and picture are no longer « suggested »
   price?: unknown;
   note?: unknown;
-  for?: unknown;           // a shared list: the member the idea is for (null: both)
+  for?: unknown; // a shared list: the member the idea is for (null: both)
 }
 export interface IdsBody {
   ids?: unknown;

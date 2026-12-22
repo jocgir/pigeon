@@ -23,32 +23,74 @@ import { loadSession, signOutEverywhere } from './menu.ts';
 function route(): void {
   const h = new URLSearchParams(location.hash.slice(1));
   const key = (k: string, old?: string): string | null => h.get(k) || (old ? h.get(old) : null);
-  if (h.has('account')) { scrollTo(0, 0); viewAccount(); return; }
-  const group = key('group', 'groupe'), fresh = key('new', 'nouvelle'), manage = key('manage', 'gerer');
-  if (manage) { scrollTo(0, 0); viewManage(manage); return; }
-  if (group) { viewGroup(group); return; }
-  if (fresh) { viewGroup(fresh, true); return; }
-  const admin = key('admin'), invite = key('invite'), join = key('join'), me = key('me'), gid = key('g');
-  if (admin) { viewAdmin(admin); return; }
-  if (invite) { claim(invite); return; }
-  if (join) { viewJoin(join); return; }
-  if (me) { viewMe(me, true); return; }
+  if (h.has('account')) {
+    scrollTo(0, 0);
+    void viewAccount();
+    return;
+  }
+  const group = key('group', 'groupe'),
+    fresh = key('new', 'nouvelle'),
+    manage = key('manage', 'gerer');
+  if (manage) {
+    scrollTo(0, 0);
+    void viewManage(manage);
+    return;
+  }
+  if (group) {
+    void viewGroup(group);
+    return;
+  }
+  if (fresh) {
+    void viewGroup(fresh, true);
+    return;
+  }
+  const admin = key('admin'),
+    invite = key('invite'),
+    join = key('join'),
+    me = key('me'),
+    gid = key('g');
+  if (admin) {
+    void viewAdmin(admin);
+    return;
+  }
+  if (invite) {
+    void claim(invite);
+    return;
+  }
+  if (join) {
+    void viewJoin(join);
+    return;
+  }
+  if (me) {
+    void viewMe(me, true);
+    return;
+  }
   if (gid) {
     const g = store.get().groups[gid];
-    if (g?.me) { viewMe(g.me, false, false, gid); return; }
-    if (g?.admin) { viewAdmin(g.admin); return; }
+    if (g?.me) {
+      void viewMe(g.me, false, false, gid);
+      return;
+    }
+    if (g?.admin) {
+      void viewAdmin(g.admin);
+      return;
+    }
   }
-  viewHome();
+  void viewHome();
 }
 setRouter(route);
 addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
 // Sign out, from the account menu or the account page: every app of descaps.ca.
-app.addEventListener('click', e => { if ((e.target as Element).closest('[data-signout]')) signOutEverywhere(); });
+app.addEventListener('click', e => {
+  if ((e.target as Element).closest('[data-signout]')) void signOutEverywhere();
+});
 // The logo's menu of the other apps of descaps.ca (descaps-common/ui/apps): one binding for every view drawn.
 bindAppSwitchers();
 bindAccountMenus();
-const describe = (): void => { document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description')); };
+const describe = (): void => {
+  document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
+};
 // The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
 // Signed in, the choice is kept on the account too, so it follows the person to their other devices.
 bindLangPickers(async l => {
@@ -65,4 +107,4 @@ const pwa = startPwa({ lang: lang(), name: 'Pigeon', classes: { button: 'btn sm'
 onLang(l => pwa.setLang(l));
 route();
 // Who is signed in: fills the account menu of whatever view is drawn.
-loadSession();
+void loadSession();

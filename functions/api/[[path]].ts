@@ -13,7 +13,18 @@ import { sessionView, saveLang, requestLang, lookedUp } from '../../server/potlu
 import * as accounts from '../../server/accounts.ts';
 import { t } from '../../server/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
-import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange, addPersonMember, splitPerson } from '../../server/organizer.ts';
+import {
+  createExchange,
+  getAdmin,
+  updateExchange,
+  addPerson,
+  updatePerson,
+  removePerson,
+  reinvite,
+  deleteExchange,
+  addPersonMember,
+  splitPerson,
+} from '../../server/organizer.ts';
 import { together, split } from '../../server/joint.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInfo, claimInvite, joinInfo, join } from '../../server/join.ts';
@@ -42,7 +53,7 @@ on('DELETE', '/admin/people/:id', (env, req, b, { id }) => removePerson(env, req
 on('POST', '/admin/people/:id/invite', (env, req, b, { id }) => reinvite(env, req, id));
 on('POST', '/admin/people/:id/undeclare', (env, req, b, { id }) => clearDeclaration(env, req, id));
 on('POST', '/admin/people/:id/members', (env, req, b, { id }) => addPersonMember(env, req, id, b)); // take part together, or link a member
-on('POST', '/admin/people/:id/split', (env, req, b, { id }) => splitPerson(env, req, id));          // take part separately
+on('POST', '/admin/people/:id/split', (env, req, b, { id }) => splitPerson(env, req, id)); // take part separately
 on('POST', '/admin/draw', (env, req) => runDraw(env, req));
 on('DELETE', '/admin/draw', (env, req) => deleteDraw(env, req));
 on('POST', '/admin/edition', (env, req) => newEdition(env, req));
@@ -57,7 +68,7 @@ on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
 on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));
 on('POST', '/me/together', (env, req) => together(env, req)); // « We take part as a couple »
-on('POST', '/me/split', (env, req) => split(env, req));       // « Take part separately »
+on('POST', '/me/split', (env, req) => split(env, req)); // « Take part separately »
 on('POST', '/me/wishes', (env, req, b) => addWish(env, req, b));
 on('PATCH', '/me/wishes/:id', (env, req, b, { id }) => updateWish(env, req, id, b));
 on('DELETE', '/me/wishes/:id', (env, req, b, { id }) => deleteWish(env, req, id));
@@ -70,8 +81,14 @@ on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 // /auth/… is signing up and in, a forgotten password and signing out (descaps-common's signInApi and its shared form);
 // /account/… is « My account » (descaps-common's accountApi). The sign-in paths of before (/account/start, /account/code,
 // /account/signin, /account/signout, /account/reset, /account/reset/finish) still work, for a page loaded before.
-const OLD_SIGN_IN: Record<string, string> = { '/account/start': '/start', '/account/code': '/code', '/account/signin': '/password',
-  '/account/signout': '/signout', '/account/reset': '/reset', '/account/reset/finish': '/reset/finish' };
+const OLD_SIGN_IN: Record<string, string> = {
+  '/account/start': '/start',
+  '/account/code': '/code',
+  '/account/signin': '/password',
+  '/account/signout': '/signout',
+  '/account/reset': '/reset',
+  '/account/reset/finish': '/reset/finish',
+};
 
 // ---------- groups (signed in with a descaps.ca account) ----------
 on('GET', '/session', (env, req) => sessionView(env, req));
@@ -80,7 +97,7 @@ on('GET', ['/groups/:gid', '/groupes/:gid'], (env, req, b, { gid }) => groupView
 on('POST', ['/groups/:gid/exchanges', '/groupes/:gid/piges'], (env, req, b, { gid }) => createGroupExchange(env, req, gid, b));
 // Creating a group (the same as in Potluck, with the shared rules of descaps-common)
 // POST /groups used to create an exchange with links (now POST /exchanges): a body with `organizer` still does.
-on('POST', '/groups', (env, req, b) => 'organizer' in b ? createExchange(env, req, b) : newGroup(env, req, b));
+on('POST', '/groups', (env, req, b) => ('organizer' in b ? createExchange(env, req, b) : newGroup(env, req, b)));
 on('POST', '/groupes', (env, req, b) => newGroup(env, req, b));
 // « Manage the group » (descaps-common's manageApi, the same in every app): see the router below.
 
@@ -94,7 +111,11 @@ async function readBody(request: Request, max = 20000): Promise<Body> {
   const text = request.method === 'DELETE' ? '' : await request.text();
   if (text.length > max) fail(413, 'request.tooBig');
   let body: Body = {};
-  try { body = text ? JSON.parse(text) : {}; } catch { fail(400, 'request.badJson'); }
+  try {
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    fail(400, 'request.badJson');
+  }
   return body && typeof body === 'object' ? body : {};
 }
 export async function onRequest(ctx: EventContext<Env, 'path', unknown>): Promise<Response> {
@@ -128,7 +149,13 @@ async function handle({ request, env, params }: EventContext<Env, 'path', unknow
     // « Manage the group » (descaps-common): /groups/:gid/manage, /name, /members… (and the older /groupes/:gid/gestion).
     const group = /^\/(?:groups\/([^/]+)\/manage|groupes\/([^/]+)\/gestion)(\/.*)?$/.exec(path);
     if (group && ['GET', 'POST', 'PUT'].includes(request.method)) {
-      const res = await manage(env, request, group[1] ?? group[2], group[3] || '', request.method === 'GET' ? undefined : await readBody(request));
+      const res = await manage(
+        env,
+        request,
+        group[1] ?? group[2],
+        group[3] || '',
+        request.method === 'GET' ? undefined : await readBody(request),
+      );
       if (res) return res;
     }
     fail(404, 'request.notFound');

@@ -13,10 +13,15 @@ let loading: Promise<SessionView | null> | null = null;
 
 /** GET /api/session, once per page load. Null when Pigeon does not answer. */
 export function loadSession(): Promise<SessionView | null> {
-  return loading ||= api<SessionView>('GET', '/session').then(s => s, () => null).then(s => {
-    if (s) setWho(s.signedIn ? { email: s.email, image: s.image ?? null } : null);
-    return s;
-  });
+  return (loading ||= api<SessionView>('GET', '/session')
+    .then(
+      s => s,
+      () => null,
+    )
+    .then(s => {
+      if (s) setWho(s.signedIn ? { email: s.email, image: s.image ?? null } : null);
+      return s;
+    }));
 }
 /** Reads the session again (after a change on « My account »: the primary address, the image) and fills the menu. */
 export function refreshSession(): Promise<SessionView | null> {
@@ -29,7 +34,15 @@ function setWho(w: typeof who): void {
 }
 
 /** Signed in: descaps-common's account menu, the same in every app (My account, Sign out). */
-const drawn = (): string => who ? accountMenu({ lang: lang(), image: who.image, email: who.email, account: { href: '#account', current: location.hash.startsWith('#account') } }) : '';
+const drawn = (): string =>
+  who
+    ? accountMenu({
+        lang: lang(),
+        image: who.image,
+        email: who.email,
+        account: { href: '#account', current: location.hash.startsWith('#account') },
+      })
+    : '';
 
 /** The slot that top() draws. */
 export const accountSlot = (): string => `<span data-slot="account">${drawn()}</span>`;
@@ -37,5 +50,6 @@ export const accountSlot = (): string => `<span data-slot="account">${drawn()}</
 /** Sign out (the menu's entry, and the account page's button): the session ends in every app of descaps.ca. */
 export async function signOutEverywhere(): Promise<void> {
   await signOut('/api/auth');
-  history.replaceState(null, '', location.pathname); location.reload();
+  history.replaceState(null, '', location.pathname);
+  location.reload();
 }
