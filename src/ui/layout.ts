@@ -26,7 +26,7 @@ const langMenu = (): string => langPicker(lang(), { label: tx('layout.language')
 /** The logo, which opens the other apps of descaps.ca (descaps-common/ui/apps; Pigeon's home first). */
 const brand = (): string => appSwitcher('pigeon', { lang: lang(), logo: `${LOGO}<span>Pigeon</span>`, home: '#', className: 'brand' });
 /** The red top bar: the logo, links or buttons on the right and, on the home page, the hero below it. */
-export const top = (inner = '', hero = ''): string => `<header class="top"><nav class="nav">${brand()}${inner}${accountSlot()}${langMenu()}</nav>${hero}</header>`;
+export const top = (inner = '', hero = ''): string => `<header class="top"><nav class="nav">${brand()}${inner}${langMenu()}${accountSlot()}</nav>${hero}</header>`;
 export const footer = (): string => `<footer>${h('layout.footer')}</footer>`;
 export function fatal(msg: string): void {
   app.innerHTML = top() + `<main class="wrap narrow"><div class="card center"><div style="max-width:200px;margin:0 auto">${pigeon()}</div><h2>${h('layout.oops')}</h2><p>${esc(msg)}</p><a class="btn mt" href="#">${h('layout.backHome')}</a></div></main>`;

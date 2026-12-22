@@ -165,16 +165,5 @@ details.lst[data-lst="drawn"] summary{font:600 22px Fredoka}
 .as-menu{--as-bg:var(--card);--as-ink:var(--ink);--as-muted:var(--soft);--as-line:var(--line);--as-active:var(--tint);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .as-item{color:var(--ink)}
 .as-item svg{color:light-dark(var(--red),#f28aa6)}
-/* The account menu of the top bar (signed in). The top bar hides its overflow (the scalloped edge), so the menu opens
-   fixed, under the bar. */
-.acct summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.5);border-radius:99px;padding:4px 12px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acct summary::-webkit-details-marker{display:none}
-.acct summary::after{content:" ▾";opacity:.8}
-.acct summary:hover{background:rgba(255,255,255,.14)}
-.acct-img{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin:-3px 6px -2px -6px}
-.acct-pop{position:fixed;z-index:20;top:64px;right:max(18px,calc((100vw - 1100px) / 2 + 18px));width:min(320px,calc(100vw - 36px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px}
-.acct-pop .item{display:block;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;font-weight:700;color:var(--ink);text-decoration:none}
-.acct-pop .item:hover{background:var(--tint)}
-
 /* The « new version » bar (descaps-common/ui/pwa), in the colours of the toast. */
 .pwa-bar{--pwa-bg:#2b1220;--pwa-fg:#fff}
