@@ -34,7 +34,7 @@ function route(): void {
   if (me) { viewMe(me, true); return; }
   if (gid) {
     const g = store.get().groups[gid];
-    if (g?.me) { viewMe(g.me); return; }
+    if (g?.me) { viewMe(g.me, false, false, gid); return; }
     if (g?.admin) { viewAdmin(g.admin); return; }
   }
   viewHome();

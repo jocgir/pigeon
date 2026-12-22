@@ -41,7 +41,16 @@ export interface PersonRow {
   seen: string | null;
   changed: string | null;
   pos: number;
-  member_id: string | null;
+}
+/** A member of the Potluck group in a participant (people_members). */
+export interface MemberRef {
+  id: string;
+  name: string;
+}
+/** A participant, one slot of the draw, with their members of the Potluck group, in the order they joined: none (an
+ *  exchange with links, or someone not linked yet), one, or several (a couple taking part together). */
+export interface Slot extends PersonRow {
+  members: MemberRef[];
 }
 export interface WishRow {
   id: string;
@@ -55,6 +64,7 @@ export interface WishRow {
   pos: number;
   reserved_by: string | null;
   created: string;
+  for_member: string | null; // a shared list: the member the idea is for (null: both)
 }
 export interface MessageRow {
   id: string;
@@ -69,7 +79,7 @@ export interface MessageRow {
 
 /** A participant with their group, from their personal token. */
 export interface MeCtx {
-  p: PersonRow;
+  p: Slot;
   g: GroupRow;
 }
 
@@ -105,11 +115,17 @@ export interface PersonBody {
   excl?: unknown;
   active?: unknown;
 }
+/** Joining a participant with a member of the group: their partner, in the exchange or not. */
+export interface MemberBody {
+  member?: unknown;
+}
 export interface ClaimBody {
   invite?: unknown;
+  together?: unknown;      // true: « We take part as a couple » with one's partner, right away
 }
 export interface JoinBody {
   claim?: unknown;
+  together?: unknown;      // with claim: « We take part as a couple »
   name?: unknown;
 }
 export interface WishBody {
@@ -120,6 +136,7 @@ export interface WishBody {
   confirm?: unknown;       // the owner checked the idea: its links and picture are no longer « suggested »
   price?: unknown;
   note?: unknown;
+  for?: unknown;           // a shared list: the member the idea is for (null: both)
 }
 export interface IdsBody {
   ids?: unknown;

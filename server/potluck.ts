@@ -1,13 +1,13 @@
 // One account for every app of descaps.ca: the shared accounts of descaps-common, in Potluck's database (binding PL).
 // Pigeon signs people up and in itself (server/accounts.ts); this module reads who is signed in (the pl_session cookie,
-// for the whole domain) and their groups. A participant linked to a member of a group (people.member_id) finds their
+// for the whole domain) and their groups. A participant linked to members of a group (people_members) finds their
 // exchanges without an invitation link; the managers of the group (members.is_admin) manage its exchanges
 // (groups.pl_group). Membership goes by the account's confirmed addresses (descaps-common's MINE).
 import type { SessionView, SessionExchange } from '../shared/api.ts';
 import { json, now, rid, placeholders } from './util.ts';
 import { pickLang, setAccountLang, isLang, sessionAccount, accountMembers, needsEmail, memberImageIds, appImageIds, imageUrl, type Lang, type SessionAccount, type MemberOfAccount } from 'descaps-common';
 import { myGroups } from './groups.ts';
-import type { Env, Body, GroupRow, PersonRow } from './types.ts';
+import type { Env, Body, GroupRow, PersonRow, Slot } from './types.ts';
 
 /** The signed-in account: its id, primary address (null for an old link-only account), language, and session. */
 export type PlAccount = SessionAccount;
@@ -65,16 +65,18 @@ export async function plTies(env: Env, memberIds: (string | null)[]): Promise<{ 
   for (const r of f.results as { member_id: string; family_id: string }[]) (families[r.member_id] ||= []).push(r.family_id);
   return { partner: Object.fromEntries((p.results as { member_id: string; partner_id: string }[]).map(r => [r.member_id, r.partner_id])), families };
 }
-/** For the draw: in an exchange of a group, the partner and the families come from Potluck (not the spouse/excl columns). */
-export async function withTies<T extends { id: string; member_id: string | null; spouse: string | null; excl: string | null }>(env: Env, g: { pl_group: string | null; opts: string | null }, people: T[]): Promise<(T & { families?: string[] })[]> {
+/** For the draw: in an exchange of a group, the partner and the families come from Potluck (not the spouse/excl columns).
+ *  A participant's partner is the participant their members' partner is in (not themselves: a couple taking part
+ *  together is one participant); their families are those of all their members. */
+export async function withTies<T extends Slot>(env: Env, g: { pl_group: string | null; opts: string | null }, people: T[]): Promise<(T & { families?: string[] })[]> {
   if (!g.pl_group) return people;
-  const ties = await plTies(env, people.map(p => p.member_id));
-  const byMember = new Map(people.filter(p => p.member_id).map(p => [p.member_id as string, p.id]));
+  const ties = await plTies(env, people.flatMap(p => p.members.map(m => m.id)));
+  const slotOf = new Map(people.flatMap(p => p.members.map(m => [m.id, p.id] as const)));
   const counted = new Set<string>((() => { try { return JSON.parse(g.opts || '{}').families || []; } catch { return []; } })());
   return people.map(p => {
-    const partner = p.member_id ? ties.partner[p.member_id] : undefined;
-    return { ...p, spouse: (partner && byMember.get(partner)) || null, excl: null,
-      families: (p.member_id ? ties.families[p.member_id] || [] : []).filter(f => counted.has(f)) };
+    const partners = p.members.map(m => ties.partner[m.id]).filter((x): x is string => !!x);
+    return { ...p, spouse: partners.map(x => slotOf.get(x)).find(x => x && x !== p.id) || null, excl: null,
+      families: [...new Set(p.members.flatMap(m => ties.families[m.id] || []))].filter(f => counted.has(f)) };
   });
 }
 /** The last visit, shared by every app: Potluck keeps it on the member (members.last_seen), to the minute. */
@@ -110,7 +112,8 @@ export async function sessionView(env: Env, req: Request): Promise<Response> {
   await touchMembers(env, members.map(m => m.id));
   const ids = members.map(m => m.id), managed = [...new Set(members.filter(m => m.is_admin).map(m => m.group_id))];
   const ex = new Map<string, SessionExchange>();
-  const mine = ids.length ? (await env.DB.prepare(`SELECT p.*, g.name gname, g.date gdate, g.admin gadmin FROM people p JOIN groups g ON g.id=p.group_id WHERE p.member_id IN (${placeholders(ids.length)})`)
+  const mine = ids.length ? (await env.DB.prepare(`SELECT DISTINCT p.*, g.name gname, g.date gdate, g.admin gadmin FROM people p JOIN people_members pm ON pm.person_id=p.id
+      JOIN groups g ON g.id=p.group_id WHERE pm.member_id IN (${placeholders(ids.length)})`)
     .bind(...ids).all<PersonRow & { gname: string; gdate: string | null; gadmin: string }>()).results : [];
   for (const p of mine) {
     let token = p.token;

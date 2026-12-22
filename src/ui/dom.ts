@@ -42,6 +42,15 @@ export const av = (name: string, id?: string, image?: string | null): string => 
   let h = 0; for (const c of String(id || name)) h = (h * 31 + c.charCodeAt(0)) | 0;
   return `<span class="av" style="background:${COLORS[Math.abs(h) % COLORS.length]}" aria-hidden="true">${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
 };
+/** Someone shown with their avatar: a couple taking part together (two members or more) shows both images side by
+ *  side and the 👫 mark. */
+export interface Face { id: string; name: string; image?: string | null; members?: { id: string; name: string; image: string | null }[] }
+export const together = (p: Face): boolean => (p.members?.length || 0) > 1;
+export const faces = (p: Face): string => together(p)
+  ? `<span class="avs">${(p.members || []).map(m => av(m.name, m.id, m.image)).join('')}</span>`
+  : av(p.name, p.id, p.image);
+/** The small « take part together » mark, after a couple's names. */
+export const jointMark = (p: Face): string => together(p) ? ` <span class="joint" title="${esc(tx('joint.mark'))}" role="img" aria-label="${esc(tx('joint.mark'))}">👫</span>` : '';
 /** « mercredi 24 décembre » / « Wednesday, December 24 ». */
 export const fmtDate = (d: string | null): string => (d ? formatDate(lang(), d, { weekday: 'long', day: 'numeric', month: 'long' }) : '');
 /** « 24 décembre » / « December 24 ». */

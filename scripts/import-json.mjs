@@ -11,6 +11,9 @@
 // owner (links and images found by someone else) is marked « suggested » until the owner confirms it.
 // The language (descaps-common's DEFAULT_LANG, English, by default) is the one of the organizer's message written from the exchange's date and time.
 // The organizer's link and the invitation links are written to stderr: keep them out of git.
+// A couple registered as one entry (« Fanny & Guy ») becomes one participant with no member. Once the exchange is
+// linked to a Potluck group, the organizer links that participant to both members (its ⋯ in the list: « Link to a
+// member of the group », then « Take part together with … »; POST /api/admin/people/:id/members), even after it declared.
 import { readFileSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';

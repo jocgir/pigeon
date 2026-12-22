@@ -9,10 +9,10 @@
 // The notes for the organizer (after someone joins or leaves) are message keys: the caller shows them in
 // the request's language.
 import type { Opts } from '../shared/api.ts';
-import { solveDraw, allowedPair, shuffle, type DrawMap } from '../shared/draw.ts';
+import { solveDraw, allowedPair, shuffle, type PairSet } from '../shared/draw.ts';
 import { now, fail, json, parseOpts } from './util.ts';
-import { groupByAdmin, meByToken, peopleOf, personOf, drawMap, avoidSet } from './access.ts';
-import { adminView } from './organizer.ts';
+import { groupByAdmin, meByToken, peopleOf, personOf, drawMap, avoidSet, lastPairs, namesOf } from './access.ts';
+import { refreshed } from './organizer.ts';
 import { withTies } from './potluck.ts';
 import type { Env, GroupRow, ReceiverBody } from './types.ts';
 import type { MessageKey, Params } from './i18n.ts';
@@ -30,7 +30,7 @@ export async function runDraw(env: Env, req: Request): Promise<Response> {
   const people = await withTies(env, g, (await peopleOf(env, g.id)).filter(p => p.active));
   if (people.length < 3) fail(400, 'draw.needThree');
   const opts = parseOpts(g);
-  const last = await drawMap(env, g, g.edition - 1);
+  const last = await lastPairs(env, g, people);
   const avoid = await avoidSet(env, g.id);
   const map = solveDraw(people, opts, last, avoid);
   if (!map) {
@@ -46,7 +46,7 @@ export async function runDraw(env: Env, req: Request): Promise<Response> {
     env.DB.prepare('UPDATE people SET changed=NULL WHERE group_id=?').bind(g.id),
     env.DB.prepare('UPDATE groups SET drawn=1 WHERE id=?').bind(g.id)
   ]);
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 /** Cancels the draw (or, for a declared draw, clears every declaration). */
 export async function deleteDraw(env: Env, req: Request): Promise<Response> {
@@ -56,7 +56,7 @@ export async function deleteDraw(env: Env, req: Request): Promise<Response> {
     env.DB.prepare('DELETE FROM messages WHERE group_id=? AND edition=?').bind(g.id, g.edition),
     env.DB.prepare('UPDATE groups SET drawn=0 WHERE id=?').bind(g.id)
   ]);
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 /** The next edition: a new draw to make, by Pigeon (a declared draw is for one edition). */
 export async function newEdition(env: Env, req: Request): Promise<Response> {
@@ -64,11 +64,14 @@ export async function newEdition(env: Env, req: Request): Promise<Response> {
   if (!g.drawn) fail(400, 'draw.notYet');
   const opts = { ...parseOpts(g), manualDraw: false };
   await env.DB.batch([
+    // Who each participant was in the edition that ends: « not the same person as last year » follows the members.
+    env.DB.prepare('INSERT OR IGNORE INTO edition_members (group_id, edition, person_id, member_id) SELECT ?, ?, pm.person_id, pm.member_id FROM people_members pm JOIN people p ON p.id=pm.person_id WHERE p.group_id=?')
+      .bind(g.id, g.edition, g.id),
     env.DB.prepare('UPDATE groups SET edition=edition+1, drawn=0, opts=? WHERE id=?').bind(JSON.stringify(opts), g.id),
     env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE person IN (SELECT id FROM people WHERE group_id=?)').bind(g.id),
     env.DB.prepare('UPDATE people SET changed=NULL WHERE group_id=?').bind(g.id)
   ]);
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 
 // ---------- draw made elsewhere ----------
@@ -98,10 +101,10 @@ export async function declareDraw(env: Env, req: Request, b: ReceiverBody): Prom
   const rid = String(b.receiver || '');
   if (rid === p.id) fail(400, 'draw.notYourself');
   const r = await personOf(env, g, rid);
-  if (!r.active) fail(400, 'draw.receiverNotPlaying', { name: r.name });
+  if (!r.active) fail(400, 'draw.receiverNotPlaying', { name: namesOf(r) });
   const taken = await env.DB.prepare('SELECT 1 FROM draws WHERE group_id=? AND edition=? AND receiver=?').bind(g.id, g.edition, r.id).first();
   // Rare, and only by mistake: someone else already declared the same person.
-  if (taken) fail(409, 'draw.receiverTaken', { name: r.name });
+  if (taken) fail(409, 'draw.receiverTaken', { name: namesOf(r) });
   await env.DB.batch([
     env.DB.prepare('INSERT INTO draws VALUES (?,?,?,?)').bind(g.id, g.edition, p.id, r.id),
     completeStmt(env, g)
@@ -118,7 +121,7 @@ export async function clearDeclaration(env: Env, req: Request, id: string): Prom
     env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=? AND giver=?').bind(g.id, g.edition, p.id),
     completeStmt(env, g)
   ]);
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 /**
  * Someone leaves a declared draw (complete or not): A→P→B becomes A→B, as people do when someone drops out
@@ -129,7 +132,7 @@ export async function clearDeclaration(env: Env, req: Request, id: string): Prom
 export async function leaveDeclared(env: Env, g: GroupRow, pid: string): Promise<Note | null> {
   const map = await drawMap(env, g);
   const a = Object.keys(map).find(k => map[k] === pid), b = map[pid];
-  const name = (await personOf(env, g, pid)).name;
+  const name = namesOf(await personOf(env, g, pid));
   const stmts = [
     env.DB.prepare('DELETE FROM messages WHERE group_id=? AND edition=? AND (giver=? OR receiver=?)').bind(g.id, g.edition, pid, pid),
     env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=? AND giver=?').bind(g.id, g.edition, pid)
@@ -157,7 +160,7 @@ export async function insertIntoDraw(env: Env, g: GroupRow, nid: string): Promis
   const byId = Object.fromEntries(people.map(p => [p.id, p]));
   const map = await drawMap(env, g);
   const manual = isManual(g);
-  const last: DrawMap | null = manual ? null : await drawMap(env, g, g.edition - 1);
+  const last: PairSet | null = manual ? null : await lastPairs(env, g, people);
   const opts = rules(g);
   const avoid = manual ? null : await avoidSet(env, g.id);
   const edges = shuffle(Object.entries(map).filter(([a]) => byId[a]));
@@ -170,11 +173,11 @@ export async function insertIntoDraw(env: Env, g: GroupRow, nid: string): Promis
         env.DB.prepare('UPDATE people SET changed=? WHERE id=?').bind(now(), a),
         env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=? AND person=?').bind(a, b)
       ]);
-      return { key: 'note.added', params: { name: byId[nid].name } };
+      return { key: 'note.added', params: { name: namesOf(byId[nid]) } };
     }
   }
   await cancelDraw(env, g);
-  return { key: 'note.addCancelled', params: { name: byId[nid].name } };
+  return { key: 'note.addCancelled', params: { name: namesOf(byId[nid]) } };
 }
 /** Removes someone: A→P→B becomes A→B. Returns the note for the organizer. */
 export async function removeFromDraw(env: Env, g: GroupRow, pid: string): Promise<Note> {
@@ -182,7 +185,7 @@ export async function removeFromDraw(env: Env, g: GroupRow, pid: string): Promis
   const byId = Object.fromEntries(people.map(p => [p.id, p]));
   const map = await drawMap(env, g);
   const a = Object.keys(map).find(k => map[k] === pid), b = map[pid];
-  const last = await drawMap(env, g, g.edition - 1);
+  const last = await lastPairs(env, g, people);
   const avoid = await avoidSet(env, g.id);
   if (a && b) {
     const m = { ...map, [a]: b }; delete m[pid];
@@ -194,7 +197,7 @@ export async function removeFromDraw(env: Env, g: GroupRow, pid: string): Promis
         env.DB.prepare('DELETE FROM messages WHERE group_id=? AND edition=? AND (giver=? OR receiver=?)').bind(g.id, g.edition, pid, pid),
         env.DB.prepare('UPDATE people SET changed=? WHERE id=?').bind(now(), a)
       ]);
-      return { key: 'note.removed', params: { name: byId[pid]?.name || '?' } };
+      return { key: 'note.removed', params: { name: byId[pid] ? namesOf(byId[pid]) : '?' } };
     }
   }
   await cancelDraw(env, g);

@@ -2,7 +2,7 @@
 import { REGIONS, budgetLines, cleanRule, type BudgetRule } from '../../shared/budget.ts';
 import { formatMoney, formatNumber } from 'descaps-common/i18n';
 import type { AdminView, AdminPerson } from '../../shared/api.ts';
-import { $, $$, val, esc, app, store, toast, base, av, copy, share, lastSeen } from './dom.ts';
+import { $, $$, val, esc, app, store, toast, base, copy, share, lastSeen, faces, jointMark, together } from './dom.ts';
 import { api, type Auth } from './api.ts';
 import { top, footer, fatal } from './layout.ts';
 import { h, tx, lang } from './lang.ts';
@@ -52,7 +52,7 @@ function renderAdmin(note?: string | null): void {
     <div class="row"><h2 style="margin-right:auto">${h('admin.people', { n: act.length })}</h2><span class="tag ${joined === act.length ? 'ok' : 'wait'}">${h(grp ? 'admin.joinedLogin' : 'admin.joinedLink', { n: joined, total: act.length })}</span></div>
     <p class="hint">${h(grp ? 'admin.peopleHint.group' : 'admin.peopleHint.links')}</p>
     <ul class="ppl mt">${P.map(p => `<li data-id="${esc(p.id)}">
-      <div class="pn">${av(p.name, p.id, p.image)}<span class="nm">${esc(p.name)}${p.is_admin ? ` <span class="tag">${h('admin.you')}</span>` : ''}${!p.active ? ` <span class="tag">${h('admin.notPlaying')}</span>` : ''}${grp ? ties(p) : ''}</span>
+      <div class="pn">${faces(p)}<span class="nm">${esc(p.name)}${jointMark(p)}${p.is_admin ? ` <span class="tag">${h('admin.you')}</span>` : ''}${!p.active ? ` <span class="tag">${h('admin.notPlaying')}</span>` : ''}${grp ? ties(p) : ''}</span>
        ${p.is_admin || !p.active ? '' : p.joined || p.seen ? `<span class="tag ok" ${p.seen ? `title="${h('admin.lastLogin', { when: lastSeen(p.seen) })}"` : ''}>${p.seen ? h('common.seen', { when: lastSeen(p.seen) }) : h(grp ? 'admin.loggedIn' : 'admin.joined')}${p.wishes ? ' · ' + h('admin.ideas', { n: p.wishes }) : ''}</span>` : `<span class="tag wait">${h(grp ? 'common.neverLoggedIn' : 'admin.linkNotOpened')}</span>`}
        ${manual && p.active ? (p.declared ? `<span class="tag ok">${h('admin.declared')}</span>` : `<span class="tag wait">${h('admin.notDeclared')}</span>`) : ''}
        ${!grp && !p.is_admin && p.invite ? `<button class="btn sm" data-act="share">${h('admin.sendLink')}</button>` : ''}
@@ -61,8 +61,11 @@ function renderAdmin(note?: string | null): void {
       <div class="more" hidden>
        ${grp ? '' : `<div><label for="sp-${esc(p.id)}">${h('admin.spouse')}</label><select id="sp-${esc(p.id)}" data-act="spouse" ${lock}><option value="">${h('admin.spouseNone')}</option>${P.filter(q => q.id !== p.id).map(q => `<option value="${esc(q.id)}" ${p.spouse === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
        <div><label for="ex-${esc(p.id)}">${h('admin.exclGroup')}</label><input type="text" id="ex-${esc(p.id)}" data-act="excl" value="${esc(p.excl || '')}" placeholder="${h('admin.exclPlaceholder')}" maxlength="40" ${lock}></div>`}
+       ${grp && !p.members.length && A.candidates?.length ? `<div><label for="ln-${esc(p.id)}">${h('admin.linkMember')}</label><select id="ln-${esc(p.id)}" data-act="link"><option value="">${h('budget.opt.choose')}</option>${A.candidates.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></div>` : ''}
        <div class="row">
         <label class="chk" style="border:0;padding:0;align-items:center"><input type="checkbox" data-act="active" ${p.active ? 'checked' : ''}><span>${h('admin.plays')}</span></label>
+        ${p.together ? `<button class="btn sm ghost" data-act="together" title="${h('admin.togetherTitle')}">👫 ${h('admin.together', { name: p.together.name })}</button>` : ''}
+        ${together(p) && !g.drawn ? `<button class="btn sm ghost" data-act="split">${h('admin.split')}</button>` : ''}
         ${!grp && !p.is_admin && p.invite ? `<button class="btn sm ghost" data-act="copy">${h('admin.copyLink')}</button>` : ''}
         ${manual && p.declared ? `<button class="btn sm ghost" data-act="undeclare" title="${h('admin.undeclareTitle')}">${h('admin.undeclare')}</button>` : ''}
         ${!p.is_admin ? `${grp ? '' : `<button class="btn sm ghost" data-act="reinvite" title="${h('admin.reinviteTitle')}">${h('admin.reinvite')}</button>`}<button class="btn sm ghost" data-act="del">${h('admin.remove')}</button>` : ''}
@@ -87,7 +90,7 @@ function renderAdmin(note?: string | null): void {
     <label class="chk"><input type="checkbox" data-opt="manualDraw" ${manual ? 'checked' : ''} ${lock}><span>${h('common.opt.manual')}<small>${h('admin.opt.manualHint')}</small></span></label>
     ${manual ? '' : `<label class="chk"><input type="checkbox" data-opt="noSpouse" ${g.opts.noSpouse !== false ? 'checked' : ''} ${lock}><span>${h('admin.opt.noSpouse')}<small>${h(grp ? 'admin.opt.noSpouseHint.group' : 'admin.opt.noSpouseHint.links')}</small></span></label>
     ${grp && A.families?.length ? `<fieldset class="fams"><legend>${h('common.familiesLegend')}</legend>
-      ${A.families.map(f => `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}" ${(g.opts.families || []).includes(f.id) ? 'checked' : ''} ${lock}><span>${esc(f.name)}<small>${esc(P.filter(p => p.active && p.families?.includes(f.id)).map(p => p.name.split(' ')[0]).join(', ')) || h('admin.noParticipant')}</small></span></label>`).join('')}
+      ${A.families.map(f => `<label class="chk"><input type="checkbox" data-fam="${esc(f.id)}" ${(g.opts.families || []).includes(f.id) ? 'checked' : ''} ${lock}><span>${esc(f.name)}<small>${esc(P.filter(p => p.active && p.families?.includes(f.id)).map(p => together(p) ? p.name : p.name.split(' ')[0]).join(', ')) || h('admin.noParticipant')}</small></span></label>`).join('')}
       <p class="hint">${h('admin.familiesHint')}</p></fieldset>` : ''}
     <label class="chk"><input type="checkbox" data-opt="noMutual" ${g.opts.noMutual ? 'checked' : ''} ${lock}><span>${h('common.opt.noMutual')}<small>${h('admin.opt.noMutualHint')}</small></span></label>
     <label class="chk"><input type="checkbox" data-opt="noRepeat" ${g.opts.noRepeat !== false ? 'checked' : ''} ${lock}><span>${h('admin.opt.noRepeat')}<small>${h('admin.opt.noRepeatHint')}</small></span></label>
@@ -151,11 +154,15 @@ function renderAdmin(note?: string | null): void {
     if (b.dataset.act === 'copy') copy(link);
     if (b.dataset.act === 'reinvite') run(() => api('POST', `/admin/people/${p.id}/invite`, null, T)).then(() => toast(tx('admin.toast.reinvited', { name: p.name })));
     if (b.dataset.act === 'del' && sure(b, tx('common.confirm'))) run(() => api('DELETE', `/admin/people/${p.id}`, null, T));
+    if (b.dataset.act === 'together' && p.together) run(() => api('POST', `/admin/people/${p.id}/members`, { member: p.together?.member }, T));
+    if (b.dataset.act === 'split' && sure(b, tx('common.confirm'))) run(() => api('POST', `/admin/people/${p.id}/split`, null, T));
     if (b.dataset.act === 'undeclare' && sure(b, tx('admin.confirmUndeclare'))) run(() => api('POST', `/admin/people/${p.id}/undeclare`, null, T)).then(() => toast(tx('admin.toast.undeclared', { name: p.name })));
   });
   ppl.addEventListener('change', e => {
     const el = e.target as HTMLInputElement, li = el.closest('li'); if (!li) return; const id = li.dataset.id as string;
     const k = el.dataset.act; if (!k) return;
+    // Linking someone imported as one entry (a couple) to the members they are, one at a time.
+    if (k === 'link') { if (el.value) run(() => api('POST', `/admin/people/${id}/members`, { member: el.value }, T)).then(() => { const l = $(`li[data-id="${CSS.escape(id)}"]`, app); if (l) $('.more', l).hidden = false; }); return; }
     const body = k === 'spouse' ? { spouse: el.value || null } : k === 'excl' ? { excl: el.value } : k === 'active' ? { active: el.checked } : null;
     // After a change, the person's settings stay open.
     if (body) run(() => api('PATCH', `/admin/people/${id}`, body, T)).then(() => { const l = $(`li[data-id="${CSS.escape(id)}"]`, app); if (l && k !== 'active') $('.more', l).hidden = false; });

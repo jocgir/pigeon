@@ -20,12 +20,12 @@ export async function manage(env: Env, req: Request, gid: string, path: string, 
     app: 'pigeon', groupId: gid, path, body, imageBase: IMAGE_BASE,
     account: await needAccount(env, req),
     // A member who took part in an exchange keeps their past: removed, they stay inactive.
-    keep: async (_ctx, id) => !!(await env.DB.prepare('SELECT 1 FROM people WHERE member_id=? LIMIT 1').bind(id).first()),
-    // Exchanges keep each participant's name: it follows.
+    keep: async (_ctx, id) => !!(await env.DB.prepare('SELECT 1 FROM people_members WHERE member_id=? LIMIT 1').bind(id).first()),
+    // Exchanges keep each member's name: it follows.
     changed: async (_ctx, id, change) => {
       if (change.name === undefined) return;
       const name = (await db.prepare('SELECT name FROM members WHERE id=?').bind(id).first<{ name: string }>())?.name;
-      if (name) await env.DB.prepare('UPDATE people SET name=? WHERE member_id=?').bind(name, id).run();
+      if (name) await env.DB.prepare('UPDATE people_members SET name=? WHERE member_id=?').bind(name, id).run();
     }
   });
 }

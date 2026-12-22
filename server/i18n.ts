@@ -1,7 +1,7 @@
 // The server's sentences: refusals and notes, from the JSON catalogs in locales/server/ (ICU MessageFormat), through
 // descaps-common's i18n runtime. Code carries a key and params; French (SOURCE_LANG) defines the keys;
 // a gap is filled in English, then French.
-import { createI18n } from 'descaps-common/i18n';
+import { createI18n, formatList, type LangChoice, type Params as TextParams } from 'descaps-common/i18n';
 import fr from '../locales/server/fr.json' with { type: 'json' };
 import en from '../locales/server/en.json' with { type: 'json' };
 import es from '../locales/server/es.json' with { type: 'json' };
@@ -16,7 +16,11 @@ import hi from '../locales/server/hi.json' with { type: 'json' };
 import ht from '../locales/server/ht.json' with { type: 'json' };
 
 export type MessageKey = keyof typeof fr;
-export type { Params } from 'descaps-common/i18n';
+/** A message's params. A list of names (a couple taking part together) reads « Fanny et Guy » in the language. */
+export type Params = Record<string, TextParams[string] | string[]>;
 export const CATALOGS = { fr, en, es, pt, de, it, zh, ja, ru, ko, hi, ht };
+const i18n = createI18n<MessageKey>(CATALOGS);
 /** The text of a key in a language: t(lang, key, params). */
-export const { t } = createI18n<MessageKey>(CATALOGS);
+export function t(lang: LangChoice, key: MessageKey, params: Params = {}): string {
+  return i18n.t(lang, key, Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? formatList(lang, v) : v])));
+}
