@@ -367,6 +367,5 @@
   "account.title": "Minha conta",
   "account.needsEmail": "Adicione um endereço de e-mail à sua conta: seus grupos encontram você por ele, e ele serve para entrar e criar grupos.",
   "account.needsEmailLink": "Adicionar um endereço",
-  "account.signOut": "Sair",
-  "account.menu": "Menu da conta"
+  "account.signOut": "Sair"
 }

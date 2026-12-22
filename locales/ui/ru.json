@@ -367,6 +367,5 @@
   "account.title": "Мой аккаунт",
   "account.needsEmail": "Добавь адрес почты в свой аккаунт: по нему тебя находят твои группы, и с ним ты сможешь входить и создавать группы.",
   "account.needsEmailLink": "Добавить адрес",
-  "account.signOut": "Выйти",
-  "account.menu": "Меню аккаунта"
+  "account.signOut": "Выйти"
 }

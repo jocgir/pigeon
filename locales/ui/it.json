@@ -367,6 +367,5 @@
   "account.title": "Il mio account",
   "account.needsEmail": "Aggiungi un indirizzo email al tuo account: i tuoi gruppi ti trovano grazie a quello, e ti serve per accedere e creare gruppi.",
   "account.needsEmailLink": "Aggiungi un indirizzo",
-  "account.signOut": "Esci",
-  "account.menu": "Menu dell'account"
+  "account.signOut": "Esci"
 }

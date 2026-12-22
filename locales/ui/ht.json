@@ -367,6 +367,5 @@
   "account.title": "Kont mwen",
   "account.needsEmail": "Ajoute yon adrès imèl nan kont ou: gwoup ou yo jwenn ou grasa li, epi li pèmèt ou konekte ak kreye gwoup.",
   "account.needsEmailLink": "Ajoute yon adrès",
-  "account.signOut": "Dekonekte",
-  "account.menu": "Meni kont"
+  "account.signOut": "Dekonekte"
 }

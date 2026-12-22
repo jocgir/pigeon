@@ -367,6 +367,5 @@
   "account.title": "Mein Konto",
   "account.needsEmail": "Füge deinem Konto eine E-Mail-Adresse hinzu: Deine Gruppen finden dich darüber, und du kannst dich damit anmelden und Gruppen erstellen.",
   "account.needsEmailLink": "Adresse hinzufügen",
-  "account.signOut": "Abmelden",
-  "account.menu": "Kontomenü"
+  "account.signOut": "Abmelden"
 }

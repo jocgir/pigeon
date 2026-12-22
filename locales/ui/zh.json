@@ -367,6 +367,5 @@
   "account.title": "我的账号",
   "account.needsEmail": "给你的账号添加一个电子邮件地址：你的群组通过它找到你，你也可以用它登录和创建群组。",
   "account.needsEmailLink": "添加地址",
-  "account.signOut": "退出登录",
-  "account.menu": "账号菜单"
+  "account.signOut": "退出登录"
 }

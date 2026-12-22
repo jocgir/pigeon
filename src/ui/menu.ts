@@ -1,11 +1,11 @@
 // The account menu of the top bar (signed in: My account, Sign out). Sign-in is shared by every app of descaps.ca:
 // signing out here signs out of all of them. The session is fetched once per page (loadSession); views drawn before it
 // answers get their menu filled in place when it does. (The other apps of descaps.ca open from the logo: layout.ts.)
+import { accountMenu } from 'descaps-common/ui/account-menu';
 import { signOut } from 'descaps-common/ui/signin';
 import type { SessionView } from '../../shared/api.ts';
-import { esc } from './dom.ts';
 import { api } from './api.ts';
-import { h } from './lang.ts';
+import { lang } from './lang.ts';
 
 /** undefined: not known yet; null: nobody signed in; else the signed-in account. */
 let who: { email: string | null; image: string | null } | null | undefined;
@@ -25,15 +25,14 @@ export function refreshSession(): Promise<SessionView | null> {
 }
 function setWho(w: typeof who): void {
   who = w;
-  for (const el of document.querySelectorAll('[data-slot=account]')) el.innerHTML = accountMenu();
+  for (const el of document.querySelectorAll('[data-slot=account]')) el.innerHTML = drawn();
 }
 
-/** Signed in: the account's image in Pigeon (if any) and address (or « My account »), opening My account and Sign out. */
-const accountMenu = (): string => who ? `<details class="acct"><summary aria-label="${h('account.menu')}">${who.image ? `<img class="acct-img" src="${esc(who.image)}" alt="">` : ''}${esc(who.email || '') || h('account.title')}</summary>
-  <div class="acct-pop"><a class="item" href="#account">${h('account.title')}</a><button class="item" type="button" data-signout>${h('account.signOut')}</button></div></details>` : '';
+/** Signed in: descaps-common's account menu, the same in every app (My account, Sign out). */
+const drawn = (): string => who ? accountMenu({ lang: lang(), image: who.image, email: who.email, account: { href: '#account', current: location.hash.startsWith('#account') } }) : '';
 
 /** The slot that top() draws. */
-export const accountSlot = (): string => `<span data-slot="account">${accountMenu()}</span>`;
+export const accountSlot = (): string => `<span data-slot="account">${drawn()}</span>`;
 
 /** Sign out (the menu's entry, and the account page's button): the session ends in every app of descaps.ca. */
 export async function signOutEverywhere(): Promise<void> {
