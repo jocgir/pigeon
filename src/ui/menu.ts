@@ -1,6 +1,7 @@
 // The account menu of the top bar (signed in: My account, Sign out). Sign-in is shared by every app of descaps.ca:
 // signing out here signs out of all of them. The session is fetched once per page (loadSession); views drawn before it
 // answers get their menu filled in place when it does. (The other apps of descaps.ca open from the logo: layout.ts.)
+import { signOut } from 'descaps-common/ui/signin';
 import type { SessionView } from '../../shared/api.ts';
 import { esc } from './dom.ts';
 import { api } from './api.ts';
@@ -36,6 +37,6 @@ export const accountSlot = (): string => `<span data-slot="account">${accountMen
 
 /** Sign out (the menu's entry, and the account page's button): the session ends in every app of descaps.ca. */
 export async function signOutEverywhere(): Promise<void> {
-  await api('POST', '/auth/signout').catch(() => {});
+  await signOut('/api/auth');
   history.replaceState(null, '', location.pathname); location.reload();
 }
