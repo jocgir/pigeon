@@ -69,7 +69,10 @@ Puis ouvrez http://localhost:8788.
 ```bash
 npm test
 npm run typecheck
+npm run lint
 ```
+
+`npm run lint` vérifie le style du code et les erreurs courantes avec [Biome](https://biomejs.dev) (`biome.json`) ; `npm run format` corrige ce qui peut l'être.
 
 - `test/draw.test.ts` vérifie les règles de la pige : conjoints, groupes d'exclusion, réciprocité, l'an dernier (aussi pour un couple réuni ou séparé depuis), exclusions personnelles.
 - `test/joint.test.mjs` vérifie les couples qui participent ensemble, sur le vrai schéma de Potluck : le choisir en arrivant (une invitation et le lien d'inscription, refusé sans conjoint ou trop tard, l'invitation restant alors inutilisée, l'invitation du conjoint ouvrant l'espace du couple), se réunir depuis son espace (espace et liste partagés, l'union de leurs exclusions, les prénoms dans chaque langue, l'ancien lien de celui qui se joint ne fonctionne plus), participer séparément (qui le demande retrouve son propre participant, avec les idées pour lui), l'organisateur qui réunit et sépare (des conjoints seulement), trop tard une fois la pige faite ou indiquée, la personne qui les pige voit les deux prénoms, la pige de l'an dernier suivie par les membres, une pige faite ailleurs, et un couple importé comme une seule entrée relié aux deux membres.
@@ -152,7 +155,7 @@ L'API et les adresses des pages sont en anglais (`/api/exchanges`, `/api/groups/
 
 ## Contribuer
 
-Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test` et `npm run typecheck` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte a une clé dans chaque catalogue de son côté (`locales/server/` ou `locales/ui/`), le français d'abord ; `npm test` dit ce qui manque.
+Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test`, `npm run typecheck` et `npm run lint` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte a une clé dans chaque catalogue de son côté (`locales/server/` ou `locales/ui/`), le français d'abord ; `npm test` dit ce qui manque.
 
 ### Ajouter une langue
 

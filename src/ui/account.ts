@@ -82,7 +82,7 @@ export async function viewAccount(): Promise<void> {
       notify,
       // The primary address and the image of the account menu.
       onChange: () => {
-        refreshSession();
+        void refreshSession();
       },
       onSignedOut: () => {
         history.replaceState(null, '', location.pathname);

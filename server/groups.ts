@@ -45,7 +45,7 @@ async function exchangesOf(env: Env, gids: string[], mine: Mine[]): Promise<Map<
     const manages = mine.some(m => m.group_id === g.pl_group && m.is_admin) || !!p?.is_admin;
     let token = p?.token || null;
     // No invitation to open: the Potluck account is enough. The personal link is made on the first visit.
-    if (p && p.active && !token) {
+    if (p?.active && !token) {
       token = rid();
       await env.DB.prepare('UPDATE people SET token=?, invite=NULL, joined=COALESCE(joined,?) WHERE id=?').bind(token, now(), p.id).run();
     }
@@ -55,7 +55,7 @@ async function exchangesOf(env: Env, gids: string[], mine: Mine[]): Promise<Map<
       date: g.date,
       budget: g.budget,
       edition: g.edition,
-      ...(p && p.active && token ? { me: token } : {}),
+      ...(p?.active && token ? { me: token } : {}),
       ...(manages ? { admin: g.admin } : {}),
     });
   }

@@ -25,7 +25,7 @@ function route(): void {
   const key = (k: string, old?: string): string | null => h.get(k) || (old ? h.get(old) : null);
   if (h.has('account')) {
     scrollTo(0, 0);
-    viewAccount();
+    void viewAccount();
     return;
   }
   const group = key('group', 'groupe'),
@@ -33,15 +33,15 @@ function route(): void {
     manage = key('manage', 'gerer');
   if (manage) {
     scrollTo(0, 0);
-    viewManage(manage);
+    void viewManage(manage);
     return;
   }
   if (group) {
-    viewGroup(group);
+    void viewGroup(group);
     return;
   }
   if (fresh) {
-    viewGroup(fresh, true);
+    void viewGroup(fresh, true);
     return;
   }
   const admin = key('admin'),
@@ -50,40 +50,40 @@ function route(): void {
     me = key('me'),
     gid = key('g');
   if (admin) {
-    viewAdmin(admin);
+    void viewAdmin(admin);
     return;
   }
   if (invite) {
-    claim(invite);
+    void claim(invite);
     return;
   }
   if (join) {
-    viewJoin(join);
+    void viewJoin(join);
     return;
   }
   if (me) {
-    viewMe(me, true);
+    void viewMe(me, true);
     return;
   }
   if (gid) {
     const g = store.get().groups[gid];
     if (g?.me) {
-      viewMe(g.me, false, false, gid);
+      void viewMe(g.me, false, false, gid);
       return;
     }
     if (g?.admin) {
-      viewAdmin(g.admin);
+      void viewAdmin(g.admin);
       return;
     }
   }
-  viewHome();
+  void viewHome();
 }
 setRouter(route);
 addEventListener('hashchange', route);
 app.addEventListener('click', onMeClick);
 // Sign out, from the account menu or the account page: every app of descaps.ca.
 app.addEventListener('click', e => {
-  if ((e.target as Element).closest('[data-signout]')) signOutEverywhere();
+  if ((e.target as Element).closest('[data-signout]')) void signOutEverywhere();
 });
 // The logo's menu of the other apps of descaps.ca (descaps-common/ui/apps): one binding for every view drawn.
 bindAppSwitchers();
@@ -107,4 +107,4 @@ const pwa = startPwa({ lang: lang(), name: 'Pigeon', classes: { button: 'btn sm'
 onLang(l => pwa.setLang(l));
 route();
 // Who is signed in: fills the account menu of whatever view is drawn.
-loadSession();
+void loadSession();

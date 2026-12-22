@@ -437,7 +437,7 @@ test('creating a group from Pigeon: its owner manages it, it is ready for Potluc
   );
   const c = (await call('POST', '/groups', { name: 'Cousins', memberName: 'Fanny' }, FAN)).body;
   const mine = (await session(FAN)).groups.find(g => g.id === c.id);
-  assert.ok(mine && mine.admin);
+  assert.ok(mine?.admin);
   assert.equal(plRows(`SELECT COUNT(*) n FROM categories WHERE group_id='${c.id}'`)[0].n, 7);
   assert.equal((await call('POST', `/groups/${c.id}/manage/name`, { name: 'Les cousins' }, FAN)).body.name, 'Les cousins');
   assert.equal((await call('POST', `/groups/${c.id}/manage/name`, { name: 'Pas à toi' }, JULES)).status, 403);

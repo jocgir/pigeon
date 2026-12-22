@@ -10,7 +10,7 @@ import { viewMe } from './me.ts';
 /** Opens the participant's space with their new personal link, welcoming them. */
 const enter = (d: TokenResponse): void => {
   history.replaceState(null, '', '#me=' + d.token);
-  viewMe(d.token, true, true);
+  void viewMe(d.token, true, true);
 };
 
 /** Someone whose partner takes part on their own chooses first: as a couple (one gift given, one received) or alone. */

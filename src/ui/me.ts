@@ -2,7 +2,7 @@
 import { budgetLines, budgetShort, othersLocked } from '../../shared/budget.ts';
 import type { MeView, Message, PublicGroup, AvoidResponse, TokenResponse } from '../../shared/api.ts';
 import { $, $$, val, esc, app, store, toast, base, copy, fmtDate, daysTo, when, dayMonth, faces, jointMark, together } from './dom.ts';
-import { api, ApiError, type Auth } from './api.ts';
+import { api, type ApiError, type Auth } from './api.ts';
 import { refreshSession } from './menu.ts';
 import { top, pigeon, footer, fatal } from './layout.ts';
 import { formatList, formatMoney } from 'descaps-common/i18n';

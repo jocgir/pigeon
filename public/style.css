@@ -93,7 +93,9 @@ button {
   align-items: center;
   color: #fff;
   text-decoration: none;
-  font: 700 26px Fredoka;
+  font:
+    700 26px Fredoka,
+    sans-serif;
 }
 .brand svg {
   width: 40px;
@@ -297,7 +299,9 @@ textarea {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 700 16px Fredoka;
+  font:
+    700 16px Fredoka,
+    sans-serif;
   color: #fff;
   flex: none;
 }
@@ -367,7 +371,9 @@ img.av {
 }
 .steps div b {
   display: block;
-  font: 600 22px Fredoka;
+  font:
+    600 22px Fredoka,
+    sans-serif;
   color: var(--soft);
 }
 .steps .on {
@@ -403,11 +409,15 @@ img.av {
   font-size: 15px;
 }
 .reveal .who {
-  font: 700 clamp(40px, 9vw, 64px) / 1.05 Fredoka;
+  font:
+    700 clamp(40px, 9vw, 64px) / 1.05 Fredoka,
+    sans-serif;
   margin: 8px 0;
 }
 .reveal .env {
-  font: 600 20px Fredoka;
+  font:
+    600 20px Fredoka,
+    sans-serif;
   margin-top: 6px;
 }
 .reveal svg {
@@ -849,7 +859,9 @@ details.lst[data-lst="drawn"] {
   padding: 0;
 }
 details.lst[data-lst="drawn"] summary {
-  font: 600 22px Fredoka;
+  font:
+    600 22px Fredoka,
+    sans-serif;
 }
 /* « Create a group » */
 #newGroup summary {

@@ -122,5 +122,5 @@ export async function share(text: string, url: string, title: string): Promise<v
       if ((e as Error).name === 'AbortError') return;
     }
   }
-  copy(text + ' ' + url, tx('common.messageCopied'));
+  void copy(text + ' ' + url, tx('common.messageCopied'));
 }

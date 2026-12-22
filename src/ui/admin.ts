@@ -199,7 +199,7 @@ function renderAdmin(note?: string | null): void {
   const run = async (fn: () => Promise<AdminView>, errEl?: HTMLElement): Promise<void> => {
     try {
       const d = await fn();
-      if (d && d.group) {
+      if (d?.group) {
         A = { ...d, token: A.token };
         renderAdmin(d.note);
       }
@@ -220,16 +220,18 @@ function renderAdmin(note?: string | null): void {
       m.hidden = !m.hidden;
       b.setAttribute('aria-expanded', String(!m.hidden));
     }
-    if (b.dataset.act === 'share') share(inviteMsg(p), link, 'Pigeon');
-    if (b.dataset.act === 'copy') copy(link);
+    if (b.dataset.act === 'share') void share(inviteMsg(p), link, 'Pigeon');
+    if (b.dataset.act === 'copy') void copy(link);
     if (b.dataset.act === 'reinvite')
-      run(() => api('POST', `/admin/people/${p.id}/invite`, null, T)).then(() => toast(tx('admin.toast.reinvited', { name: p.name })));
-    if (b.dataset.act === 'del' && sure(b, tx('common.confirm'))) run(() => api('DELETE', `/admin/people/${p.id}`, null, T));
+      void run(() => api('POST', `/admin/people/${p.id}/invite`, null, T)).then(() => toast(tx('admin.toast.reinvited', { name: p.name })));
+    if (b.dataset.act === 'del' && sure(b, tx('common.confirm'))) void run(() => api('DELETE', `/admin/people/${p.id}`, null, T));
     if (b.dataset.act === 'together' && p.together)
-      run(() => api('POST', `/admin/people/${p.id}/members`, { member: p.together?.member }, T));
-    if (b.dataset.act === 'split' && sure(b, tx('common.confirm'))) run(() => api('POST', `/admin/people/${p.id}/split`, null, T));
+      void run(() => api('POST', `/admin/people/${p.id}/members`, { member: p.together?.member }, T));
+    if (b.dataset.act === 'split' && sure(b, tx('common.confirm'))) void run(() => api('POST', `/admin/people/${p.id}/split`, null, T));
     if (b.dataset.act === 'undeclare' && sure(b, tx('admin.confirmUndeclare')))
-      run(() => api('POST', `/admin/people/${p.id}/undeclare`, null, T)).then(() => toast(tx('admin.toast.undeclared', { name: p.name })));
+      void run(() => api('POST', `/admin/people/${p.id}/undeclare`, null, T)).then(() =>
+        toast(tx('admin.toast.undeclared', { name: p.name })),
+      );
   });
   ppl.addEventListener('change', e => {
     const el = e.target as HTMLInputElement,
@@ -241,7 +243,7 @@ function renderAdmin(note?: string | null): void {
     // Linking someone imported as one entry (a couple) to the members they are, one at a time.
     if (k === 'link') {
       if (el.value)
-        run(() => api('POST', `/admin/people/${id}/members`, { member: el.value }, T)).then(() => {
+        void run(() => api('POST', `/admin/people/${id}/members`, { member: el.value }, T)).then(() => {
           const l = $(`li[data-id="${CSS.escape(id)}"]`, app);
           if (l) $('.more', l).hidden = false;
         });
@@ -251,7 +253,7 @@ function renderAdmin(note?: string | null): void {
       k === 'spouse' ? { spouse: el.value || null } : k === 'excl' ? { excl: el.value } : k === 'active' ? { active: el.checked } : null;
     // After a change, the person's settings stay open.
     if (body)
-      run(() => api('PATCH', `/admin/people/${id}`, body, T)).then(() => {
+      void run(() => api('PATCH', `/admin/people/${id}`, body, T)).then(() => {
         const l = $(`li[data-id="${CSS.escape(id)}"]`, app);
         if (l && k !== 'active') $('.more', l).hidden = false;
       });
@@ -260,11 +262,11 @@ function renderAdmin(note?: string | null): void {
     e.preventDefault();
     if (grp) {
       const m = val('#addMember');
-      if (m) run(() => api('POST', '/admin/people', { member: m }, T));
+      if (m) void run(() => api('POST', '/admin/people', { member: m }, T));
       return;
     }
     const n = val('#addName').trim();
-    if (n) run(() => api('POST', '/admin/people', { name: n }, T));
+    if (n) void run(() => api('POST', '/admin/people', { name: n }, T));
   });
   const cpJoin = $('#cpJoin') as HTMLElement | null;
   if (cpJoin) cpJoin.onclick = () => copy(base() + '#join=' + g.join_code);
@@ -298,12 +300,12 @@ function renderAdmin(note?: string | null): void {
           c.checked = true;
           return;
         }
-        run(() => api('PATCH', '/admin', { opts: { [c.dataset.opt as string]: c.checked } }, T));
+        void run(() => api('PATCH', '/admin', { opts: { [c.dataset.opt as string]: c.checked } }, T));
       }),
   );
   $('#fSet').addEventListener('submit', e => {
     e.preventDefault();
-    run(() =>
+    void run(() =>
       api(
         'PATCH',
         '/admin',
@@ -337,7 +339,7 @@ function renderAdmin(note?: string | null): void {
   preview();
   const draw = (b: HTMLButtonElement) => {
     b.disabled = true;
-    run(() => api('POST', '/admin/draw', null, T), $('#eDraw')).then(() => {
+    void run(() => api('POST', '/admin/draw', null, T), $('#eDraw')).then(() => {
       if (A.group.drawn) toast(tx('admin.toast.drawn'), 3500);
       b.disabled = false;
     });
@@ -353,13 +355,13 @@ function renderAdmin(note?: string | null): void {
   const bCancel = btn('#bCancel');
   if (bCancel)
     bCancel.onclick = () => {
-      if (sure(bCancel, tx(manual ? 'admin.confirmClear' : 'admin.confirmCancel'))) run(() => api('DELETE', '/admin/draw', null, T));
+      if (sure(bCancel, tx(manual ? 'admin.confirmClear' : 'admin.confirmCancel'))) void run(() => api('DELETE', '/admin/draw', null, T));
     };
   const bEdition = btn('#bEdition');
   if (bEdition)
     bEdition.onclick = () => {
       if (sure(bEdition, tx('admin.confirmEdition')))
-        run(() => api('POST', '/admin/edition', null, T)).then(() => toast(tx('admin.toast.edition')));
+        void run(() => api('POST', '/admin/edition', null, T)).then(() => toast(tx('admin.toast.edition')));
     };
   if (!me?.token) $('#toMe').remove();
   $('#fDelete').addEventListener('submit', async e => {

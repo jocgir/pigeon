@@ -86,7 +86,7 @@ async function call(method, path, body, cookie, headers = {}) {
   });
   const all = r.headers.getSetCookie().filter(c => c.startsWith('pl_session=')),
     set = all[0];
-  return { status: r.status, body: await r.json(), set, all, cookie: set && set.split(';')[0] };
+  return { status: r.status, body: await r.json(), set, all, cookie: set?.split(';')[0] };
 }
 /** The same call as if made to pigeon.descaps.ca (fetch cannot set Host): the shared domain's cookie rules apply. */
 function onDomain(method, path, body, cookie) {
@@ -110,7 +110,7 @@ function onDomain(method, path, body, cookie) {
         });
         res.on('end', () => {
           const all = (res.headers['set-cookie'] || []).filter(c => c.startsWith('pl_session='));
-          resolve({ status: res.statusCode, body: JSON.parse(text), all, cookie: all[0] && all[0].split(';')[0] });
+          resolve({ status: res.statusCode, body: JSON.parse(text), all, cookie: all[0]?.split(';')[0] });
         });
       },
     );

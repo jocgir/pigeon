@@ -31,7 +31,7 @@ export function baseAllowed(
   if (opts.noSpouse !== false && (A.spouse === b || B.spouse === a)) return false;
   if (A.excl && B.excl && A.excl.toLowerCase() === B.excl.toLowerCase()) return false;
   if (A.families?.length && B.families?.some(f => A.families!.includes(f))) return false;
-  if (opts.noRepeat && lastYear && lastYear.has(a + '|' + b)) return false;
+  if (opts.noRepeat && lastYear?.has(a + '|' + b)) return false;
   if (opts.selfExcl !== false && avoid && avoid.has(a + '|' + b)) return false;
   return true;
 }
