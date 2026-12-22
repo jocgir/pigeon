@@ -5,7 +5,7 @@ import { formatDate } from 'descaps-common';
 import { requestLang } from './potluck.ts';
 import { othersLocked } from '../shared/budget.ts';
 import { meByToken, drawMap } from './access.ts';
-import type { Env, WishRow, WishBody, IdsBody } from './types.ts';
+import type { Env, Slot, WishRow, WishBody, IdsBody } from './types.ts';
 
 export const MAX_WISHES = 60;
 
@@ -22,10 +22,13 @@ const linksOf = (b: WishBody): WishLink[] => parseLinks('links' in b ? b.links :
 /** An imported image (data:…) is served by its own address, so the lists stay light; an address is kept as is. */
 const imageOut = (w: Pick<WishRow, 'id' | 'image'>): string | null =>
   w.image?.startsWith('data:') ? `/api/wishes/${encodeURIComponent(w.id)}/image?v=${w.image.length}` : w.image;
+/** Whom an idea of a shared list is for: one of its members, or both (null). */
+const forOf = (p: Slot, raw: unknown): string | null => p.members.length > 1 && p.members.some(m => m.id === raw) ? String(raw) : null;
 /** A wish as `viewer` sees it: the reservation is hidden from the list's owner. */
 export function wishOut(w: WishRow, viewer: string, owner: string): Wish {
   const o: Wish = { id: w.id, title: w.title, links: readLinks(w), image: imageOut(w), price: w.price, note: w.note };
   if (w.image_suggested) o.imageSuggested = true;
+  if (w.for_member) o.for = w.for_member;
   if (viewer !== owner) o.reserved = w.reserved_by ? (w.reserved_by === viewer ? 'me' : 'other') : null;
   return o;
 }
@@ -34,8 +37,8 @@ export async function addWish(env: Env, req: Request, b: WishBody): Promise<Resp
   const title = clip(b.title, 140) || fail(400, 'wish.titleRequired');
   const n = ((await env.DB.prepare('SELECT COUNT(*) n FROM wishes WHERE person=?').bind(p.id).first<{ n: number }>()) as { n: number }).n;
   if (n >= MAX_WISHES) fail(400, 'wish.full', { max: MAX_WISHES });
-  await env.DB.prepare('INSERT INTO wishes (id,person,title,links,image,price,note,pos,created) VALUES (?,?,?,?,?,?,?,?,?)')
-    .bind(rid(9), p.id, title, JSON.stringify(linksOf(b)), safeUrl(b.image), clip(b.price, 30), clip(b.note, 400), n, now()).run();
+  await env.DB.prepare('INSERT INTO wishes (id,person,title,links,image,price,note,pos,created,for_member) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(rid(9), p.id, title, JSON.stringify(linksOf(b)), safeUrl(b.image), clip(b.price, 30), clip(b.note, 400), n, now(), forOf(p, b.for)).run();
   return json({ ok: true });
 }
 /** Edits one of my wishes. Fields left out keep their value; links given by the owner are no longer « suggested ». */
@@ -45,9 +48,9 @@ export async function updateWish(env: Env, req: Request, id: string, b: WishBody
   const links = 'links' in b || 'url' in b ? linksOf(b) : b.confirm ? readLinks(w).map(l => ({ url: l.url })) : readLinks(w);
   const image = 'image' in b ? safeUrl(b.image) : w.image;
   const imageSuggested = 'image' in b || b.confirm ? 0 : w.image_suggested;
-  await env.DB.prepare('UPDATE wishes SET title=?, links=?, image=?, image_suggested=?, price=?, note=? WHERE id=?')
+  await env.DB.prepare('UPDATE wishes SET title=?, links=?, image=?, image_suggested=?, price=?, note=?, for_member=? WHERE id=?')
     .bind(clip(b.title, 140) || w.title, JSON.stringify(links), image, image ? imageSuggested : 0,
-      'price' in b ? clip(b.price, 30) : w.price, 'note' in b ? clip(b.note, 400) : w.note, id).run();
+      'price' in b ? clip(b.price, 30) : w.price, 'note' in b ? clip(b.note, 400) : w.note, 'for' in b ? forOf(p, b.for) : w.for_member, id).run();
   return json({ ok: true });
 }
 /** An imported image. No link needed (an <img> sends no header): a wish's id is random, and the image says nothing more than its list. */

@@ -13,7 +13,8 @@ import { sessionView, saveLang, requestLang, lookedUp } from '../../server/potlu
 import * as accounts from '../../server/accounts.ts';
 import { t } from '../../server/i18n.ts';
 import type { ErrorResponse } from '../../shared/api.ts';
-import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange } from '../../server/organizer.ts';
+import { createExchange, getAdmin, updateExchange, addPerson, updatePerson, removePerson, reinvite, deleteExchange, addPersonMember, splitPerson } from '../../server/organizer.ts';
+import { together, split } from '../../server/joint.ts';
 import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '../../server/draw.ts';
 import { claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
@@ -40,18 +41,22 @@ on('PATCH', '/admin/people/:id', (env, req, b, { id }) => updatePerson(env, req,
 on('DELETE', '/admin/people/:id', (env, req, b, { id }) => removePerson(env, req, id));
 on('POST', '/admin/people/:id/invite', (env, req, b, { id }) => reinvite(env, req, id));
 on('POST', '/admin/people/:id/undeclare', (env, req, b, { id }) => clearDeclaration(env, req, id));
+on('POST', '/admin/people/:id/members', (env, req, b, { id }) => addPersonMember(env, req, id, b)); // take part together, or link a member
+on('POST', '/admin/people/:id/split', (env, req, b, { id }) => splitPerson(env, req, id));          // take part separately
 on('POST', '/admin/draw', (env, req) => runDraw(env, req));
 on('DELETE', '/admin/draw', (env, req) => deleteDraw(env, req));
 on('POST', '/admin/edition', (env, req) => newEdition(env, req));
 
 // ---------- participants ----------
 on('POST', '/claim', (env, req, b) => claimInvite(env, b));
-on('GET', '/join/:code', (env, req, b, { code }) => joinInfo(env, code));
+on('GET', '/join/:code', (env, req, b, { code }) => joinInfo(env, req, code));
 on('POST', '/join/:code', (env, req, b, { code }) => join(env, code, b));
 on('GET', '/me', (env, req) => meView(env, req));
 on('POST', '/me/seen-change', (env, req) => seenChange(env, req));
 on('PUT', '/me/avoid', (env, req, b) => setAvoid(env, req, b));
 on('PUT', '/me/draw', (env, req, b) => declareDraw(env, req, b));
+on('POST', '/me/together', (env, req) => together(env, req)); // « We take part as a couple »
+on('POST', '/me/split', (env, req) => split(env, req));       // « Take part separately »
 on('POST', '/me/wishes', (env, req, b) => addWish(env, req, b));
 on('PATCH', '/me/wishes/:id', (env, req, b, { id }) => updateWish(env, req, id, b));
 on('DELETE', '/me/wishes/:id', (env, req, b, { id }) => deleteWish(env, req, id));

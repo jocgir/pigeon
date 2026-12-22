@@ -1,7 +1,7 @@
 // The draw rules, without a database: node --test test/draw.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { solveDraw, maxAvoid, type Drawee, type DrawMap } from '../shared/draw.ts';
+import { solveDraw, maxAvoid, pastPairs, type Drawee, type DrawMap } from '../shared/draw.ts';
 
 const people = (n: number): Drawee[] => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, spouse: null, excl: null }));
 /** Each person gives once and receives once, never to themselves. */
@@ -38,10 +38,34 @@ test('no reciprocity when asked', () => many(() => {
 }));
 
 test('not the same person as last year when asked', () => many(() => {
-  const ps = people(5); const last = { p0: 'p1', p1: 'p2', p2: 'p3', p3: 'p4', p4: 'p0' };
-  const m = assertValid(solveDraw(ps, { noRepeat: true }, last, null), ps);
-  for (const a of Object.keys(m)) assert.notEqual(m[a], last[a as keyof typeof last]);
+  const ps = people(5); const last: DrawMap = { p0: 'p1', p1: 'p2', p2: 'p3', p3: 'p4', p4: 'p0' };
+  const m = assertValid(solveDraw(ps, { noRepeat: true }, pastPairs(last, {}, ps.map(p => ({ id: p.id, members: [] }))), null), ps);
+  for (const a of Object.keys(m)) assert.notEqual(m[a], last[a]);
 }));
+
+// A couple taking part together is one participant (a slot) with two members. Last year they were two slots, or
+// one: « not the same person as last year » follows the members either way.
+test('no repeat on a joint participant: never anyone either member gave to, and nobody gives again to someone they gave to as part of a couple', () => {
+  // Last year: Fanny (f) gave to Ana (a), Guy (g) to Ben (b), Ben to Fanny, Ana to Cam, Cam to Dom, Dom to Guy.
+  const last: DrawMap = { f: 'a', g: 'b', b: 'f', a: 'c', c: 'd', d: 'g' };
+  const then = { f: ['m-fan'], g: ['m-guy'], a: ['m-ana'], b: ['m-ben'], c: ['m-cam'], d: ['m-dom'] };
+  // This year Fanny and Guy take part together, in Fanny's participant.
+  const now = [{ id: 'f', members: ['m-fan', 'm-guy'] }, ...['a', 'b', 'c', 'd'].map(id => ({ id, members: [then[id as keyof typeof then][0]] }))];
+  const pairs = pastPairs(last, then, now);
+  assert.deepEqual([...pairs].sort(), ['a|c', 'b|f', 'c|d', 'd|f', 'f|a', 'f|b']);
+  const ps = now.map(s => ({ id: s.id, spouse: null, excl: null }));
+  many(() => {
+    const m = assertValid(solveDraw(ps, { noRepeat: true }, pairs, null), ps);
+    assert.ok(!['a', 'b'].includes(m.f), 'the couple gives to neither Ana nor Ben');
+    assert.ok(m.b !== 'f' && m.d !== 'f', 'neither Ben nor Dom gives to the couple again');
+  });
+  // The year after, they split: Guy has a participant of his own again. Last year the couple (f) gave to Cam.
+  const split = pastPairs({ f: 'c', c: 'a', a: 'f' }, { f: ['m-fan', 'm-guy'], c: ['m-cam'], a: ['m-ana'] },
+    [{ id: 'f', members: ['m-fan'] }, { id: 'g2', members: ['m-guy'] }, { id: 'c', members: ['m-cam'] }, { id: 'a', members: ['m-ana'] }]);
+  assert.deepEqual([...split].sort(), ['a|f', 'a|g2', 'c|a', 'f|c', 'g2|c']);
+  // An exchange with links: participants have no member, their own id is enough.
+  assert.deepEqual([...pastPairs({ x: 'y' }, {}, [{ id: 'x', members: [] }, { id: 'y', members: [] }])], ['x|y']);
+});
 
 test('personal exclusions are one-way, and ignored when the rule is off', () => {
   const ps = people(4); const avoid = new Set(['p0|p1', 'p0|p2']);

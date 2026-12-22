@@ -1,17 +1,20 @@
 // A participant's space: their draw, the lists, their personal exclusions and the anonymous messages.
-import type { MeView, Message, AvoidResponse } from '../shared/api.ts';
+import type { MeView, MePerson, Message, AvoidResponse } from '../shared/api.ts';
 import { maxAvoid } from '../shared/draw.ts';
 import { now, rid, json, fail, clip, parseOpts, placeholders } from './util.ts';
-import { meByToken, peopleOf, drawMap, publicGroup } from './access.ts';
+import { meByToken, peopleOf, drawMap, publicGroup, nameOf } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
-import { touchMembers, memberImages } from './potluck.ts';
-import type { Env, WishRow, IdsBody, MessageBody } from './types.ts';
+import { touchMembers, memberImages, plTies, requestLang } from './potluck.ts';
+import { partnerSlot, tooLate } from './joint.ts';
+import type { Env, Slot, WishRow, IdsBody, MessageBody } from './types.ts';
 
 export async function meView(env: Env, req: Request): Promise<Response> {
   const { p, g } = await meByToken(env, req);
+  const lang = await requestLang(env, req);
   await env.DB.prepare('UPDATE people SET seen=? WHERE id=?').bind(now(), p.id).run();
-  await touchMembers(env, [p.member_id]);
+  // The last visit is the member's: a couple shares this space, and each one's account notes their own visits.
+  if (p.members.length === 1) await touchMembers(env, [p.members[0].id]);
   const opts = parseOpts(g);
   const people = await peopleOf(env, g.id);
   const ids = people.map(x => x.id);
@@ -23,20 +26,25 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const santa = Object.keys(map).find(k => map[k] === p.id) || null;
   // Exchange of a group: each person's image, their account's (« My account »), when they have one.
   const images = await memberImages(env, g.pl_group);
-  const imageOf = (x: { member_id: string | null }): string | null => (x.member_id && images[x.member_id]) || null;
+  const imageOf = (x: Slot): string | null => (x.members[0] && images[x.members[0].id]) || null;
+  const person = (x: Slot): MePerson => ({ id: x.id, name: nameOf(lang, x), members: x.members.map(m => ({ id: m.id, name: m.name, image: images[m.id] || null })) });
   const byId = Object.fromEntries(people.map(x => [x.id, x]));
   const lists = people.filter(x => x.active && x.id !== p.id && (!opts.hideLists || x.id === rec))
-    .map(x => ({ id: x.id, name: x.name, image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
+    .map(x => ({ ...person(x), image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
+  // Taking part as a couple: offered while my partner takes part on their own and it is not too late; or undone.
+  const partner = p.members.length === 1 ? partnerSlot(p, people, (await plTies(env, [p.members[0].id])).partner[p.members[0].id]) : null;
   const avoid = (await env.DB.prepare('SELECT other FROM avoid WHERE person=?').bind(p.id).all<{ other: string }>()).results.map(x => x.other).filter(id => byId[id]?.active);
   const thread = async (giver: string | null, receiver: string | null): Promise<Message[]> => giver && receiver
     ? (await env.DB.prepare('SELECT from_giver, body, at FROM messages WHERE group_id=? AND edition=? AND giver=? AND receiver=? ORDER BY at').bind(g.id, g.edition, giver, receiver).all<Message>()).results
     : [];
   return json({
-    me: { id: p.id, name: p.name, is_admin: !!p.is_admin, active: !!p.active, changed: !!p.changed, avoid, maxAvoid: maxAvoid(people.filter(x => x.active).length) },
+    me: { ...person(p), is_admin: !!p.is_admin, active: !!p.active, changed: !!p.changed, avoid, maxAvoid: maxAvoid(people.filter(x => x.active).length),
+      partner: partner && !tooLate(g, map, [p.id, partner.id], true) ? nameOf(lang, partner) : null,
+      canSplit: p.members.length > 1 && !tooLate(g, map, [p.id], false) },
     group: { ...publicGroup(g), count: people.filter(x => x.active).length, declared: manual ? await declaredCount(env, g) : 0 },
-    people: people.filter(x => x.active).map(x => ({ id: x.id, name: x.name, joined: !!x.joined })),
+    people: people.filter(x => x.active).map(x => ({ ...person(x), joined: !!x.joined })),
     mine: wishes.filter(w => w.person === p.id).map(w => wishOut(w, p.id, p.id)),
-    recipient: rec ? { id: rec, name: byId[rec]?.name } : null,
+    recipient: rec && byId[rec] ? person(byId[rec]) : null,
     lists,
     toRecipient: await thread(p.id, rec),
     fromSanta: await thread(santa, p.id),

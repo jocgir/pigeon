@@ -59,7 +59,7 @@ test('setting up: an exchange of the Potluck group, its people linked to members
   G.id = c.id; G.admin = c.admin;
   const ppl = (await get('/admin', { 'x-admin': G.admin })).body.people;
   const id = n => ppl.find(p => p.name === n).id;
-  sql('DB', `UPDATE groups SET pl_group='PG' WHERE id='${G.id}'; UPDATE people SET member_id='m-fan' WHERE id='${id('Fanny')}'; UPDATE people SET member_id='m-kid' WHERE id='${id('Luc')}';`);
+  sql('DB', `UPDATE groups SET pl_group='PG' WHERE id='${G.id}'; INSERT INTO people_members (person_id,member_id,name) VALUES ('${id('Fanny')}','m-fan','Fanny'), ('${id('Luc')}','m-kid','Luc');`);
 });
 
 test('nobody signed in: Pigeon offers to sign in, here', async () => {

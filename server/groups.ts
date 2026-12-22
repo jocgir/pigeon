@@ -8,6 +8,7 @@ import { locale, refuse, type Lang } from 'descaps-common';
 import { t } from './i18n.ts';
 import { json, fail, now, rid, clip, placeholders } from './util.ts';
 import { plAccount, plMembers, memberImages, requestLang, type PlAccount } from './potluck.ts';
+import { memberStmt } from './joint.ts';
 import type { Env, GroupRow, PersonRow } from './types.ts';
 
 type Mine = { id: string; group_id: string; is_admin: number };
@@ -27,7 +28,8 @@ async function exchangesOf(env: Env, gids: string[], mine: Mine[]): Promise<Map<
   const gs = (await env.DB.prepare(`SELECT * FROM groups WHERE pl_group IN (${placeholders(gids.length)}) ORDER BY COALESCE(date, created) DESC`).bind(...gids).all<GroupRow>()).results;
   if (!gs.length) return out;
   const ids = mine.map(m => m.id);
-  const people = ids.length ? (await env.DB.prepare(`SELECT * FROM people WHERE group_id IN (${placeholders(gs.length)}) AND member_id IN (${placeholders(ids.length)})`)
+  const people = ids.length ? (await env.DB.prepare(`SELECT DISTINCT p.* FROM people p JOIN people_members pm ON pm.person_id=p.id
+      WHERE p.group_id IN (${placeholders(gs.length)}) AND pm.member_id IN (${placeholders(ids.length)})`)
     .bind(...gs.map(g => g.id), ...ids).all<PersonRow>()).results : [];
   for (const g of gs) {
     const p = people.find(x => x.group_id === g.id);
@@ -106,11 +108,13 @@ export async function createGroupExchange(env: Env, req: Request, gid: string, b
   // Whoever creates the exchange organizes it; if they do not take part, they are in it anyway, inactive.
   if (!pid.has(view.me)) {
     const me = (await env.PL?.prepare('SELECT name FROM members WHERE id=?').bind(view.me).first<{ name: string }>())?.name || t((await requestLang(env, req)), 'person.organizer');
-    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,0,1,?,0)').bind(rid(9), g.id, me, view.me));
+    const id = rid(9);
+    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,pos) VALUES (?,?,?,0,1,0)').bind(id, g.id, me), memberStmt(env, id, view.me, me));
   }
   chosen.forEach((m, i) => {
-    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,member_id,pos) VALUES (?,?,?,1,?,?,?)')
-      .bind(pid.get(m.id), g.id, m.name, m.id === view.me ? 1 : 0, m.id, i + 1));
+    const id = pid.get(m.id) as string;
+    stmts.push(env.DB.prepare('INSERT INTO people (id,group_id,name,active,is_admin,pos) VALUES (?,?,?,1,?,?)')
+      .bind(id, g.id, m.name, m.id === view.me ? 1 : 0, i + 1), memberStmt(env, id, m.id, m.name));
   });
   await env.DB.batch(stmts);
   return json({ id: g.id, admin: g.admin, name });

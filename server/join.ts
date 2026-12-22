@@ -1,7 +1,8 @@
 // Getting in: a personal invite link (used once), or the group's sign-up link.
 import type { JoinInfo, TokenResponse } from '../shared/api.ts';
 import { now, rid, json, fail, clip, parseOpts } from './util.ts';
-import { peopleOf, nextPos } from './access.ts';
+import { peopleOf, nextPos, nameOf } from './access.ts';
+import { requestLang } from './potluck.ts';
 import type { Env, GroupRow, PersonRow, ClaimBody, JoinBody } from './types.ts';
 
 export async function claimInvite(env: Env, b: ClaimBody): Promise<Response> {
@@ -16,12 +17,12 @@ async function openGroup(env: Env, code: string): Promise<GroupRow> {
   if (!parseOpts(g).openJoin) fail(403, 'join.closed');
   return g;
 }
-export async function joinInfo(env: Env, code: string): Promise<Response> {
+export async function joinInfo(env: Env, req: Request, code: string): Promise<Response> {
   const g = await openGroup(env, code);
-  const ppl = await peopleOf(env, g.id);
+  const ppl = await peopleOf(env, g.id), lang = await requestLang(env, req);
   const { taxes, taxRate, taxRegion } = parseOpts(g);
   return json({ name: g.name, date: g.date, budget: g.budget, rule: { taxes, taxRate, taxRegion }, drawn: !!g.drawn,
-    unclaimed: ppl.filter(p => p.invite && p.active).map(p => ({ id: p.id, name: p.name })) } satisfies JoinInfo);
+    unclaimed: ppl.filter(p => p.invite && p.active).map(p => ({ id: p.id, name: nameOf(lang, p) })) } satisfies JoinInfo);
 }
 export async function join(env: Env, code: string, b: JoinBody): Promise<Response> {
   const g = await openGroup(env, code);

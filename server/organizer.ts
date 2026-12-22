@@ -4,13 +4,16 @@ import { cleanRule } from '../shared/budget.ts';
 import type { AdminView, CreateExchangeResponse, Opts } from '../shared/api.ts';
 import { t } from './i18n.ts';
 import { now, rid, json, fail, clip, parseOpts, throttle } from './util.ts';
-import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup } from './access.ts';
+import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup, nameOf } from './access.ts';
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';
 import { lastSeenOf, plTies, memberImages, requestLang } from './potluck.ts';
-import type { Env, GroupRow, CreateExchangeBody, ExchangeBody, PersonBody, DeleteExchangeBody } from './types.ts';
+import { groupMember, memberStmt, partnerSlot, addMember, splitOff } from './joint.ts';
+import type { Env, GroupRow, CreateExchangeBody, ExchangeBody, PersonBody, MemberBody, DeleteExchangeBody } from './types.ts';
 
-export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
+export async function adminView(env: Env, req: Request, g: GroupRow): Promise<AdminView> {
+  const lang = await requestLang(env, req);
   const people = await peopleOf(env, g.id);
+  const memberIds = people.flatMap(p => p.members.map(m => m.id));
   const counts = await env.DB.prepare('SELECT person, COUNT(*) n FROM wishes WHERE person IN (SELECT id FROM people WHERE group_id=?) GROUP BY person').bind(g.id).all<{ person: string; n: number }>();
   const wc = Object.fromEntries(counts.results.map(c => [c.person, c.n]));
   // The organizer only sees how many personal exclusions there are, never who excludes whom.
@@ -19,36 +22,47 @@ export async function adminView(env: Env, g: GroupRow): Promise<AdminView> {
   const manual = isManual(g);
   const givers = manual ? new Set((await env.DB.prepare('SELECT giver FROM draws WHERE group_id=? AND edition=?').bind(g.id, g.edition).all<{ giver: string }>()).results.map(r => r.giver)) : null;
   // Exchange of a group: someone is added from the group's members who are not in it yet.
-  const inExchange = new Set(people.map(p => p.member_id).filter(Boolean));
+  const inExchange = new Set(memberIds);
   const candidates = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM members WHERE group_id=? AND active=1 AND in_memory=0 ORDER BY name')
     .bind(g.pl_group).all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results.filter(m => !inExchange.has(m.id)) : undefined;
   // Last login: the latest of Pigeon and Potluck (both apps note it on the member).
-  const pl = g.pl_group ? await lastSeenOf(env, people.map(p => p.member_id)) : {};
+  const pl = g.pl_group ? await lastSeenOf(env, memberIds) : {};
   // Couples and families: Potluck's, read now. Nothing is copied into the exchange.
-  const ties = g.pl_group ? await plTies(env, people.map(p => p.member_id)) : null;
-  const names = new Map(people.filter(p => p.member_id).map(p => [p.member_id as string, p.name]));
+  const ties = g.pl_group ? await plTies(env, memberIds) : null;
+  const names = new Map(people.flatMap(p => p.members.map(m => [m.id, m.name] as const)));
   const families = g.pl_group && env.PL ? (await env.PL.prepare('SELECT id, name FROM families WHERE group_id=? ORDER BY pos, name').bind(g.pl_group)
     .all<{ id: string; name: string }>().catch(() => ({ results: [] as { id: string; name: string }[] }))).results : undefined;
   const plNames = ties && env.PL ? new Map((await env.PL.prepare('SELECT id, name FROM members WHERE group_id=?').bind(g.pl_group).all<{ id: string; name: string }>()).results.map(m => [m.id, m.name])) : new Map<string, string>();
   // Exchange of a group: each person's image, their account's (« My account »), when they have one.
   const images = await memberImages(env, g.pl_group);
-  const latest = (a: string | null, b?: string) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
+  const latest = (a: string | null, b?: string | null) => (!a ? b || null : !b ? a : Date.parse(a) > Date.parse(b) ? a : b);
+  const nameOfMember = (id: string) => names.get(id) || plNames.get(id) || null;
   return {
     ...(candidates ? { candidates } : {}),
     ...(families ? { families } : {}),
     group: { ...publicGroup(g), join_code: g.join_code, avoidCount: av?.n || 0, declared: manual ? await declaredCount(env, g) : 0 },
-    people: people.map(p => ({
-      id: p.id, name: p.name, spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
-      invite: p.invite, joined: p.joined, seen: latest(p.seen, p.member_id ? pl[p.member_id] : undefined), wishes: wc[p.id] || 0, image: (p.member_id && images[p.member_id]) || null, token: p.is_admin ? (p.token ?? undefined) : undefined,
-      ...(givers ? { declared: givers.has(p.id) } : {}),
-      ...(ties ? { spouse: null, excl: null, partner: p.member_id && ties.partner[p.member_id] ? names.get(ties.partner[p.member_id]) || plNames.get(ties.partner[p.member_id]) || null : null,
-        families: p.member_id ? ties.families[p.member_id] || [] : [] } : {})
-    }))
+    people: people.map(p => {
+      const ids = new Set(p.members.map(m => m.id));
+      // The partner outside this participant (a couple taking part together has none), and whether they can join it.
+      const partner = ties ? p.members.map(m => ties.partner[m.id]).find(x => x && !ids.has(x)) : undefined;
+      const theirs = partner ? people.find(x => x.members.some(m => m.id === partner)) : undefined;
+      const together = partner && p.active && p.members.length === 1 && (!theirs || (!g.drawn && partnerSlot(p, people, partner)));
+      return {
+        id: p.id, name: nameOf(lang, p), members: p.members.map(m => ({ id: m.id, name: m.name, image: images[m.id] || null })),
+        spouse: p.spouse, excl: p.excl, active: !!p.active, is_admin: !!p.is_admin,
+        invite: p.invite, joined: p.joined, seen: p.members.reduce((s, m) => latest(s, pl[m.id]), p.seen), wishes: wc[p.id] || 0,
+        image: (p.members[0] && images[p.members[0].id]) || null, token: p.is_admin ? (p.token ?? undefined) : undefined,
+        ...(givers ? { declared: givers.has(p.id) } : {}),
+        ...(ties ? { spouse: null, excl: null, partner: partner ? nameOfMember(partner) : null,
+          families: [...new Set(p.members.flatMap(m => ties.families[m.id] || []))],
+          ...(together && partner ? { together: { member: partner, name: nameOfMember(partner) || '?' } } : {}) } : {})
+      };
+    })
   };
 }
 /** The organizer's view read again after a change, with the note about the draw if there is one, in the request's language. */
-const refreshed = async (env: Env, req: Request, note: Note | null): Promise<Response> =>
-  json({ ...(await adminView(env, await groupByAdmin(env, req))), note: note ? t((await requestLang(env, req)), note.key, note.params) : null });
+export const refreshed = async (env: Env, req: Request, note: Note | null = null): Promise<Response> =>
+  json({ ...(await adminView(env, req, await groupByAdmin(env, req))), note: note ? t((await requestLang(env, req)), note.key, note.params) : null });
 
 export async function createExchange(env: Env, req: Request, body: CreateExchangeBody): Promise<Response> {
   const name = clip(body.name, 80) || fail(400, 'exchange.nameRequired');
@@ -70,7 +84,7 @@ export async function createExchange(env: Env, req: Request, body: CreateExchang
   return json({ admin: g.admin, me: meToken, id: g.id, name } satisfies CreateExchangeResponse);
 }
 export async function getAdmin(env: Env, req: Request): Promise<Response> {
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 export async function updateExchange(env: Env, req: Request, b: ExchangeBody): Promise<Response> {
   const g = await groupByAdmin(env, req);
@@ -92,17 +106,16 @@ export async function updateExchange(env: Env, req: Request, b: ExchangeBody): P
   await env.DB.prepare('UPDATE groups SET name=?, date=?, budget=?, message=?, opts=? WHERE id=?')
     .bind(clip(b.name ?? g.name, 80) || g.name, b.date !== undefined ? clip(b.date, 10) : g.date, b.budget !== undefined ? clip(b.budget, 30) : g.budget,
       b.message !== undefined ? clip(b.message, 500) : g.message, JSON.stringify(opts), g.id).run();
-  return json(await adminView(env, await groupByAdmin(env, req)));
+  return refreshed(env, req);
 }
 export async function addPerson(env: Env, req: Request, b: PersonBody): Promise<Response> {
   const g = await groupByAdmin(env, req);
   const id = rid(9);
   if (g.pl_group) {
     // Exchange of a group: a member of the group, who gets in by logging in. Their partner, if taking part, will not draw them.
-    const m = env.PL && await env.PL.prepare('SELECT id, name, (SELECT partner_id FROM partners WHERE member_id=members.id) partner FROM members WHERE id=? AND group_id=? AND active=1')
-      .bind(String(b.member || ''), g.pl_group).first<{ id: string; name: string; partner: string | null }>() || fail(400, 'person.chooseMember');
-    if (await env.DB.prepare('SELECT 1 FROM people WHERE group_id=? AND member_id=?').bind(g.id, m.id).first()) fail(409, 'person.alreadyIn', { name: m.name });
-    await env.DB.prepare('INSERT INTO people (id,group_id,name,member_id,pos) VALUES (?,?,?,?,?)').bind(id, g.id, m.name, m.id, await nextPos(env, g.id)).run();
+    const m = await groupMember(env, g, String(b.member || ''));
+    if (await env.DB.prepare('SELECT 1 FROM people_members pm JOIN people p ON p.id=pm.person_id WHERE p.group_id=? AND pm.member_id=?').bind(g.id, m.id).first()) fail(409, 'person.alreadyIn', { name: m.name });
+    await env.DB.batch([env.DB.prepare('INSERT INTO people (id,group_id,name,pos) VALUES (?,?,?,?)').bind(id, g.id, m.name, await nextPos(env, g.id)), memberStmt(env, id, m.id, m.name)]);
   } else {
     const name = clip(b.name, 60) || fail(400, 'person.nameRequired');
     await env.DB.prepare('INSERT INTO people (id,group_id,name,invite,pos) VALUES (?,?,?,?,?)').bind(id, g.id, name, rid(12), await nextPos(env, g.id)).run();
@@ -155,10 +168,25 @@ export async function removePerson(env: Env, req: Request, id: string): Promise<
     env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=?').bind(p.id),
     env.DB.prepare('DELETE FROM wishes WHERE person=?').bind(p.id),
     env.DB.prepare('DELETE FROM avoid WHERE person=? OR other=?').bind(p.id, p.id),
+    env.DB.prepare('DELETE FROM people_members WHERE person_id=?').bind(p.id),
     env.DB.prepare('DELETE FROM people WHERE id=?').bind(p.id)
   ]);
   if (isManual(g)) await refreshComplete(env, g);
   return refreshed(env, req, note);
+}
+/** POST /admin/people/:id/members { member }: « Take part together » with their partner, or links someone not linked
+ *  to a member yet (server/joint.ts). */
+export async function addPersonMember(env: Env, req: Request, id: string, b: MemberBody): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  await addMember(env, g, await personOf(env, g, id), String(b.member || ''));
+  return refreshed(env, req);
+}
+/** POST /admin/people/:id/split: « Take part separately »: the last member who joined gets their own participant. */
+export async function splitPerson(env: Env, req: Request, id: string): Promise<Response> {
+  const g = await groupByAdmin(env, req);
+  const p = await personOf(env, g, id);
+  await splitOff(env, g, p, p.members[p.members.length - 1]?.id ?? '');
+  return refreshed(env, req);
 }
 /** Deletes the whole exchange, for good: its people, lists, draws, messages and exclusions, every edition.
  *  The organizer types its name again, so a slip cannot do it. */
@@ -172,6 +200,8 @@ export async function deleteExchange(env: Env, req: Request, b: DeleteExchangeBo
     env.DB.prepare(`DELETE FROM avoid WHERE person IN (${people}) OR other IN (${people})`).bind(g.id),
     env.DB.prepare('DELETE FROM messages WHERE group_id=?').bind(g.id),
     env.DB.prepare('DELETE FROM draws WHERE group_id=?').bind(g.id),
+    env.DB.prepare('DELETE FROM edition_members WHERE group_id=?').bind(g.id),
+    env.DB.prepare(`DELETE FROM people_members WHERE person_id IN (${people})`).bind(g.id),
     env.DB.prepare('DELETE FROM people WHERE group_id=?').bind(g.id),
     env.DB.prepare('DELETE FROM groups WHERE id=?').bind(g.id)
   ]);
@@ -183,5 +213,5 @@ export async function reinvite(env: Env, req: Request, id: string): Promise<Resp
   const p = await personOf(env, g, id);
   if (p.is_admin) fail(400, 'person.ownLink');
   await env.DB.prepare('UPDATE people SET invite=?, token=NULL, joined=NULL WHERE id=?').bind(rid(12), p.id).run();
-  return json(await adminView(env, g));
+  return refreshed(env, req);
 }

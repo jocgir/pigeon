@@ -44,6 +44,13 @@ export interface Wish {
   price: string | null;
   note: string | null;
   reserved?: 'me' | 'other' | null;
+  for?: string;           // a shared list (a couple taking part together): the member the idea is for; absent: both
+}
+/** A member of the Potluck group in a participant. A couple taking part together is one participant with two. */
+export interface Member {
+  id: string;
+  name: string;
+  image: string | null;   // the image of their account in Pigeon (« My account »), if any
 }
 export interface Message {
   from_giver: number;
@@ -68,7 +75,8 @@ export interface CreateExchangeResponse {
 }
 export interface AdminPerson {
   id: string;
-  name: string;
+  name: string;           // a couple taking part together: both names (« Fanny et Guy »)
+  members: Member[];      // exchange of a group: the members it is (none: not linked yet; two: a couple)
   spouse: string | null;
   excl: string | null;
   active: boolean;
@@ -80,7 +88,8 @@ export interface AdminPerson {
   image: string | null; // exchange of a group: the image of their account in Pigeon (« My account »), if any
   token?: string;       // only the organizer's
   declared?: boolean;   // draw made elsewhere: declared whom they drew (never whom)
-  partner?: string | null;  // exchange of a group: the partner, as in Potluck (their name)
+  partner?: string | null;  // exchange of a group: the partner, as in Potluck (their name), when not taking part together
+  together?: { member: string; name: string }; // exchange of a group: the partner this participant can take part with
   families?: string[];      // exchange of a group: their families, as in Potluck (their ids)
 }
 export interface AdminView {
@@ -101,13 +110,21 @@ export interface JoinInfo {
   drawn: boolean;
   unclaimed: { id: string; name: string }[];
 }
+/** A participant as the others see them: a couple taking part together has two members, both names and images. */
+export interface MePerson {
+  id: string;
+  name: string;
+  members: Member[];
+}
 export interface MeView {
-  me: { id: string; name: string; is_admin: boolean; active: boolean; changed: boolean; avoid: string[]; maxAvoid: number };
+  me: MePerson & { is_admin: boolean; active: boolean; changed: boolean; avoid: string[]; maxAvoid: number;
+    partner: string | null;  // « We take part as a couple »: the partner who takes part on their own, by name
+    canSplit: boolean };     // taking part together, and still allowed to take part separately
   group: PublicGroup & { count: number; declared: number };
-  people: { id: string; name: string; joined: boolean }[];
+  people: (MePerson & { joined: boolean })[];
   mine: Wish[];
-  recipient: { id: string; name: string | undefined } | null;
-  lists: { id: string; name: string; image: string | null; wishes: Wish[] }[]; // image: their account's, if any
+  recipient: MePerson | null;
+  lists: (MePerson & { image: string | null; wishes: Wish[] })[]; // image: their account's, if any
   toRecipient: Message[];
   fromSanta: Message[];
   hasSanta: boolean;
