@@ -153,6 +153,12 @@ Le passage à descaps-common 1.7.0 (« Gérer le groupe ») ne demande aucune mi
 
 L'API et les adresses des pages sont en anglais (`/api/exchanges`, `/api/groups/:id/manage`, `#group=`, `#new=`, `#manage=`). Les anciennes, en français, fonctionnent toujours (`/api/groupes/:id/gestion`, `#groupe=`, `#nouvelle=`, `#gerer=`…), comme les liens déjà envoyés (`#me=`, `#admin=`, `#invite=`, `#join=`, `#g=`) et les données gardées par le navigateur (clé `pigeon` du `localStorage`).
 
+## Déploiement automatique
+
+Chaque fusion dans `main` est déployée par GitHub Actions (la tâche `deploy` de `.github/workflows/tests.yml`) une fois les tests réussis. `npm run deploy` fonctionne toujours à la main. Le dépôt a besoin de ces secrets Actions : `CLOUDFLARE_API_TOKEN` (permissions : Cloudflare Pages Edit et D1 Read) et `CLOUDFLARE_ACCOUNT_ID`, plus `WRANGLER_TOML`, le contenu de votre `wrangler.toml` : après avoir modifié ce fichier, lancez `gh secret set WRANGLER_TOML < wrangler.toml`.
+
+Les migrations restent manuelles : une fusion qui en apporte une n’est pas déployée tant qu’elle n’est pas appliquée (`npm run db:remote`) ; relancez ensuite la tâche échouée.
+
 ## Contribuer
 
 Faites un fork, une branche, puis une PR. Avant de l'envoyer, `npm test`, `npm run typecheck` et `npm run lint` doivent passer. N'ajoutez jamais de vraies données (noms, listes, courriels) dans le dépôt, même dans les tests : `test/` n'utilise que des données fictives. Un nouveau texte a une clé dans chaque catalogue de son côté (`locales/server/` ou `locales/ui/`), le français d'abord ; `npm test` dit ce qui manque.
