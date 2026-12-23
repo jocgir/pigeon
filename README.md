@@ -153,6 +153,12 @@ The move to descaps-common 1.7.0 (« Manage the group ») needs no migration, in
 
 The API and the page addresses are in English (`/api/exchanges`, `/api/groups/:id/manage`, `#group=`, `#new=`, `#manage=`). The former French ones still work (`/api/groupes/:id/gestion`, `#groupe=`, `#nouvelle=`, `#gerer=`…), like the links already sent (`#me=`, `#admin=`, `#invite=`, `#join=`, `#g=`) and the data the browser kept (`localStorage` key `pigeon`).
 
+## Automatic deploy
+
+Every merge to `main` is deployed by GitHub Actions (the `deploy` job of `.github/workflows/tests.yml`) once the tests pass. `npm run deploy` still works by hand. The repository needs these Actions secrets: `CLOUDFLARE_API_TOKEN` (permissions: Cloudflare Pages Edit and D1 Read) and `CLOUDFLARE_ACCOUNT_ID`, plus `WRANGLER_TOML`, the content of your `wrangler.toml`: after changing that file, run `gh secret set WRANGLER_TOML < wrangler.toml`.
+
+Migrations stay manual: a merge that brings one is not deployed until it is applied (`npm run db:remote`); then run the failed job again.
+
 ## Contributing
 
 Fork, branch, then open a PR. Before sending it, `npm test`, `npm run typecheck` and `npm run lint` must pass. Never add real data (names, lists, emails) to the repository, not even in tests: `test/` only uses made-up data. A new text gets a key in every catalog of its side (`locales/server/` or `locales/ui/`), French first; `npm test` says what is missing.
