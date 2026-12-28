@@ -87,6 +87,10 @@ button {
 .nav .as {
   margin-right: auto;
 }
+/* The account's button keeps its width on a small phone */
+.nav [data-slot="account"] {
+  flex: none;
+}
 .brand {
   display: flex;
   gap: 10px;
