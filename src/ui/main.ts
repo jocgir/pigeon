@@ -5,9 +5,8 @@
 import { app, store } from './dom.ts';
 import { setRouter, redraw } from './nav.ts';
 import { langOf } from 'descaps-common/i18n';
-import { bindLangPickers } from 'descaps-common/ui';
 import { bindAppSwitchers } from 'descaps-common/ui/apps';
-import { bindAccountMenus } from 'descaps-common/ui/account-menu';
+import { bindHeaderEnds } from 'descaps-common/ui/header-end';
 import { startPwa } from 'descaps-common/ui/pwa';
 import { lang, setLang, useLang, onLang, tx } from './lang.ts';
 import { api } from './api.ts';
@@ -20,13 +19,12 @@ import { viewManage } from './manage.ts';
 import { viewAccount } from './account.ts';
 import { loadSession, signOutEverywhere } from './menu.ts';
 
-function route(): void {
+function route(): void | Promise<void> {
   const h = new URLSearchParams(location.hash.slice(1));
   const key = (k: string, old?: string): string | null => h.get(k) || (old ? h.get(old) : null);
   if (h.has('account')) {
     scrollTo(0, 0);
-    void viewAccount();
-    return;
+    return viewAccount();
   }
   const group = key('group', 'groupe'),
     fresh = key('new', 'nouvelle'),
@@ -87,24 +85,24 @@ app.addEventListener('click', e => {
 });
 // The logo's menu of the other apps of descaps.ca (descaps-common/ui/apps): one binding for every view drawn.
 bindAppSwitchers();
-bindAccountMenus();
 const describe = (): void => {
   document.querySelector('meta[name="description"]')?.setAttribute('content', tx('layout.description'));
 };
-// The language menu of the top bar: the page is drawn again in the chosen language (the API answers in it too).
+// The language menu, in the top bar or on « My account »: the page is drawn again in the chosen language (the API answers in it too).
 // Signed in, the choice is kept on the account too, so it follows the person to their other devices.
-bindLangPickers(async l => {
+bindHeaderEnds(async l => {
   await setLang(l);
   // The account keeps the language (fr for fr-FR); the region stays this domain's cookie.
   api('PUT', '/lang', { lang: langOf(l) }).catch(() => {});
   describe();
-  redraw();
+  // « My account » is drawn after a call: its language menu gets the focus back once it is there.
+  await redraw();
 });
 await useLang(lang());
 describe();
 // Installable: the service worker (dist/sw.js), the « new version » bar, the manifest in the page's language.
 const pwa = startPwa({ lang: lang(), name: 'Pigeon', classes: { button: 'btn sm', secondary: 'btn ghost sm' } });
 onLang(l => pwa.setLang(l));
-route();
+void route();
 // Who is signed in: fills the account menu of whatever view is drawn.
 void loadSession();
