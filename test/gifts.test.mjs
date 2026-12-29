@@ -246,6 +246,10 @@ test('one idea in two exchanges of different groups and in Pochette: taken at on
     // Not always the same first.
     for (let k = 0; k < i; k++) tries.push(tries.shift());
     const got = await Promise.all(tries.map(([, f]) => f()));
+    assert.equal(got.filter(r => r.status === 200).length, 1, got.map(r => r.text).join(' '));
+    // Here two servers write to one SQLite file, and one may find it locked (SQLITE_BUSY, a 500) before it even looks at
+    // the idea. D1 has no such second server. Whoever that happens to asks again, and must find the idea taken.
+    if (both) for (const [k, [, f]] of tries.entries()) for (let n = 0; n < 5 && got[k].status === 500; n++) got[k] = await f();
     assert.deepEqual(got.map(r => r.status).sort(), both ? [200, 409, 409] : [200, 409], got.map(r => r.text).join(' '));
     const winner = tries[got.findIndex(r => r.status === 200)][0];
     winners.add(winner);
