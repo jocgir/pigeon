@@ -50,6 +50,8 @@ const T = new Date().toISOString();
 const q = v => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? v : `'${String(v).replaceAll("'", "''")}'`);
 const insert = (table, cols, rows) => `INSERT INTO ${table} (${cols}) VALUES ${rows.map(r => `(${r.map(q).join(',')})`).join(', ')};\n`;
 const people = { alex: 'Alex', lise: 'Mamie Lise', marc: 'Oncle Marc', mia: 'Mia', rose: 'Rose' };
+/** Zoé has no account: only her link. */
+const nameOf = p => people[p] ?? 'Zoé';
 const family = ['alex', 'lise', 'marc', 'mia'],
   office = ['alex', 'rose'],
   all = Object.keys(people);
@@ -88,7 +90,7 @@ const exchange = (id, group, name, who) =>
   insert(
     'people',
     'id,group_id,name,token,is_admin,active,joined,pos',
-    who.map((p, i) => [`${id}-${p}`, id, people[p] ?? p, `${id}-${p}-token`, Number(p === 'alex'), 1, T, i]),
+    who.map((p, i) => [`${id}-${p}`, id, nameOf(p), `${id}-${p}-token`, Number(p === 'alex'), 1, T, i]),
   ) +
   insert(
     'people_members',
@@ -99,7 +101,7 @@ const idea = (list, n, title, price) => [`${list}-${n}`, list, title, '[]', pric
 run(
   'DB',
   exchange('noel', 'family', 'Noël en famille', family) +
-    exchange('bureau', 'office', 'Échange du bureau', [...office, 'Zoé']) +
+    exchange('bureau', 'office', 'Échange du bureau', [...office, 'zoe']) +
     insert('gift_lists', 'id,owner,name,child,created', [
       ['mia', 'alex', 'Mia', 1, T],
       ['alex', 'alex', 'Mes idées', 0, T],
@@ -154,6 +156,6 @@ Pochette  http://127.0.0.1:${PORTS.pochette}
 To be someone, in the browser's console on either page (the cookie serves both): document.cookie = 'pl_session=dev-alex'
   dev-alex  Mia's parent, organizes both exchanges, has a list and Mia's
   dev-lise, dev-marc  relatives        dev-mia  the child        dev-rose  at the office
-Zoé has no account, only her link: http://127.0.0.1:${PORTS.pigeon}/#me=${encodeURIComponent('bureau-Zoé-token')}
+Zoé has no account, only her link: http://127.0.0.1:${PORTS.pigeon}/#me=bureau-zoe-token
 Use a private window for a second person.
 Ctrl+C stops both.`);
