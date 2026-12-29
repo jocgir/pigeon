@@ -40,6 +40,7 @@ export async function bindSignIn(resume: boolean): Promise<void> {
   form = null;
   form = await mountSignIn($('#signIn'), {
     api: '/api/auth',
+    account: '/api/account', // where a passkey offered after a code is added
     lang: lang(),
     classes: CLASSES,
     heading: 2,
