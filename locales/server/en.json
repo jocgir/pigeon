@@ -71,5 +71,7 @@
   "wish.imageNotFound": "Picture not found",
   "wish.ownList": "This is your own list!",
   "wish.taken": "Someone is already getting it.",
-  "wish.reserveLater": "In the others' lists, reserving opens on {date}. Until then, each list is kept for the person who drew it."
+  "wish.reserveLater": "In the others' lists, reserving opens on {date}. Until then, each list is kept for the person who drew it.",
+  "wish.inPochette": "This idea is changed in Pochette.",
+  "wish.surprise": "You are keeping the surprise for this list: you cannot reserve in it without learning what is taken."
 }

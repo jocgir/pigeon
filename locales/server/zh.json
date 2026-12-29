@@ -71,5 +71,7 @@
   "wish.imageNotFound": "找不到图片",
   "wish.ownList": "这是你自己的清单！",
   "wish.taken": "已经有人负责了。",
-  "wish.reserveLater": "从 {date} 起，才能在其他人的清单里预订。在那之前，每份清单只留给抽到这个人的人。"
+  "wish.reserveLater": "从 {date} 起，才能在其他人的清单里预订。在那之前，每份清单只留给抽到这个人的人。",
+  "wish.inPochette": "请在 Pochette 中修改这个点子。",
+  "wish.surprise": "你选择了对这份清单保留惊喜：预订会让你知道哪些已被选走，因此无法预订。"
 }

@@ -70,6 +70,8 @@
   "wish.ownList": "내 리스트예요!",
   "wish.taken": "이미 다른 사람이 맡았어요.",
   "wish.reserveLater": "다른 사람의 리스트는 {date}부터 예약할 수 있어요. 그전까지는 각 리스트를 그 사람을 뽑은 시크릿 산타만 예약할 수 있어요.",
+  "wish.inPochette": "이 아이디어는 Pochette에서 수정해 주세요.",
+  "wish.surprise": "이 목록은 깜짝 선물로 남겨 두기로 했어요. 예약하면 무엇이 정해졌는지 알게 되므로 예약할 수 없어요.",
   "request.jsonExpected": "JSON 형식이 필요합니다",
   "exchange.tooMany": "이 기기에서 만든 교환이 너무 많습니다. 한 시간 후에 다시 시도하세요."
 }

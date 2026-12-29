@@ -9,6 +9,7 @@ import { formatList, formatMoney } from 'descaps-common/i18n';
 import { h, tx, lang } from './lang.ts';
 import { wishList, mineList } from './wishes.ts';
 import { sortable } from './sortable.ts';
+import { childrenCard, giftNotices, heldCard, onGiftClick, openPicker, pickRow } from './gifts.ts';
 import { MAX_LINKS, type Wish } from '../../shared/api.ts';
 
 let M: MeView | null = null,
@@ -98,6 +99,7 @@ function renderMe(welcome?: boolean): void {
     <h1 style="font-size:clamp(30px,5vw,44px);margin-top:4px">${esc(g.name)}</h1>
    </section>
    ${!m.me.active ? `<div class="note">${h('me.notPlaying')}</div>` : ''}
+   ${m.gifts ? giftNotices(m.gifts) : ''}
    ${coupleCard(m)}
    ${manual && !rec && m.me.active ? declareCard(m) : ''}
    ${
@@ -123,6 +125,7 @@ function renderMe(welcome?: boolean): void {
 
    <section class="card" id="mine"><h2>${h('me.myList')}</h2><p class="hint">${h('me.myListHint')}</p>
     ${mineList(m.mine, m.me.members)}
+    ${m.gifts ? pickRow(m.gifts, m.me.id) : ''}
     <form id="fWish" class="mt" autocomplete="off">
      ${editing ? `<h3>${h('me.editing', { title: editing.title })}</h3>` : ''}
      <label class="f" for="wTitle">${h('me.idea')}</label><input type="text" id="wTitle" maxlength="140" placeholder="${h('me.ideaPlaceholder')}" required value="${esc(editing?.title || '')}">
@@ -134,6 +137,8 @@ function renderMe(welcome?: boolean): void {
      <div class="row mt"><button class="btn">${h(editing ? 'common.save' : 'me.addToList')}</button>${editing ? `<button type="button" class="btn ghost" id="wCancel">${h('common.cancel')}</button>` : ''}</div>
     </form>
    </section>
+
+   ${m.gifts ? childrenCard(m.gifts) + heldCard(m.gifts) : ''}
 
    ${avoidCard(m)}
 
@@ -390,6 +395,19 @@ export async function onMeClick(e: MouseEvent): Promise<void> {
     }
     return;
   }
+  const pick = t.closest<HTMLElement>('[data-pick]')?.dataset.pick;
+  if (pick) {
+    // The picker takes the page's place: nothing stays open behind it, so hiding the name does not draw over it.
+    reveal = 'hidden';
+    openLists.clear();
+    await openPicker(M, pick, T, async changed => {
+      if (changed) await reload();
+      else renderMe();
+      $('#mine').scrollIntoView({ block: 'start' });
+    }).catch(err => toast(err.message, 4000));
+    return;
+  }
+  if (await onGiftClick(t, T, reload)) return;
   const li = t.closest<HTMLElement>('[data-wid]');
   if (!li) return;
   const wid = li.dataset.wid as string;
@@ -409,7 +427,7 @@ export async function onMeClick(e: MouseEvent): Promise<void> {
   if (t.closest('[data-delw]')) {
     // The ✕ is small and next to the ✏️: a finger touches it by mistake. Ask before deleting.
     const w = M.mine.find(x => x.id === wid);
-    if (!confirm(tx('me.confirmDelete', { title: w?.title || tx('me.thisIdea') }))) return;
+    if (!confirm(tx(w?.gift ? 'gifts.confirmUnpick' : 'me.confirmDelete', { title: w?.title || tx('me.thisIdea') }))) return;
     await api('DELETE', `/me/wishes/${wid}`, null, T).catch(err => toast(err.message));
     await reload();
     return;

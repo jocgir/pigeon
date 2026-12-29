@@ -5,9 +5,10 @@ import { now, rid, json, fail, clip, parseOpts, placeholders } from './util.ts';
 import { meByToken, peopleOf, drawMap, publicGroup, nameOf } from './access.ts';
 import { isManual, declaredCount } from './draw.ts';
 import { wishOut } from './wishes.ts';
+import { giftOut, giftsView, hasGifts, isGift, readWishes, viewerOf, type AnyWish } from './gifts.ts';
 import { touchMembers, memberImages, requestLang } from './potluck.ts';
 import { offerName, tooLate } from './joint.ts';
-import type { Env, Slot, WishRow, IdsBody, MessageBody } from './types.ts';
+import type { Env, Slot, IdsBody, MessageBody } from './types.ts';
 
 export async function meView(env: Env, req: Request): Promise<Response> {
   const { p, g } = await meByToken(env, req);
@@ -18,13 +19,10 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const opts = parseOpts(g);
   const people = await peopleOf(env, g.id);
   const ids = people.map(x => x.id);
-  const wishes = ids.length
-    ? (
-        await env.DB.prepare(`SELECT * FROM wishes WHERE person IN (${placeholders(ids.length)}) ORDER BY pos, created`)
-          .bind(...ids)
-          .all<WishRow>()
-      ).results
-    : [];
+  const on = await hasGifts(env);
+  const wishes = await readWishes(env, on, 'person', ids);
+  const viewer = on ? await viewerOf(env, req, p) : null;
+  const out = (w: AnyWish, owner: string) => (viewer && isGift(w) ? giftOut(w, viewer, owner === p.id) : wishOut(w, p.id, owner));
   // Draw made elsewhere: each person sees whom they drew as soon as they declared it, without waiting for the others.
   const manual = isManual(g);
   const map = g.drawn || manual ? await drawMap(env, g) : {};
@@ -41,7 +39,8 @@ export async function meView(env: Env, req: Request): Promise<Response> {
   const byId = Object.fromEntries(people.map(x => [x.id, x]));
   const lists = people
     .filter(x => x.active && x.id !== p.id && (!opts.hideLists || x.id === rec))
-    .map(x => ({ ...person(x), image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => wishOut(w, p.id, x.id)) }));
+    .map(x => ({ ...person(x), image: imageOf(x), wishes: wishes.filter(w => w.person === x.id).map(w => out(w, x.id)) }));
+  const shown = new Set(wishes.filter(w => isGift(w) && lists.some(l => l.id === w.person)).map(w => w.gift_idea_id as string));
   // Taking part as a couple: offered while my partner takes part on their own and it is not too late; or undone.
 
   const avoid = (await env.DB.prepare('SELECT other FROM avoid WHERE person=?').bind(p.id).all<{ other: string }>()).results
@@ -70,12 +69,13 @@ export async function meView(env: Env, req: Request): Promise<Response> {
     },
     group: { ...publicGroup(g), count: people.filter(x => x.active).length, declared: manual ? await declaredCount(env, g) : 0 },
     people: people.filter(x => x.active).map(x => ({ ...person(x), joined: !!x.joined })),
-    mine: wishes.filter(w => w.person === p.id).map(w => wishOut(w, p.id, p.id)),
+    mine: wishes.filter(w => w.person === p.id).map(w => out(w, p.id)),
     recipient: rec && byId[rec] ? person(byId[rec]) : null,
     lists,
     toRecipient: await thread(p.id, rec),
     fromSanta: await thread(santa, p.id),
     hasSanta: !!santa,
+    ...(viewer ? { gifts: await giftsView(env, req, p, g, people, wishes, viewer, shown) } : {}),
   } satisfies MeView);
 }
 /** « Got it »: the person saw that their recipient changed. */

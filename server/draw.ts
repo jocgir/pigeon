@@ -14,6 +14,7 @@ import { now, fail, json, parseOpts } from './util.ts';
 import { groupByAdmin, meByToken, peopleOf, personOf, drawMap, avoidSet, lastPairs, namesOf } from './access.ts';
 import { refreshed } from './organizer.ts';
 import { withTies } from './potluck.ts';
+import { freeBetween, freeForDraw, keepForEdition } from './gifts.ts';
 import type { Env, GroupRow, ReceiverBody } from './types.ts';
 import type { MessageKey, Params } from './i18n.ts';
 
@@ -49,6 +50,7 @@ export async function runDraw(env: Env, req: Request): Promise<Response> {
     env.DB.prepare('UPDATE people SET changed=NULL WHERE group_id=?').bind(g.id),
     env.DB.prepare('UPDATE groups SET drawn=1 WHERE id=?').bind(g.id),
   ]);
+  await freeForDraw(env, g);
   return refreshed(env, req);
 }
 /** Cancels the draw (or, for a declared draw, clears every declaration). */
@@ -66,6 +68,7 @@ export async function newEdition(env: Env, req: Request): Promise<Response> {
   const g = await groupByAdmin(env, req);
   if (!g.drawn) fail(400, 'draw.notYet');
   const opts = { ...parseOpts(g), manualDraw: false };
+  await keepForEdition(env, g);
   await env.DB.batch([
     // Who each participant was in the edition that ends: « not the same person as last year » follows the members.
     env.DB.prepare(
@@ -193,6 +196,7 @@ export async function insertIntoDraw(env: Env, g: GroupRow, nid: string): Promis
         env.DB.prepare('UPDATE people SET changed=? WHERE id=?').bind(now(), a),
         env.DB.prepare('UPDATE wishes SET reserved_by=NULL WHERE reserved_by=? AND person=?').bind(a, b),
       ]);
+      await freeBetween(env, g, byId[a], b);
       return { key: 'note.added', params: { name: namesOf(byId[nid]) } };
     }
   }
