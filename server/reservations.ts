@@ -71,17 +71,23 @@ export const free = (db: D1Database, idea: string): D1PreparedStatement[] => [
 // ---------- asking for a taken idea (server/rules.ts, rule 4) ----------
 // Who may ask is checked by the caller. The rest is in each WHERE: of a no and a freeing at the same instant, one wins.
 
-/** Asks whoever has an idea to free it: true when a request is waiting. Asking again changes nothing, its date neither.
- *  False when the idea is free or received, held by who asks, or refused less than ASK_AGAIN_DAYS ago. */
-export async function ask(db: D1Database, idea: string, by: Holder): Promise<boolean> {
-  const r = await db
+/** Asks whoever has an idea to free it. Their name as a holder, for the one call that opens the request, to tell them;
+ *  'waiting' when one is open already: nothing changes, its date neither. Null when the idea is free or received, held by
+ *  who asks, or refused less than ASK_AGAIN_DAYS ago. */
+export async function ask(db: D1Database, idea: string, by: Holder): Promise<Holder | 'waiting' | null> {
+  const opened = await db
     .prepare(
-      `UPDATE gift_ideas SET asked_at=CASE WHEN ${OPEN} THEN asked_at ELSE ? END, refused_at=NULL
-      WHERE id=? AND received_on IS NULL AND holder_kind IS NOT NULL AND NOT (${HELD_BY}) AND (refused_at IS NULL OR refused_at<=?)`,
+      `UPDATE gift_ideas SET asked_at=?, refused_at=NULL WHERE id=? AND received_on IS NULL AND holder_kind IS NOT NULL
+        AND NOT (${HELD_BY}) AND (asked_at IS NULL OR refused_at<=?) RETURNING holder_kind kind, holder_id id`,
     )
     .bind(new Date().toISOString(), idea, by.kind, by.id, ago(ASK_AGAIN_DAYS))
-    .run();
-  return r.meta.changes === 1;
+    .first<Holder>();
+  if (opened) return opened;
+  const open = await db
+    .prepare(`SELECT 1 FROM gift_ideas WHERE id=? AND received_on IS NULL AND NOT (${HELD_BY}) AND ${OPEN}`)
+    .bind(idea, by.kind, by.id)
+    .first();
+  return open ? 'waiting' : null;
 }
 
 /** The holder answers: yes frees the idea, no keeps it. False when no request waits for them (any more). */

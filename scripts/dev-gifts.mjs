@@ -7,6 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 
 const ROOT = join(import.meta.dirname, '..'),
   OTHER = resolve(process.env.POCHETTE_DIR || join(ROOT, '../pochette')),
@@ -140,6 +141,14 @@ run(
       asked('alex', 4, 'Un jeu de cartes', '14 $', 'account', 'marc', null, 8),
     ]),
 );
+/** Shows the emails a server would have sent (there is no mail key here), and nothing else it prints. */
+const showEmails = out => {
+  let on = false;
+  createInterface({ input: out }).on('line', l => {
+    on = l.includes('[simulated email]') || (on && !l.includes('[wrangler'));
+    if (on) console.log(l);
+  });
+};
 for (const [app, port] of Object.entries(PORTS)) {
   const s = spawn(
     BIN,
@@ -157,9 +166,10 @@ for (const [app, port] of Object.entries(PORTS)) {
     ],
     {
       cwd: join(AT, app),
-      stdio: ['ignore', 'ignore', 'inherit'],
+      stdio: ['ignore', 'pipe', 'inherit'],
     },
   );
+  showEmails(s.stdout);
   process.on('exit', () => s.kill());
   // One after the other: both look for a free debugging port.
   for (let i = 0; i < 120 && !(await fetch(`http://127.0.0.1:${port}/`).catch(() => null))?.ok; i++)
@@ -179,6 +189,7 @@ Asking to free a taken idea:
   Asked 2 days ago, waiting: « Un parapluie rouge » (Mia's list; Lise answers in Pochette, Alex waits) and « Une grande
   tasse » (Alex's own list; Zoé answers by her link, Lise and Marc wait in Pochette, Alex sees nothing).
   Asked 8 days ago, no answer from Marc: « Une lampe de poche » (Alex may free it) and « Un jeu de cartes » (Lise may).
+  Asking emails a holder who has an account: nothing is sent, the email shows here.
 
 Use a private window for a second person.
 Ctrl+C stops both.`);
