@@ -30,7 +30,7 @@ import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '
 import { claimInfo, claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
-import { answerNotice, picker, pickerPhoto, releaseHeld, savePicks } from '../../server/gifts.ts';
+import { answerAsked, answerNotice, picker, pickerPhoto, releaseHeld, savePicks } from '../../server/gifts.ts';
 import { groupView, createGroupExchange } from '../../server/groups.ts';
 import { manage, newGroup } from '../../server/manage.ts';
 import type { Env, Body } from '../../server/types.ts';
@@ -81,6 +81,7 @@ on('GET', '/me/gifts/:person', (env, req, b, { person }) => picker(env, req, per
 on('PUT', '/me/gifts/:person', (env, req, b, { person }) => savePicks(env, req, person, b));
 on('GET', '/gift-photos/:idea', (env, req, b, { idea }) => pickerPhoto(env, req, idea));
 on('DELETE', '/me/held/:idea', (env, req, b, { idea }) => releaseHeld(env, req, idea));
+on('POST', '/me/held/:idea/answer', (env, req, b, { idea }) => answerAsked(env, req, idea, b));
 on('POST', '/me/notices/:id/keep', (env, req, b, { id }) => answerNotice(env, req, id, true));
 on('DELETE', '/me/notices/:id', (env, req, b, { id }) => answerNotice(env, req, id, false));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));

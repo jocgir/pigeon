@@ -9,7 +9,7 @@ import { formatList, formatMoney } from 'descaps-common/i18n';
 import { h, tx, lang } from './lang.ts';
 import { wishList, mineList } from './wishes.ts';
 import { sortable } from './sortable.ts';
-import { childrenCard, giftNotices, heldCard, onGiftClick, openPicker, pickRow } from './gifts.ts';
+import { childrenCard, giftNotices, giftsAsked, heldCard, onGiftClick, openPicker, pickRow } from './gifts.ts';
 import { MAX_LINKS, type Wish } from '../../shared/api.ts';
 
 let M: MeView | null = null,
@@ -99,7 +99,7 @@ function renderMe(welcome?: boolean): void {
     <h1 style="font-size:clamp(30px,5vw,44px);margin-top:4px">${esc(g.name)}</h1>
    </section>
    ${!m.me.active ? `<div class="note">${h('me.notPlaying')}</div>` : ''}
-   ${m.gifts ? giftNotices(m.gifts) : ''}
+   ${m.gifts ? giftsAsked(m.gifts) + giftNotices(m.gifts) : ''}
    ${coupleCard(m)}
    ${manual && !rec && m.me.active ? declareCard(m) : ''}
    ${

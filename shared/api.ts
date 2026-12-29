@@ -73,6 +73,7 @@ export interface GiftsView {
   signedIn: boolean; // signed in as this participant: they can pick
   children: { id: string; name: string; wishes: Wish[] }[]; // my children in this exchange, whose lists I can fill
   held: { id: string; title: string }[]; // taken by me here, and no longer shown in the exchange
+  asked: { id: string; title: string; next: string }[]; // taken by me here, and I am asked to free it; from `next`, it may be freed without my answer
   notices: GiftNotice[];
 }
 /** A member of the Potluck group in a participant. A couple taking part together is one participant with two. */

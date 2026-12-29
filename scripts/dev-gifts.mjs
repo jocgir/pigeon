@@ -1,7 +1,8 @@
 // Pigeon and Pochette (../pochette, or POCHETTE_DIR) side by side on this computer, on one shared local database with
 // made-up people, gift lists and two exchanges, to try « Pick from my list ». Starts over each time, in a folder of its
 // own (.wrangler/dev-gifts, or the first argument): the databases of « npm run dev » are not touched.
-// Usage: npm run dev:gifts, then open the addresses it prints. Ctrl+C stops both.
+// Usage: npm run dev:gifts, then open the addresses it prints. Ctrl+C stops both. PIGEON_PORT and POCHETTE_PORT change the
+// ports, to run a second one (in a folder of its own).
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const ROOT = join(import.meta.dirname, '..'),
   OTHER = resolve(process.env.POCHETTE_DIR || join(ROOT, '../pochette')),
   AT = resolve(process.argv[2] || join(ROOT, '.wrangler/dev-gifts')),
   BIN = join(ROOT, 'node_modules/.bin/wrangler');
-const PORTS = { pigeon: 8790, pochette: 8799 };
+const PORTS = { pigeon: Number(process.env.PIGEON_PORT) || 8790, pochette: Number(process.env.POCHETTE_PORT) || 8799 };
 if (!existsSync(join(OTHER, 'node_modules'))) throw new Error(`Pochette is not in ${OTHER}, or « npm install » was not run there.`);
 if (existsSync(AT) && !existsSync(join(AT, 'made-by-dev-gifts'))) throw new Error(`${AT} is not a folder of this script.`);
 rmSync(AT, { recursive: true, force: true });
@@ -98,6 +99,16 @@ const exchange = (id, group, name, who) =>
     who.filter(p => people[p]).map(p => [`${id}-${p}`, `${group}-${p}`, people[p]]),
   );
 const idea = (list, n, title, price) => [`${list}-${n}`, list, title, '[]', price, n, T];
+/** An idea taken, and asked for `days` days ago. */
+const ago = days => new Date(Date.now() - days * 864e5).toISOString();
+const asked = (list, n, title, price, kind, holder, exchange, days) => [
+  ...idea(list, n, title, price),
+  kind,
+  holder,
+  exchange,
+  ago(days + 1),
+  ago(days),
+];
 run(
   'DB',
   exchange('noel', 'family', 'Noël en famille', family) +
@@ -121,6 +132,12 @@ run(
       idea('alex', 1, 'Une lampe de lecture', '40 $'),
       idea('alex', 2, 'Des bas de laine', '20 $'),
       idea('lise', 0, 'Du thé', '12 $'),
+    ]) +
+    insert('gift_ideas', 'id,list_id,title,links,price,pos,created,holder_kind,holder_id,exchange,reserved_at,asked_at', [
+      asked('mia', 3, 'Un parapluie rouge', '22 $', 'account', 'lise', null, 2),
+      asked('mia', 4, 'Une lampe de poche', '16 $', 'account', 'marc', null, 8),
+      asked('alex', 3, 'Une grande tasse', '18 $', 'person', 'bureau-zoe', 'bureau', 2),
+      asked('alex', 4, 'Un jeu de cartes', '14 $', 'account', 'marc', null, 8),
     ]),
 );
 for (const [app, port] of Object.entries(PORTS)) {
@@ -157,5 +174,11 @@ To be someone, in the browser's console on either page (the cookie serves both):
   dev-alex  Mia's parent, organizes both exchanges, has a list and Mia's
   dev-lise, dev-marc  relatives        dev-mia  the child        dev-rose  at the office
 Zoé has no account, only her link: http://127.0.0.1:${PORTS.pigeon}/#me=bureau-zoe-token
+
+Asking to free a taken idea:
+  Asked 2 days ago, waiting: « Un parapluie rouge » (Mia's list; Lise answers in Pochette, Alex waits) and « Une grande
+  tasse » (Alex's own list; Zoé answers by her link, Lise and Marc wait in Pochette, Alex sees nothing).
+  Asked 8 days ago, no answer from Marc: « Une lampe de poche » (Alex may free it) and « Un jeu de cartes » (Lise may).
+
 Use a private window for a second person.
 Ctrl+C stops both.`);

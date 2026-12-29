@@ -11,10 +11,10 @@ import type { GiftNotice, GiftPicker, GiftsView, PickIdea, Wish } from '../share
 import { accountMembers } from 'descaps-common';
 import { peopleOf, meByToken, nameOf } from './access.ts';
 import { plAccount, requestLang, type PlAccount } from './potluck.ts';
-import { cancelExchange, dismiss, release, reserve, takeAgain, tell, type Holder } from './reservations.ts';
-import { takenFor } from './rules.ts';
+import { answer, cancelExchange, dismiss, FREE, release, reserve, takeAgain, tell, type Holder } from './reservations.ts';
+import { ANSWER_DAYS, takenFor } from './rules.ts';
 import { fail, json, now, rid } from './util.ts';
-import type { Env, GroupRow, IdsBody, Slot, WishRow } from './types.ts';
+import type { AnswerBody, Env, GroupRow, IdsBody, Slot, WishRow } from './types.ts';
 
 export const MAX_WISHES = 60;
 const TABLES = ['gift_ideas', 'gift_lists', 'gift_list_people', 'gift_notices', 'gift_photos'];
@@ -30,10 +30,12 @@ const parse = (s: string): string[] => {
 };
 
 const found = new WeakSet<D1Database>();
-/** Whether Pochette's tables are in this database. */
+/** Whether Pochette's tables are in this database, up to date: with those of before its 0002 (asking to free an idea), the
+ *  shared SQL would fail, so it is as if they were not there. */
 export async function hasGifts(env: Env): Promise<boolean> {
   if (found.has(env.DB)) return true;
-  const r = await env.DB.prepare(`SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name ${inJson}`)
+  const r = await env.DB.prepare(`SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name ${inJson}
+      AND (name<>'gift_ideas' OR (instr(sql, 'asked_at') AND instr(sql, 'refused_at')))`)
     .bind(JSON.stringify(TABLES))
     .first<{ n: number }>();
   if (r?.n !== TABLES.length) return false;
@@ -164,9 +166,11 @@ export interface GiftRow extends ListRef {
   holder_kind: string | null;
   holder_id: string | null;
   exchange: string | null;
+  asked_at: string | null;
+  refused_at: string | null;
 }
 const GIFT = `gi.id gift_id, gi.list_id, gl.name list_name, gi.title g_title, gi.links g_links, gi.price g_price, gi.note g_note,
-  gi.photo g_photo, gi.holder_kind, gi.holder_id, gi.exchange, gl.owner, gl.child, gl.hide,
+  gi.photo g_photo, gi.holder_kind, gi.holder_id, gi.exchange, gi.asked_at, gi.refused_at, gl.owner, gl.child, gl.hide,
   (SELECT json_group_array(member_id) FROM gift_list_people WHERE list_id=gl.id) people`;
 export type AnyWish = WishRow & Partial<GiftRow>;
 export const isGift = (w: AnyWish): w is WishRow & GiftRow => !!w.gift_id;
@@ -263,7 +267,7 @@ export async function giftsView(
       WHERE gi.received_on IS NULL AND ${OF_EXCHANGE} AND gi.holder_id ${inJson} ORDER BY gi.reserved_at`)
           .bind(...OF(g), JSON.stringify(v.holders.map(h => h.id)))
           .all<GiftRow>()
-      ).results;
+      ).results.filter(i => takenFor(i, v.holders) === 'me' && relation(i, v) !== 'own');
   return {
     pochette: env.POCHETTE_URL || 'https://pochette.descaps.ca',
     signedIn: !!v.me,
@@ -276,9 +280,14 @@ export async function giftsView(
     })),
     // No list's name here: it could say whom they drew to someone behind them. Nor an idea of the list of someone who
     // looks from this space (a couple's other half).
-    held: held
-      .filter(i => takenFor(i, v.holders) === 'me' && !seen.has(i.gift_id) && relation(i, v) !== 'own')
-      .map(i => ({ id: i.gift_id, title: i.g_title })),
+    held: held.filter(i => !seen.has(i.gift_id)).map(i => ({ id: i.gift_id, title: i.g_title })),
+    asked: held
+      .filter(i => i.asked_at && !i.refused_at)
+      .map(i => ({
+        id: i.gift_id,
+        title: i.g_title,
+        next: new Date(Date.parse(i.asked_at as string) + ANSWER_DAYS * 864e5).toISOString(),
+      })),
     notices: await noticesOf(env, p, g, v),
   } satisfies GiftsView;
 }
@@ -317,12 +326,28 @@ export async function answerNotice(env: Env, req: Request, id: string, keep: boo
   }
   return json({ ok: true });
 }
-/** DELETE /me/held/:idea: gives back an idea taken here that the exchange no longer shows. */
-export async function releaseHeld(env: Env, req: Request, idea: string): Promise<Response> {
+/** Which of the holders this participant is has this idea; 404 when none. Whoever receives it gets that 404 too, taken or
+ *  not: in a couple, the other half may be the one who holds it. */
+async function holderHere(env: Env, req: Request, idea: string): Promise<Holder> {
   const { p } = await meByToken(env, req);
   if (!(await hasGifts(env))) return fail(404, 'request.notFound');
-  for (const h of (await viewerOf(env, req, p)).holders) if (await release(env.DB, idea, h)) return json({ ok: true });
-  return fail(404, 'wish.notFound');
+  const v = await viewerOf(env, req, p);
+  if (v.blind) fail(503, 'request.serverError');
+  const i = await env.DB.prepare(`SELECT ${GIFT} FROM gift_ideas gi JOIN gift_lists gl ON gl.id=gi.list_id WHERE gi.id=?`)
+    .bind(idea)
+    .first<GiftRow>();
+  const who = i && relation(i, v) !== 'own' && v.holders.find(h => h.kind === i.holder_kind && h.id === i.holder_id);
+  return who || fail(404, 'wish.notFound');
+}
+/** DELETE /me/held/:idea: gives back an idea taken here that the exchange no longer shows. */
+export async function releaseHeld(env: Env, req: Request, idea: string): Promise<Response> {
+  return (await release(env.DB, idea, await holderHere(env, req, idea))) ? json({ ok: true }) : fail(404, 'wish.notFound');
+}
+/** POST /me/held/:idea/answer { free }: someone asks for an idea I took to be freed (in Pochette); yes, or no. */
+export async function answerAsked(env: Env, req: Request, idea: string, b: AnswerBody): Promise<Response> {
+  const who = await holderHere(env, req, idea),
+    yes = typeof b.free === 'boolean' ? b.free : fail(400, 'wish.noRequest');
+  return (await answer(env.DB, idea, who, yes)) ? json({ ok: true }) : fail(409, 'wish.noRequest');
 }
 
 // ---------- picking ----------
@@ -453,7 +478,6 @@ export async function savePicks(env: Env, req: Request, id: string, b: IdsBody):
 // organizer.ts). Those that keep them (cancelling the draw, pausing someone, an idea no longer shown) keep these too.
 // An answer to the organizer never depends on what was freed: they may be the one who receives.
 
-const FREE = 'holder_kind=NULL, holder_id=NULL, exchange=NULL, reserved_at=NULL';
 const isOne = (hs: Holder[]): string => `(${hs.map(() => '(i.holder_kind=? AND i.holder_id=?)').join(' OR ')})`;
 const flat = (hs: Holder[]): string[] => hs.flatMap(h => [h.kind, h.id]);
 /** Frees the ideas matching `where` (SQL on gift_ideas i) and tells whoever held them (« I am giving it anyway »). */
@@ -506,7 +530,7 @@ export async function freeForDeletion(env: Env, g: GroupRow): Promise<void> {
     .run();
 }
 /** `gone` joins `keep` (a couple), before their wishes are put together: their reservations are the couple's, but not
- *  those in each other's list, and an idea both show is shown once. */
+ *  those in each other's list, and an idea both show is shown once. A request to free one stays: the holder is the same. */
 export async function joinGifts(env: Env, g: GroupRow, keep: Slot, gone: Slot): Promise<void> {
   if (!(await hasGifts(env))) return;
   const hs = [...(await holdersOf(env, keep)), ...(await holdersOf(env, gone))];

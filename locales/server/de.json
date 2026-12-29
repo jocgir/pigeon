@@ -73,5 +73,6 @@
   "wish.taken": "Darum kümmert sich schon jemand.",
   "wish.reserveLater": "In den Listen der anderen kannst du ab dem {date} reservieren. Bis dahin ist jede Liste der Person vorbehalten, die sie gezogen hat.",
   "wish.inPochette": "Diese Idee wird in Pochette geändert.",
-  "wish.surprise": "Du lässt dich bei dieser Liste überraschen: Du kannst dort nichts reservieren, ohne zu erfahren, was vergeben ist."
+  "wish.surprise": "Du lässt dich bei dieser Liste überraschen: Du kannst dort nichts reservieren, ohne zu erfahren, was vergeben ist.",
+  "wish.noRequest": "Für diese Idee gibt es keine Anfrage mehr zu beantworten."
 }

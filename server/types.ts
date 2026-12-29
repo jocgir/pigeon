@@ -143,6 +143,10 @@ export interface WishBody {
 export interface IdsBody {
   ids?: unknown;
 }
+/** The answer to a request to free an idea: free it, or not. */
+export interface AnswerBody {
+  free?: unknown;
+}
 /** « I drew… » (a draw made elsewhere). */
 export interface ReceiverBody {
   receiver?: unknown;

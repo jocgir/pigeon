@@ -73,5 +73,6 @@
   "wish.taken": "Se ne sta già occupando qualcuno.",
   "wish.reserveLater": "Nelle liste degli altri si può prenotare dal {date}. Fino ad allora, ogni lista è riservata alla persona che l’ha pescata.",
   "wish.inPochette": "Questa idea si modifica in Pochette.",
-  "wish.surprise": "Mantieni la sorpresa per questa lista: non puoi prenotare senza scoprire che cosa è già preso."
+  "wish.surprise": "Mantieni la sorpresa per questa lista: non puoi prenotare senza scoprire che cosa è già preso.",
+  "wish.noRequest": "Non c’è più nessuna richiesta a cui rispondere per questa idea."
 }

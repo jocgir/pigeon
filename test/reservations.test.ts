@@ -20,10 +20,17 @@ test('the reservation module is the same in both apps', { skip }, () => {
 });
 test('the tables the tests use are those of Pochette', { skip }, () => {
   assert.equal(copied(here('test/fixtures/pochette.sql')), there('migrations/0001_initial.sql'));
-  assert.deepEqual(readdirSync(join(dir, 'migrations')), ['0001_initial.sql'], 'a new migration of Pochette: update the fixture');
+  assert.equal(copied(here('test/fixtures/pochette-0002.sql')), there('migrations/0002_ask_release.sql'));
+  assert.deepEqual(
+    readdirSync(join(dir, 'migrations')).sort(),
+    ['0001_initial.sql', '0002_ask_release.sql'],
+    'a new migration of Pochette: add its copy',
+  );
 });
-test('the shared rule is the same in both apps', { skip }, () => {
-  const rule = (s: string) => /export const CANCEL_FREES = (true|false);/.exec(s)?.[1];
-  assert.ok(rule(here('server/rules.ts')));
-  assert.equal(rule(here('server/rules.ts')), rule(there('server/rules.ts')));
+test('the shared rules are the same in both apps', { skip }, () => {
+  for (const name of ['CANCEL_FREES', 'ANSWER_DAYS', 'ASK_AGAIN_DAYS']) {
+    const rule = (s: string) => new RegExp(`export const ${name} = (\\w+);`).exec(s)?.[1];
+    assert.ok(rule(here('server/rules.ts')), name);
+    assert.equal(rule(here('server/rules.ts')), rule(there('server/rules.ts')), name);
+  }
 });

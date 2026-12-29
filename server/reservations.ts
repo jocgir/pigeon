@@ -9,7 +9,7 @@
 //
 // The holder is the person, not the place: a Pigeon participant signed in with an account must be passed as that account,
 // or they would be « someone else » in Pochette; people.id is for a participant without one.
-import { CANCEL_FREES } from './rules.ts';
+import { ANSWER_DAYS, ASK_AGAIN_DAYS, CANCEL_FREES } from './rules.ts';
 
 export type HolderKind = 'account' | 'link' | 'person';
 export interface Holder {
@@ -19,7 +19,11 @@ export interface Holder {
 export type NoticeKind = 'removed' | 'released' | 'exchange';
 
 const HELD_BY = 'holder_kind=? AND holder_id=?';
-const FREE = 'holder_kind=NULL, holder_id=NULL, exchange=NULL, reserved_at=NULL';
+/** What freeing an idea writes. A request to free it belongs to the reservation: it goes with it. */
+export const FREE = 'holder_kind=NULL, holder_id=NULL, exchange=NULL, reserved_at=NULL, asked_at=NULL, refused_at=NULL';
+/** A request without an answer. */
+const OPEN = 'asked_at IS NOT NULL AND refused_at IS NULL';
+const ago = (days: number): string => new Date(Date.now() - days * 864e5).toISOString();
 const newId = (): string => crypto.randomUUID();
 
 /** Takes an idea. False when someone else has it, or when it is received or gone. Taking it twice changes nothing. */
@@ -63,6 +67,43 @@ export const free = (db: D1Database, idea: string): D1PreparedStatement[] => [
   tell(db, 'released', 'i.id=?', idea),
   db.prepare(`UPDATE gift_ideas SET ${FREE} WHERE id=? AND received_on IS NULL`).bind(idea),
 ];
+
+// ---------- asking for a taken idea (server/rules.ts, rule 4) ----------
+// Who may ask is checked by the caller. The rest is in each WHERE: of a no and a freeing at the same instant, one wins.
+
+/** Asks whoever has an idea to free it: true when a request is waiting. Asking again changes nothing, its date neither.
+ *  False when the idea is free or received, held by who asks, or refused less than ASK_AGAIN_DAYS ago. */
+export async function ask(db: D1Database, idea: string, by: Holder): Promise<boolean> {
+  const r = await db
+    .prepare(
+      `UPDATE gift_ideas SET asked_at=CASE WHEN ${OPEN} THEN asked_at ELSE ? END, refused_at=NULL
+      WHERE id=? AND received_on IS NULL AND holder_kind IS NOT NULL AND NOT (${HELD_BY}) AND (refused_at IS NULL OR refused_at<=?)`,
+    )
+    .bind(new Date().toISOString(), idea, by.kind, by.id, ago(ASK_AGAIN_DAYS))
+    .run();
+  return r.meta.changes === 1;
+}
+
+/** The holder answers: yes frees the idea, no keeps it. False when no request waits for them (any more). */
+export async function answer(db: D1Database, idea: string, who: Holder, yes: boolean): Promise<boolean> {
+  const r = await db
+    .prepare(`UPDATE gift_ideas SET ${yes ? FREE : 'refused_at=?'} WHERE id=? AND received_on IS NULL AND ${HELD_BY} AND ${OPEN}`)
+    .bind(...(yes ? [] : [new Date().toISOString()]), idea, who.kind, who.id)
+    .run();
+  return r.meta.changes === 1;
+}
+
+/** Frees an idea asked for ANSWER_DAYS ago or more, without an answer, and tells whoever had it. False otherwise, and then
+ *  nobody is told: both statements ask for the same thing, in one transaction. */
+export async function force(db: D1Database, idea: string, by: Holder): Promise<boolean> {
+  const where = 'i.id=? AND i.asked_at<=? AND i.refused_at IS NULL AND NOT (i.holder_kind=? AND i.holder_id=?)',
+    binds = [idea, ago(ANSWER_DAYS), by.kind, by.id];
+  const [, freed] = await db.batch([
+    tell(db, 'released', where, ...binds),
+    db.prepare(`UPDATE gift_ideas AS i SET ${FREE} WHERE i.received_on IS NULL AND ${where}`).bind(...binds),
+  ]);
+  return freed.meta.changes === 1;
+}
 
 /** An exchange of Pigeon is cancelled: what was reserved in it is free again everywhere (server/rules.ts, rule 2). */
 export async function cancelExchange(db: D1Database, exchange: string): Promise<void> {

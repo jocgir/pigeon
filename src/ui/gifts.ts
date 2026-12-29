@@ -2,11 +2,19 @@
 // parent of; and, for whoever took one, what they still hold and the notices.
 import type { GiftPicker, GiftsView, MeView, PickIdea } from '../../shared/api.ts';
 import { formatList } from 'descaps-common/i18n';
-import { $, $$, app, esc, toast } from './dom.ts';
+import { $, $$, app, dayMonth, esc, toast } from './dom.ts';
 import { api, type Auth } from './api.ts';
 import { footer, top } from './layout.ts';
 import { h, lang, tx } from './lang.ts';
 
+/** What I took in this exchange and am asked to free: my answer. */
+export const giftsAsked = (g: GiftsView): string =>
+  g.asked
+    .map(
+      i =>
+        `<div class="note" data-asked="${esc(i.id)}">${h('gifts.asked', { title: i.title, next: dayMonth(i.next) })}<div class="row mt"><button class="btn sm" data-let>${h('gifts.askedYes')}</button><button class="btn sm ghost" data-hold>${h('gifts.askedNo')}</button></div></div>`,
+    )
+    .join('');
 /** What I had taken in this exchange, free again or no longer in its list. */
 export const giftNotices = (g: GiftsView): string =>
   g.notices
@@ -108,14 +116,16 @@ export async function openPicker(m: MeView, id: string, auth: Auth, back: (chang
     }
   };
 }
-/** A click on a notice or on an idea still held. True when it was one. */
+/** A click on a request, on a notice or on an idea still held. True when it was one. */
 export async function onGiftClick(t: Element, auth: Auth, reload: () => Promise<void>): Promise<boolean> {
   const notice = t.closest<HTMLElement>('[data-notice]')?.dataset.notice,
     keep = !!t.closest('[data-keep]'),
-    held = t.closest<HTMLElement>('[data-unhold]')?.dataset.unhold;
-  if (!held && !(notice && (keep || t.closest('[data-dismiss]')))) return false;
+    held = t.closest<HTMLElement>('[data-unhold]')?.dataset.unhold,
+    asked = t.closest('[data-let], [data-hold]') && t.closest<HTMLElement>('[data-asked]')?.dataset.asked;
+  if (!held && !asked && !(notice && (keep || t.closest('[data-dismiss]')))) return false;
   try {
-    if (held) await api('DELETE', '/me/held/' + encodeURIComponent(held), null, auth);
+    if (asked) await api('POST', `/me/held/${encodeURIComponent(asked)}/answer`, { free: !!t.closest('[data-let]') }, auth);
+    else if (held) await api('DELETE', '/me/held/' + encodeURIComponent(held), null, auth);
     else await api(keep ? 'POST' : 'DELETE', `/me/notices/${encodeURIComponent(notice as string)}${keep ? '/keep' : ''}`, null, auth);
   } catch (err) {
     toast((err as Error).message, 4000);

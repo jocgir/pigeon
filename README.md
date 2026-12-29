@@ -48,7 +48,7 @@ How it works: `scripts/pwa.mjs` holds the name, the colours and the logo; `publi
 | `migrations/*.sql` | The D1 database tables, one migration per change, in order. They are tracked in the `pigeon_migrations` table, so the database can be shared with another app |
 | `scripts/import-json.mjs` | Imports a group made elsewhere (for example extracted from Pikkado): participants, lists, links and pictures. See the top of the file. A couple registered as one entry becomes one participant with no member; once the exchange is linked to the group, the organizer links it to both members (the participant's ⋯, « Link to a member of the group », then « Take part together with … »), even after it declared |
 | `server/joint.ts` | Taking part together: joining two participants into one (members, lists, exclusions, reservations), splitting them, and linking a participant to the members it is |
-| `server/gifts.ts` | Picking from Pochette's lists: the only code that reads its tables (`gift_…`, in the same database), and what becomes of the reservations when a draw is made again, someone leaves or the exchange is deleted. Without those tables, Pigeon works as before |
+| `server/gifts.ts` | Picking from Pochette's lists: the only code that reads its tables (`gift_…`, in the same database), and what becomes of the reservations when a draw is made again, someone leaves or the exchange is deleted. When someone asks in Pochette for an idea taken here to be freed, whoever holds it answers in their space. Without those tables, or with those of before Pochette's migration `0002`, Pigeon works as before |
 | `server/reservations.ts`, `server/rules.ts` | Reserving and freeing an idea of Pochette. `reservations.ts` is a copy of Pochette's file: change it there first |
 | `wrangler.example.toml` | Template of the Cloudflare configuration. Your `wrangler.toml` (with your database id) is not in git |
 
@@ -67,7 +67,7 @@ Then open http://localhost:8788.
 
 `npm run dev` bundles the UI once at startup. To rebundle it on every change in `src/ui/`, also run `npm run build:ui -- --watch` in another terminal, then reload the page.
 
-`npm run dev:gifts` starts Pigeon and [Pochette](https://github.com/jocgir/pochette) (in `../pochette`, with its `npm install` done) on one shared local database, apart from yours, with made-up people, lists and exchanges.
+`npm run dev:gifts` starts Pigeon and [Pochette](https://github.com/jocgir/pochette) (in `../pochette`, or where `POCHETTE_DIR` says, with its `npm install` done) on one shared local database, apart from yours, with made-up people, lists, exchanges and requests to free an idea. `PIGEON_PORT` and `POCHETTE_PORT` change the ports.
 
 ## Tests
 
@@ -87,7 +87,7 @@ npm run lint
 - `test/potluck.test.mjs` checks the groups with the shared session: a valid, expired or unknown session, a participant with no invitation, a manager of the group; managing the group from Pigeon through descaps-common's `manageApi` (managers only, a member refused everywhere, a member who took part in an exchange kept inactive, a new name followed into the exchanges), and creating a group refused without a confirmed address, on Potluck's real schema.
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition, and the protections (JSON only, at most 10 exchanges an hour from one address).
-- `test/gifts.test.mjs` checks picking from Pochette's lists on a real local database, with Pochette itself running when it is in `../pochette`: one idea taken at once from two exchanges and Pochette, every answer to whoever receives the same whether an idea is taken or not, and each way a reservation is freed. `test/gifts-migrations.test.mjs` runs both apps' migrations in both orders, and on a database already in use. `test/reservations.test.ts` compares the files copied from Pochette with the originals (skipped when Pochette is not there, as on GitHub).
+- `test/gifts.test.mjs` checks picking from Pochette's lists on a real local database, with Pochette itself running when it is in `../pochette`: one idea taken at once from two exchanges and Pochette, every answer to whoever receives the same whether an idea is taken, asked for or not, a request to free an idea answered here or freed in Pochette, and each way a reservation is freed. `test/gifts-migrations.test.mjs` runs both apps' migrations in both orders, and on a database already in use. `test/reservations.test.ts` compares the files copied from Pochette with the originals (skipped when Pochette is not there, as on GitHub).
 - `test/pwa.test.mjs` checks the installable app: the icons' sizes, a manifest per language from the build, and the service worker run against a fake network: no `/api` response (with a session cookie, even with cacheable headers, GET or not, a navigation or not) is ever cached or answered by the worker.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 

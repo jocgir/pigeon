@@ -31,7 +31,10 @@ const pigeon = app('pigeon', mine),
     'pigeon-before',
     mine.filter(([, f]) => f < '0006'),
   ),
-  pochette = app('pochette', [[join(ROOT, 'test/fixtures/pochette.sql'), '0001_initial.sql']]);
+  pochette = app('pochette', [
+    [join(ROOT, 'test/fixtures/pochette.sql'), '0001_initial.sql'],
+    [join(ROOT, 'test/fixtures/pochette-0002.sql'), '0002_ask_release.sql'],
+  ]);
 const d1 = async (cwd, db, ...args) =>
   (await run(join(ROOT, 'node_modules/.bin/wrangler'), ['d1', ...args, '--local', '--persist-to', join(DIR, db)], { cwd })).stdout;
 const migrate = (cwd, db) => d1(cwd, db, 'migrations', 'apply', 'DB');

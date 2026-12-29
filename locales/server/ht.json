@@ -72,6 +72,7 @@
   "wish.reserveLater": "Nan lis lòt moun yo, ou ka rezève apati {date}. Jouk lè sa a, chak lis rezève pou moun ki te tire l la.",
   "wish.inPochette": "Se nan Pochette yo chanje lide sa a.",
   "wish.surprise": "Ou kenbe sipriz la pou lis sa a: ou pa ka rezève ladan l san ou pa aprann sa ki pran deja.",
+  "wish.noRequest": "Pa gen demann ankò pou reponn pou lide sa a.",
   "request.jsonExpected": "Nou tann JSON",
   "exchange.tooMany": "Twòp echanj kreye depi aparèy sa a. Eseye ankò nan inèdtan."
 }
