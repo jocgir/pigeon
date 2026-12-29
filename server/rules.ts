@@ -1,4 +1,4 @@
-// The rules of Pochette (its server/rules.ts) that Pigeon needs. Rules 1 and 2 are proposed, not confirmed. Keep the two alike.
+// The rules of Pochette (its server/rules.ts) that Pigeon needs. All are confirmed. Keep the two alike.
 import type { Holder } from './reservations.ts';
 
 /** Rule 1. What someone learns of an idea: free, taken by them, or « taken », never by whom nor in which exchange.
@@ -10,7 +10,7 @@ export const takenFor = (i: { holder_kind: string | null; holder_id: string | nu
  *  the idea again if the gift is already bought. false: the reservations outlive the exchange. */
 export const CANCEL_FREES = true;
 
-/** Rule 4, confirmed. Someone may ask, in Pochette, whoever took an idea to free it; the holder answers there or here. After
+/** Rule 4. Someone may ask, in Pochette, whoever took an idea to free it; the holder answers there or here. After
  *  this many days without an answer, the idea may be freed without them. */
 export const ANSWER_DAYS = 7;
 /** Rule 4 too. After a no, how many days before asking again. */
