@@ -15,6 +15,7 @@ import { now, rid, fail, json } from './util.ts';
 import { meByToken, peopleOf, personOf, drawMap, namesOf, nameOf } from './access.ts';
 import { isManual, refreshComplete } from './draw.ts';
 import { plAccount, plMembers, plTies } from './potluck.ts';
+import { joinGifts } from './gifts.ts';
 import type { LangChoice } from 'descaps-common/i18n';
 import type { Env, GroupRow, Slot } from './types.ts';
 
@@ -105,6 +106,7 @@ export async function addMember(env: Env, g: GroupRow, p: Slot, memberId: string
 }
 /** `gone` joins `keep`: its members, ideas, exclusions, reservations, and its declaration as a receiver if any. */
 async function merge(env: Env, g: GroupRow, keep: Slot, gone: Slot): Promise<void> {
+  await joinGifts(env, g, keep, gone);
   const DB = env.DB;
   const last =
     (await DB.prepare('SELECT COALESCE(MAX(pos),-1)+1 n FROM wishes WHERE person=?').bind(keep.id).first<{ n: number }>())?.n || 0;

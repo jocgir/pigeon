@@ -26,3 +26,5 @@ database_id = "replace-with-the-potluck-database-id"
 # The session cookie is set for this whole domain when Pigeon is on it (pigeon.descaps.ca): one sign-in for every app.
 # Elsewhere (pages.dev, localhost) the cookie is for the host only.
 COOKIE_DOMAIN = "descaps.ca"
+# Where Pochette, the gift lists' app, answers. Its tables (gift_…) are in this same database; without them, unused.
+# POCHETTE_URL = "https://pochette.descaps.ca"

@@ -45,7 +45,7 @@ export function wishList(ws: Wish[], name: string, lockedUntil?: string, members
     .map(
       w => `<li class="${w.reserved === 'other' ? 'taken' : ''}">${pic(w)}${text(w, members)}
    ${price(w)}
-   ${w.reserved === 'other' ? `<span class="res" style="color:var(--soft)">${h('wishes.taken')}</span>` : lockedUntil ? `<span class="res" style="color:var(--soft)">${h('wishes.reservableFrom', { date: lockedUntil })}</span>` : `<button class="btn sm ghost" data-reserve="${esc(w.id)}" ${w.reserved === 'me' ? `aria-pressed="true" title="${h('wishes.mineTitle')}"` : ''}>${h('wishes.reserve')}${w.reserved === 'me' ? ' ✓' : ''}</button>`}</li>`,
+   ${w.reserved === undefined ? '' : w.reserved === 'other' ? `<span class="res" style="color:var(--soft)">${h('wishes.taken')}</span>` : lockedUntil ? `<span class="res" style="color:var(--soft)">${h('wishes.reservableFrom', { date: lockedUntil })}</span>` : `<button class="btn sm ghost" data-reserve="${esc(w.id)}" ${w.reserved === 'me' ? `aria-pressed="true" title="${h('wishes.mineTitle')}"` : ''}>${h('wishes.reserve')}${w.reserved === 'me' ? ' ✓' : ''}</button>`}</li>`,
     )
     .join('')}</ul>`;
 }
@@ -55,9 +55,9 @@ export function mineList(mine: Wish[], members?: Member[]): string {
   return `<ul class="wl">${mine
     .map(
       w => `<li data-wid="${esc(w.id)}">${mine.length > 1 ? `<button class="grip" type="button" aria-label="${h('wishes.move', { title: w.title })}" title="${h('wishes.dragToOrder')}">⠿</button>` : ''}
-   ${pic(w)}<div class="t"><b>${esc(w.title)}</b>${forTag(w, members)}${w.note ? `<p>${esc(w.note)}</p>` : ''}${links(w)}
+   ${pic(w)}<div class="t"><b>${esc(w.title)}</b>${forTag(w, members)}${w.gift ? ' <span class="tag">Pochette</span>' : ''}${w.note ? `<p>${esc(w.note)}</p>` : ''}${links(w)}
    ${unconfirmed(w) ? `<p class="sgn">${h(w.imageSuggested ? 'wishes.foundImage' : 'wishes.foundLinks')} <button class="btn sm ghost" data-okw>${h('wishes.ok')}</button></p>` : ''}</div>
-   ${price(w)}<button class="ib" data-editw aria-label="${h('wishes.edit', { title: w.title })}">✏️</button><button class="ib" data-delw aria-label="${h('wishes.delete', { title: w.title })}">✕</button></li>`,
+   ${price(w)}${w.gift ? '' : `<button class="ib" data-editw aria-label="${h('wishes.edit', { title: w.title })}">✏️</button>`}<button class="ib" data-delw aria-label="${h(w.gift ? 'gifts.unpick' : 'wishes.delete', { title: w.title })}">✕</button></li>`,
     )
     .join('')}</ul>`;
 }

@@ -8,6 +8,7 @@ export interface Env {
   DB: D1Database;
   PL?: D1Database; // the shared database, Potluck's (accounts, sessions, groups, members)
   ACCOUNTS_SECRET?: string; // secret, the same in every app of descaps.ca: codes' hashes, the account mail key
+  POCHETTE_URL?: string; // where Pochette, the gift lists' app, answers (default https://pochette.descaps.ca)
   COOKIE_DOMAIN?: string; // e.g. descaps.ca: the session cookie is set for the whole domain when the request is on it
   DEV?: string; // '1' locally: without a mail key, emails are only logged and the page shows the code
 }
@@ -65,6 +66,7 @@ export interface WishRow {
   reserved_by: string | null;
   created: string;
   for_member: string | null; // a shared list: the member the idea is for (null: both)
+  gift_idea_id: string | null; // an idea of Pochette, shown instead of this row's own text (server/gifts.ts)
 }
 export interface MessageRow {
   id: string;
@@ -140,6 +142,10 @@ export interface WishBody {
 }
 export interface IdsBody {
   ids?: unknown;
+}
+/** The answer to a request to free an idea: free it, or not. */
+export interface AnswerBody {
+  free?: unknown;
 }
 /** « I drew… » (a draw made elsewhere). */
 export interface ReceiverBody {

@@ -9,6 +9,7 @@ A Secret Santa organizer with no ads, that needs no account (one link per person
 - personal exclusions: everyone may name people they would rather not give to, up to half of the other participants and at least 2 (one-way, hidden even from the organizer, who only sees how many there are; locked once the draw is made);
 - adding or removing someone after the draw without redoing it (only one person's name changes);
 - wish lists: up to 5 links per idea (local bookshops and stores first, if you like), a picture always shown whole, never cropped, a price and details; reserving an idea, hidden from its owner;
+- **picking from a list of Pochette**, descaps.ca's gift lists' app: a signed-in participant shows ideas of their own lists, or of a child's they are a responsible parent of. The others see only the ideas picked, always up to date. An idea has one reservation, in every exchange and in Pochette: taken in one place, it is taken everywhere, and nobody is told by whom nor in which group;
 - anonymous messages both ways between a person and their secret Santa;
 - a clear budget: the organizer says whether the amount includes taxes, and picks their region. Everyone also sees the other amount, as a guide: “$70 before taxes, that is about $80.48 taxes included in Quebec”. The rates are in `shared/budget.ts`;
 - successive editions of the same group;
@@ -47,6 +48,8 @@ How it works: `scripts/pwa.mjs` holds the name, the colours and the logo; `publi
 | `migrations/*.sql` | The D1 database tables, one migration per change, in order. They are tracked in the `pigeon_migrations` table, so the database can be shared with another app |
 | `scripts/import-json.mjs` | Imports a group made elsewhere (for example extracted from Pikkado): participants, lists, links and pictures. See the top of the file. A couple registered as one entry becomes one participant with no member; once the exchange is linked to the group, the organizer links it to both members (the participant's ⋯, « Link to a member of the group », then « Take part together with … »), even after it declared |
 | `server/joint.ts` | Taking part together: joining two participants into one (members, lists, exclusions, reservations), splitting them, and linking a participant to the members it is |
+| `server/gifts.ts` | Picking from Pochette's lists: the only code that reads its tables (`gift_…`, in the same database), and what becomes of the reservations when a draw is made again, someone leaves or the exchange is deleted. When someone asks in Pochette for an idea taken here to be freed, whoever holds it answers in their space. Without those tables, or with those of before Pochette's migration `0002`, Pigeon works as before |
+| `server/reservations.ts`, `server/rules.ts` | Reserving and freeing an idea of Pochette. `reservations.ts` is a copy of Pochette's file: change it there first |
 | `wrangler.example.toml` | Template of the Cloudflare configuration. Your `wrangler.toml` (with your database id) is not in git |
 
 ## Try it locally
@@ -63,6 +66,8 @@ npm run dev
 Then open http://localhost:8788.
 
 `npm run dev` bundles the UI once at startup. To rebundle it on every change in `src/ui/`, also run `npm run build:ui -- --watch` in another terminal, then reload the page.
+
+`npm run dev:gifts` starts Pigeon and [Pochette](https://github.com/jocgir/pochette) (in `../pochette`, or where `POCHETTE_DIR` says, with its `npm install` done) on one shared local database, apart from yours, with made-up people, lists, exchanges and requests to free an idea. `PIGEON_PORT` and `POCHETTE_PORT` change the ports.
 
 ## Tests
 
@@ -82,6 +87,7 @@ npm run lint
 - `test/potluck.test.mjs` checks the groups with the shared session: a valid, expired or unknown session, a participant with no invitation, a manager of the group; managing the group from Pigeon through descaps-common's `manageApi` (managers only, a member refused everywhere, a member who took part in an exchange kept inactive, a new name followed into the exchanges), and creating a group refused without a confirmed address, on Potluck's real schema.
 - `test/declared.test.mjs` checks the draw made elsewhere: a single answer, nobody drawn twice, an answer cleared by the organizer, someone dropping out, a complete draw.
 - `test/api.test.mjs` starts the app on a throwaway local database, then uses it the way a browser does: creating the group, invites, wishes and reservations, the draw, messages, adding and removing people after the draw, a new edition, and the protections (JSON only, at most 10 exchanges an hour from one address).
+- `test/gifts.test.mjs` checks picking from Pochette's lists on a real local database, with Pochette itself running when it is in `../pochette`: one idea taken at once from two exchanges and Pochette, every answer to whoever receives the same whether an idea is taken, asked for or not, a request to free an idea answered here or freed in Pochette, and each way a reservation is freed. `test/gifts-migrations.test.mjs` runs both apps' migrations in both orders, and on a database already in use. `test/reservations.test.ts` compares the files copied from Pochette with the originals (skipped when Pochette is not there, as on GitHub).
 - `test/pwa.test.mjs` checks the installable app: the icons' sizes, a manifest per language from the build, and the service worker run against a fake network: no `/api` response (with a session cookie, even with cacheable headers, GET or not, a navigation or not) is ever cached or answered by the worker.
 - `npm run typecheck` checks the TypeScript types: the API (`tsconfig.json`), the tests (`test/tsconfig.json`) and the UI (`src/ui/tsconfig.json`).
 
@@ -134,6 +140,7 @@ Since descaps-common 1.7.0, « Manage the group » (`#manage=…`) is descaps-co
 - `wrangler.toml` binds Potluck's database (`PL`). Pigeon creates accounts, sessions and codes there with descaps-common's code, reads and changes the groups (with the shared rules) and the members' last visit, and keeps a signed-in person's language on their account (`accounts.lang`). **Pigeon never changes that database's schema**: the identity tables are descaps-common's, and its migrations (`node_modules/descaps-common/migrations/`, e.g. `0002-shared-accounts.sql` for 1.3.0) are applied by Potluck only, before Pigeon is deployed. descaps-common 1.5.0 (« My account », images, peppered passwords) needs its `0003-account-center.sql` on Potluck's database (run from Potluck), then Potluck, Pigeon and Popote deployed one right after the other: until all three run 1.5.0, a password set or upgraded in an app on 1.5.0 is refused by an app still on 1.4.x.
 - `ACCOUNTS_SECRET`, a secret, the same in every app of descaps.ca: `npx wrangler pages secret put ACCOUNTS_SECRET`. It keys the codes' hashes and decrypts the descaps-wide Resend key that sends the account emails (saved once with descaps-common's `scripts/account-mail.ts`). Pigeon puts the emails in its own frame.
 - `COOKIE_DOMAIN` (`descaps.ca` in `wrangler.toml`): on that domain, the session cookie (`pl_session`) is set for the whole domain, so one sign-in is valid in every app. Elsewhere (`pages.dev`, `localhost`), it is for the host only.
+- `POCHETTE_URL` (optional): where Pochette answers, for the « Open in Pochette » link. By default https://pochette.descaps.ca.
 - Locally, put `ACCOUNTS_SECRET=anything` and `DEV=1` in `.dev.vars` (not in git), and create Potluck's tables once with `npx wrangler d1 execute PL --local --file node_modules/descaps-common/schema.sql`. Without a saved mail key, no email is sent: the code shows on the page.
 - An exchange is linked to a group by `groups.pl_group`, and each participant (one slot of the draw) to one or more members by `people_members` (`migrations/0005_people_members.sql`, which replaced `people.member_id`): one for someone taking part alone, two for a couple taking part together. There is no « couple » flag: the same code for everyone. `edition_members` keeps each participant's members when an edition ends (« next edition »), so « not the same person as last year » follows the people when a couple joins or splits; `wishes.for_member` says whom an idea of a shared list is for.
 - Without accounts, remove the `PL` block: Pigeon works with its personal links.

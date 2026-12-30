@@ -5,9 +5,8 @@ import { formatDate } from 'descaps-common';
 import { requestLang } from './potluck.ts';
 import { othersLocked } from '../shared/budget.ts';
 import { meByToken, drawMap } from './access.ts';
+import { MAX_WISHES, hasGifts, isGift, readWishes, reserveGift, shownSql, wishPhoto } from './gifts.ts';
 import type { Env, Slot, WishRow, WishBody, IdsBody } from './types.ts';
-
-export const MAX_WISHES = 60;
 
 const readLinks = (w: Pick<WishRow, 'links'>): WishLink[] => {
   try {
@@ -42,7 +41,11 @@ export function wishOut(w: WishRow, viewer: string, owner: string): Wish {
 export async function addWish(env: Env, req: Request, b: WishBody): Promise<Response> {
   const { p } = await meByToken(env, req);
   const title = clip(b.title, 140) || fail(400, 'wish.titleRequired');
-  const n = ((await env.DB.prepare('SELECT COUNT(*) n FROM wishes WHERE person=?').bind(p.id).first<{ n: number }>()) as { n: number }).n;
+  const n = (
+    (await env.DB.prepare(`SELECT COUNT(*) n FROM wishes w WHERE person=? AND ${shownSql(await hasGifts(env))}`)
+      .bind(p.id)
+      .first<{ n: number }>()) as { n: number }
+  ).n;
   if (n >= MAX_WISHES) fail(400, 'wish.full', { max: MAX_WISHES });
   await env.DB.prepare('INSERT INTO wishes (id,person,title,links,image,price,note,pos,created,for_member) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .bind(
@@ -65,6 +68,7 @@ export async function updateWish(env: Env, req: Request, id: string, b: WishBody
   const { p } = await meByToken(env, req);
   const w =
     (await env.DB.prepare('SELECT * FROM wishes WHERE id=? AND person=?').bind(id, p.id).first<WishRow>()) || fail(404, 'wish.notFound');
+  if (w.gift_idea_id) fail(409, 'wish.inPochette');
   const links = 'links' in b || 'url' in b ? linksOf(b) : b.confirm ? readLinks(w).map(l => ({ url: l.url })) : readLinks(w);
   const image = 'image' in b ? safeUrl(b.image) : w.image;
   const imageSuggested = 'image' in b || b.confirm ? 0 : w.image_suggested;
@@ -84,6 +88,8 @@ export async function updateWish(env: Env, req: Request, id: string, b: WishBody
 }
 /** An imported image. No link needed (an <img> sends no header): a wish's id is random, and the image says nothing more than its list. */
 export async function wishImage(env: Env, id: string): Promise<Response> {
+  const linked = await wishPhoto(env, id);
+  if (linked) return linked;
   const w = await env.DB.prepare('SELECT image FROM wishes WHERE id=?').bind(id).first<{ image: string | null }>();
   const m = w?.image?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
   if (!m) fail(404, 'wish.imageNotFound');
@@ -113,14 +119,22 @@ export async function reserve(env: Env, req: Request, id: string): Promise<Respo
       .first<WishRow & { gid: string }>()) || fail(404, 'wish.notFound');
   if (w.gid !== g.id) fail(404, 'wish.notFound');
   if (w.person === p.id) fail(400, 'wish.ownList');
-  if (w.reserved_by && w.reserved_by !== p.id) fail(409, 'wish.taken');
   // Before the organizer's date, each person reserves only in the list of the person they drew: nobody takes
   // the best ideas of a list before whoever drew it. (Giving an idea back is always possible.)
-  const o = parseOpts(g);
-  if (!w.reserved_by && othersLocked(o) && (await drawMap(env, g))[p.id] !== w.person)
-    fail(403, 'wish.reserveLater', {
-      date: formatDate(await requestLang(env, req), o.reserveFrom as string, { day: 'numeric', month: 'long' }),
-    });
+  const open = async () => {
+    const o = parseOpts(g);
+    if (othersLocked(o) && (await drawMap(env, g))[p.id] !== w.person)
+      fail(403, 'wish.reserveLater', {
+        date: formatDate(await requestLang(env, req), o.reserveFrom as string, { day: 'numeric', month: 'long' }),
+      });
+  };
+  // An idea of Pochette: its one reservation is kept with it, not here.
+  if (w.gift_idea_id) {
+    const [x] = (await hasGifts(env)) ? await readWishes(env, true, 'id', [id]) : [];
+    return x && isGift(x) ? reserveGift(env, req, p, g, x, open) : fail(404, 'wish.notFound');
+  }
+  if (w.reserved_by && w.reserved_by !== p.id) fail(409, 'wish.taken');
+  if (!w.reserved_by) await open();
   await env.DB.prepare('UPDATE wishes SET reserved_by=? WHERE id=?')
     .bind(w.reserved_by ? null : p.id, id)
     .run();

@@ -919,3 +919,17 @@ details.lst[data-lst="drawn"] summary {
   --pwa-bg: #2b1220;
   --pwa-fg: #fff;
 }
+/* « Pick from my list »: the ideas of Pochette to tick */
+.pick img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pick:has(:disabled) {
+  cursor: default;
+  opacity: 0.65;
+}

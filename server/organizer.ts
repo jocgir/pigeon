@@ -8,6 +8,7 @@ import { groupByAdmin, peopleOf, personOf, nextPos, publicGroup, nameOf } from '
 import { insertIntoDraw, removeFromDraw, isManual, declaredCount, leaveDeclared, refreshComplete, type Note } from './draw.ts';
 import { lastSeenOf, plTies, memberImages, requestLang } from './potluck.ts';
 import { groupMember, memberStmt, partnerSlot, addMember, splitOff } from './joint.ts';
+import { freeForDeletion, freeForLeaving, hasGifts, shownSql } from './gifts.ts';
 import type { Env, GroupRow, CreateExchangeBody, ExchangeBody, PersonBody, MemberBody, DeleteExchangeBody } from './types.ts';
 
 export async function adminView(env: Env, req: Request, g: GroupRow): Promise<AdminView> {
@@ -15,7 +16,7 @@ export async function adminView(env: Env, req: Request, g: GroupRow): Promise<Ad
   const people = await peopleOf(env, g.id);
   const memberIds = people.flatMap(p => p.members.map(m => m.id));
   const counts = await env.DB.prepare(
-    'SELECT person, COUNT(*) n FROM wishes WHERE person IN (SELECT id FROM people WHERE group_id=?) GROUP BY person',
+    `SELECT person, COUNT(*) n FROM wishes w WHERE person IN (SELECT id FROM people WHERE group_id=?) AND ${shownSql(await hasGifts(env))} GROUP BY person`,
   )
     .bind(g.id)
     .all<{ person: string; n: number }>();
@@ -273,6 +274,7 @@ export async function removePerson(env: Env, req: Request, id: string): Promise<
   if (isManual(g)) {
     if (p.active) note = await leaveDeclared(env, g, p.id);
   } else if (g.drawn && p.active) note = await removeFromDraw(env, g, p.id);
+  await freeForLeaving(env, g, p);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM draws WHERE group_id=? AND edition=? AND (giver=? OR receiver=?)').bind(g.id, g.edition, p.id, p.id),
     env.DB.prepare('UPDATE people SET spouse=NULL WHERE spouse=?').bind(p.id),
@@ -309,6 +311,7 @@ export async function deleteExchange(env: Env, req: Request, b: DeleteExchangeBo
       .toLocaleLowerCase();
   if (same(b.confirm) !== same(g.name)) fail(400, 'exchange.deleteConfirm', { name: g.name });
   const people = 'SELECT id FROM people WHERE group_id=?1';
+  await freeForDeletion(env, g);
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM wishes WHERE person IN (${people})`).bind(g.id),
     env.DB.prepare(`DELETE FROM avoid WHERE person IN (${people}) OR other IN (${people})`).bind(g.id),

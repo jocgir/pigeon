@@ -71,5 +71,8 @@
   "wish.imageNotFound": "Imagen no encontrada",
   "wish.ownList": "¡Es tu propia lista!",
   "wish.taken": "Alguien ya se encarga.",
-  "wish.reserveLater": "En las listas de los demás se puede reservar a partir del {date}. Hasta entonces, cada lista queda reservada para la persona a quien le tocó."
+  "wish.reserveLater": "En las listas de los demás se puede reservar a partir del {date}. Hasta entonces, cada lista queda reservada para la persona a quien le tocó.",
+  "wish.inPochette": "Esta idea se modifica en Pochette.",
+  "wish.surprise": "Mantienes la sorpresa en esta lista: no puedes reservar en ella sin saber qué está elegido.",
+  "wish.noRequest": "Ya no hay ninguna petición que responder para esta idea."
 }

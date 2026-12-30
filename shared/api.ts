@@ -45,6 +45,36 @@ export interface Wish {
   note: string | null;
   reserved?: 'me' | 'other' | null;
   for?: string; // a shared list (a couple taking part together): the member the idea is for; absent: both
+  gift?: true; // an idea of Pochette (server/gifts.ts): changed there. `reserved` is absent for whoever must not know
+}
+/** « Pick from my list »: the ideas of my lists in Pochette I can show for a participant. */
+export interface PickIdea {
+  id: string;
+  title: string;
+  price: string | null;
+  image: string | null;
+  picked: boolean;
+  also: string[]; // the other exchanges it is shown in, by name: mine, or my child's
+  taken?: 'exchange' | 'other' | null; // only for the parents of a child, unless they keep the surprise
+}
+export interface GiftPicker {
+  lists: { id: string; name: string; own: boolean; ideas: PickIdea[] }[]; // own: I receive these gifts
+}
+/** An idea I had taken in this exchange that is free again, or no longer in its list (removed). */
+export interface GiftNotice {
+  id: string;
+  title: string;
+  removed: boolean;
+  again: boolean; // it still exists: « I am giving it anyway »
+}
+/** Pochette in a participant's space. */
+export interface GiftsView {
+  pochette: string; // its address
+  signedIn: boolean; // signed in as this participant: they can pick
+  children: { id: string; name: string; wishes: Wish[] }[]; // my children in this exchange, whose lists I can fill
+  held: { id: string; title: string }[]; // taken by me here, and no longer shown in the exchange
+  asked: { id: string; title: string; next: string }[]; // taken by me here, and I am asked to free it; from `next`, it may be freed without my answer
+  notices: GiftNotice[];
 }
 /** A member of the Potluck group in a participant. A couple taking part together is one participant with two. */
 export interface Member {
@@ -140,6 +170,7 @@ export interface MeView {
   toRecipient: Message[];
   fromSanta: Message[];
   hasSanta: boolean;
+  gifts?: GiftsView; // absent: Pochette is not installed in this database
 }
 export interface AvoidResponse {
   ok: true;

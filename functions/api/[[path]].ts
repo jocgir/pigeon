@@ -30,6 +30,7 @@ import { runDraw, deleteDraw, newEdition, declareDraw, clearDeclaration } from '
 import { claimInfo, claimInvite, joinInfo, join } from '../../server/join.ts';
 import { meView, seenChange, setAvoid, sendMessage } from '../../server/me.ts';
 import { addWish, updateWish, deleteWish, reorderWishes, reserve, wishImage } from '../../server/wishes.ts';
+import { answerAsked, answerNotice, picker, pickerPhoto, releaseHeld, savePicks } from '../../server/gifts.ts';
 import { groupView, createGroupExchange } from '../../server/groups.ts';
 import { manage, newGroup } from '../../server/manage.ts';
 import type { Env, Body } from '../../server/types.ts';
@@ -75,6 +76,14 @@ on('DELETE', '/me/wishes/:id', (env, req, b, { id }) => deleteWish(env, req, id)
 on('POST', '/me/wishes-order', (env, req, b) => reorderWishes(env, req, b));
 on('POST', '/wishes/:id/reserve', (env, req, b, { id }) => reserve(env, req, id));
 on('GET', '/wishes/:id/image', (env, req, b, { id }) => wishImage(env, id));
+// « Pick from my list »: the ideas of Pochette (server/gifts.ts). :person: me, or my child in the exchange.
+on('GET', '/me/gifts/:person', (env, req, b, { person }) => picker(env, req, person));
+on('PUT', '/me/gifts/:person', (env, req, b, { person }) => savePicks(env, req, person, b));
+on('GET', '/gift-photos/:idea', (env, req, b, { idea }) => pickerPhoto(env, req, idea));
+on('DELETE', '/me/held/:idea', (env, req, b, { idea }) => releaseHeld(env, req, idea));
+on('POST', '/me/held/:idea/answer', (env, req, b, { idea }) => answerAsked(env, req, idea, b));
+on('POST', '/me/notices/:id/keep', (env, req, b, { id }) => answerNotice(env, req, id, true));
+on('DELETE', '/me/notices/:id', (env, req, b, { id }) => answerNotice(env, req, id, false));
 on('POST', '/me/messages', (env, req, b) => sendMessage(env, req, b));
 
 // ---------- accounts (the shared accounts of descaps.ca): see the router below ----------
