@@ -98,6 +98,10 @@ export async function accountPage(env: Env, req: Request, path: string, body: Bo
       const devCode = await sendCode(env, req, cfg, purpose, to, code);
       return devCode ? { devCode } : {};
     },
+    sendNotice: (to, mail) => {
+      const { host } = new URL(req.url);
+      return sendAccountMail(cfg, to, { ...mail, html: frame(mail.html, host) }, APP);
+    },
   });
 }
 
